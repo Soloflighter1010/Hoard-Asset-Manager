@@ -36,11 +36,15 @@ def pages() -> dict[str, str]:
 
 
 def taken() -> dict[str, int]:
-    """The pictures scripts/docs_pictures.py takes, and how many things are numbered on each (read without importing it:
-    what it takes them with makes a made-up data folder)."""
-    code = ast.parse((REPO / "scripts" / "docs_pictures.py").read_text("utf-8"))
-    return {call.args[0].value: len(call.args[1].elts) for call in ast.walk(code)
-            if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "snap"}
+    """The pictures scripts/docs_pictures.py takes, and those of Hoard for Blender (docs_pictures_blender.py's, in Blender), and
+    how many things are numbered on each (read without importing them: the first makes a made-up data folder, and the other
+    needs Blender)."""
+    found = {}
+    for file, first in (("scripts/docs_pictures.py", ""), ("promo/blender/docs.py", "blender-")):
+        for call in ast.walk(ast.parse((REPO / file).read_text("utf-8"))):
+            if isinstance(call, ast.Call) and getattr(call.func, "attr", getattr(call.func, "id", None)) == "snap":
+                found[first + call.args[0].value] = len(call.args[1].elts)
+    return found
 
 
 def translated(lang: str) -> dict[str, str]:
@@ -111,7 +115,7 @@ class Wiki(IsolatedTestCase):
         """The pictures of Hoard (issue #824): each page shows its own language's, from site/img/docs/, with a list after
         it that says what each number on it is; every picture that's taken is shown, in the same places in each language."""
         numbered, folder, shown = taken(), REPO / "site" / "img" / "docs", {}
-        self.assertGreaterEqual(len(numbered), 20)
+        self.assertGreaterEqual(len(numbered), 30)
         for lang, texts in (("en", pages()), ("ja", translated("ja")), ("ko", translated("ko"))):
             english = {name: name for name in texts} if lang == "en" else {
                 name: page for page, name in wiki_translations.names()[lang].items()}

@@ -33,7 +33,7 @@ ROOTS = ("Assets", "Packages")   # the outermost folders of a Unity project, and
 UNITY = {".prefab": PREFAB, ".unity": SCENE, ".mat": MATERIAL}   # what only a Unity package can say enough about: they name others by GUID
 TEXTS = (*PREFABS, SCENE, MATERIAL)   # those Unity saves as text, to be read whole
 ARCHIVES = (".zip", ".unitypackage")
-FORMAT = 5                       # of what's kept about each archive: raised when more is (4: scenes, 5: avatars)
+FORMAT = 6                       # of what's kept about each archive: raised when more is (4: scenes, 5: avatars, 6: a package's animators)
 MAX_LISTED = 20_000              # files listed for one download
 MAX_IN_PROJECT = 300_000         # files and folders looked at in a Unity project
 SWITCHES = (".controller", ".anim", ".asset", ".overridecontroller", ".blendtree")   # what an avatar's toggles are made of: read, never listed
@@ -215,7 +215,9 @@ def why(e: BaseException) -> str:
 def _package(stream, at, stop, pictures: bytearray) -> dict:
     """What one .unitypackage holds, with Unity's own pictures of it added to pictures: {"items": [[kind, path, size, guid, [where its
     picture is in pictures, its size] or None]], "models": {guid: {a material in the model: a
-    Unity material's guid}}, "materials": {guid: unity.material(...)}, "images": {guid: path}, "avatars": {a prefab's guid: unity.avatar(...)}}."""
+    Unity material's guid}}, "materials": {guid: unity.material(...)}, "images": {guid: path}, "avatars": {a prefab's guid: unity.avatar(...)},
+    "switches": [the GUIDs of its animators, animations and VRChat's menus and settings, which aren't listed: a prefab in another package can
+    use them]}."""
     models, materials, avatars, seen, held = {}, {}, {}, {}, 0
 
     def picture(guid, png) -> bool:
@@ -259,9 +261,11 @@ def _package(stream, at, stop, pictures: bytearray) -> dict:
         stop()
         at()
     assets = packagereader.read_unitypackage(stream, on_preview=picture, on_asset=read, checkpoint=checkpoint)
-    items, images = [], {}
+    items, images, switches = [], {}, []
     for guid, a in assets.items():
         path = rules.clean_text(a["path"], 1000)
+        if a["size"] is not None and path.lower().endswith(SWITCHES) and len(switches) < MAX_LISTED:
+            switches.append(guid)
         which = kind(path) or UNITY.get(os.path.splitext(path)[1].lower())
         if a["size"] is None or not which or not path:
             continue
@@ -272,7 +276,8 @@ def _package(stream, at, stop, pictures: bytearray) -> dict:
         items.append([which, path, a["size"], guid, at])
     items.sort(key=lambda i: i[1].casefold())
     return {"items": items[:MAX_LISTED], "models": {g: m for g, m in models.items() if g in assets},
-            "materials": materials, "images": images, "avatars": {g: a for g, a in avatars.items() if assets.get(g, {}).get("path", "").lower().endswith(".prefab")}}
+            "materials": materials, "images": images, "avatars": {g: a for g, a in avatars.items() if assets.get(g, {}).get("path", "").lower().endswith(".prefab")},
+            "switches": switches}
 
 
 def _progress(fh, size, tell):

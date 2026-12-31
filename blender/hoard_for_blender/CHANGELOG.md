@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.13.0
+
+- **An avatar's whole menu.** Its animators are kept with it, so its toggles and sliders work out together, as they do in VRChat. A radial
+  puppet is a slider, and a two-axis puppet is a slider for each way it moves.
+- **Toggles and sliders do more.** They resize, move and turn bones and parts (a body's size, ears that go up), change a material's colours,
+  glow, matcaps, transparency and how far it's dissolved, put another material on a part, and leave out tiles of a UV map.
+- **What you've done yourself is kept.** Pose a bone, and a slider that moves it goes on from there. Change a material, and it's as you left
+  it once the toggle is off.
+- **It says how much of a menu can't be shown in Blender,** such as sounds, or a camera's own controls.
+- **Bend the back by the chest.** An avatar's pose controls have a ring at its chest: move it, and the back bends from the hips up, the head
+  and shoulders with it. You can still turn each bone of the body on top. For an avatar that has its controls already, choose **Add the Rest
+  of Its Controls**.
+- **Twist bones are yours to pose.** A bone that one of the avatar's constraints turns, such as a twist bone, can now be turned, moved and
+  sized by hand too, and goes on following its constraint. Import the avatar again to have this.
+
+## 0.12.0
+
+- **Pose controls that join up.** The bones you turn an avatar's body with now go from joint to joint, from its hips to its head, with a line
+  to each shoulder, leg and tail. The avatar's own bones turn as they do, and are hidden meanwhile. **Body** turns this off and on, in the
+  pose it's in.
+- **Tails.** An avatar's tail gets a control at its tip: move it, and the tail follows (IK), or turn the tail bone by bone (FK). It goes along
+  with the hips, and each of several tails has its own.
+- **An avatar that has its controls already** keeps them. **Add the Rest of Its Controls** adds the body's and the tail's.
+- **Particles are Blender's own.** Unity's particle systems now become Blender's particle emitters instead of geometry nodes. They're lighter,
+  go nearer to where Unity's do, and everything in Blender's **Particles** tab works on them. Ribbons come in too, as streaks.
+- **Bake before you render.** Blender works its own particles out frame after frame, so play from the first frame or choose **Bake All
+  Physics**, now in Hoard's **Particles** too. **Fit Them to the Scene** works them out again when the scene's
+  first or last frame, or its frame rate, changes.
+- The import message says what a particle system does in Unity that Blender's particles don't, such as collisions.
+- Particles that came in with an earlier version stay as they are. Import them again to have the new ones.
+
+## 0.11.1
+
+- **Fixed: some Japanese and Korean words were Blender's, with another meaning.** Korean **Project**, under **Send to Unity**, said
+  "projection", and Korean **Scale** said "accumulation" in some Blenders. Each button and setting now says what the guide calls it.
+- **The guide has pictures,** with numbers on what to press.
+
 ## 0.11.0
 
 - **A scene's baked lighting.** Import a Unity scene, and its parts are lit as they were baked in Unity, by Unity itself or by Bakery, with

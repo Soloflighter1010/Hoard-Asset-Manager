@@ -109,11 +109,11 @@ class Kit:
 class Rig:
     """A skeleton in the scene: ob, nodes ({a bone: its node}), moves ({a bone: from a place in the armature at rest to where it
     is in the scene, posed}), world (the armature's own place), names of bones that were added (added), and base (where the
-    armature stood as it came in), and called (its name in Unity)."""
+    armature stood as it came in), called (its name in Unity), and after ({a bone: from its node's place to its own, which never changes})."""
 
     def __init__(self, ob, base: Matrix):
         self.called = ob.name
-        self.ob, self.base, self.nodes, self.moves, self.world, self.added, self.pose = ob, base, {}, {}, base.copy(), {}, {}
+        self.ob, self.base, self.nodes, self.moves, self.world, self.added, self.pose, self.after = ob, base, {}, {}, base.copy(), {}, {}, {}
 
 
 class Assembler:
@@ -127,15 +127,18 @@ class Assembler:
                                              # each of them (only one nothing bends or changes: kept for all of a scene's parts)
         self.names = names                   # {"objects" or "meshes": free_name's tried}, kept for all of a scene's parts
         self.paint, self.alike = paint, alike if alike is not None else {}   # a particle's material, by Unity's for it (None: with no particles),
-                                             # and particles.make's share, kept for all of a scene's parts
+                                             # and the meshes they are, kept for all of a scene's parts
         self.light = light                   # a scene's baked lighting (lighting.Light), or None
         self.given_off = 0                   # particle systems that only another's particles give off: those aren't brought in
+        self.beyond: set = set()             # and what the others do that Blender's don't
         self.sets: dict = {}                 # {what an armature is called in Unity: the avatar's bones that are its}
         self.past: set = set()               # {the shape keys that are set past what Unity shows}
         self.stood: dict = {}
         self.plain: dict = {}
         self.rests: dict = {}
         self.made: dict = {}                 # {a node: its object}
+        self.after: dict = {}                # {a node whose object no bones bend: from that node's place to the object's, which never changes}
+        self.hangs: dict = {}                # {the same: (the Rig it's on, the bone of it)}
         self.rigs: list[Rig] = []
         self.left_out: list[str] = []
         self.unsettled: list[str] = []      # [the parts with points that couldn't be fitted on their own bones (settle())]
@@ -209,8 +212,11 @@ class Assembler:
 
     def moved(self, node, guid: str, name: str, mesh: bool = False, of: str = "") -> Matrix:
         """How far the node is from where the model has the one of this name, in Blender's space."""
-        by = self.prefab.sizes.get(guid, 1.0)
-        return turned(self.stands(node) @ Matrix.Scale(by, 4) @ undone(self.rest(guid, name, mesh, of)))
+        return TURN @ self.stands(node) @ self.within(guid, name, mesh, of)
+
+    def within(self, guid: str, name: str, mesh: bool = False, of: str = "") -> Matrix:
+        """From a node's own place, in Unity's space, to the model's as Blender brought it in: the same wherever that node is."""
+        return Matrix.Scale(self.prefab.sizes.get(guid, 1.0), 4) @ undone(self.rest(guid, name, mesh, of)) @ BACK
 
     # ------------------------------------------------------------------ skeletons
 
@@ -233,6 +239,7 @@ class Assembler:
             if node is not None:
                 rig.nodes[bone.name] = node
                 rig.moves[bone.name] = self.moved(node, guid, bone.name) @ base
+                rig.after[bone.name] = self.within(guid, bone.name) @ base @ bone.matrix_local
             else:
                 rig.moves[bone.name] = rig.moves[bone.parent.name] if bone.parent else rig.world
         ob.parent, ob.matrix_world = None, rig.world
@@ -391,7 +398,7 @@ class Assembler:
         self.begin()
         for node, cut in self.dressed.cut.items():
             if node in self.made:
-                self.trim(self.made[node], cut)
+                self.trim(self.made[node], cut, node in getattr(self.dressed.live, "tilings", ()))
         for ob in self.hidden:
             ob.hide_render = True
             ob.hide_set(True)
@@ -473,7 +480,8 @@ class Assembler:
 
     def stand_on(self, rig: Rig | None, node, ob, base: Matrix, kit, name: str) -> None:
         """A mesh with no bones of its own, where Unity has it: on the bone it's in, when it's in one."""
-        world = (self.moved(node, node.mesh[0], name, True) if kit is not None else turned(self.stands(node))) @ base
+        self.after[node] = (self.within(node.mesh[0], name, True) if kit is not None else BACK) @ base
+        world = TURN @ self.stands(node) @ self.after[node]
         for m in [m for m in ob.modifiers if m.type == "ARMATURE"]:
             ob.modifiers.remove(m)
         bone = self.dressed.bone(node) if rig is not None else None
@@ -497,21 +505,27 @@ class Assembler:
             ob.parent_type, ob.matrix_parent_inverse = "OBJECT", undone(rig.world)
             return
         ob.parent_type, ob.parent_bone = "BONE", called
+        self.hangs[node] = rig, called
         held = rig.ob.data.bones[called]
         ob.matrix_parent_inverse = undone(rig.world @ rig.pose[called] @ Matrix.Translation((0, held.length, 0)))
 
     # ------------------------------------------------------------------ its particle systems
 
     def systems(self) -> list[tuple]:
-        """Its particle systems, each made as an object: [(its node, the object, how far its size differs from what it's in)]."""
+        """Its particle systems, each made as an object (that particles.fill() gives its particles, once all is where it goes): [(its node, the object,
+        how far its size differs from what it's in)]."""
         out, theirs = [], [n for n in self.prefab.nodes if n.particles is not None]
         given_off = {self.prefab.by_number.get(n) for node in theirs for n in particles.particles.gives_off(node.particles)}
         for node in theirs:
-            said, ref = particles.particles.read(*node.particles), (node.materials or [prefabs.NOTHING])[0]
-            look = None if node in given_off or not particles.particles.seen(said) else self.paint(ref)
-            if look is None:
+            said, refs = particles.particles.read(*node.particles), node.materials or [prefabs.NOTHING]
+            if node in given_off or not particles.particles.seen(said):
                 self.given_off += node in given_off
                 continue
+            own, behind = particles.over(said)
+            look, trails = own and self.paint(refs[0], own), behind and self.paint(refs[1] if len(refs) > 1 and refs[1][0] else refs[0], behind)
+            if look is None and trails is None:
+                continue
+            self.beyond.update(particles.beyond(said))
             world, base, node.draws = turned(self.stands(node)), Matrix(), node.draws and said["plays"]
             if said["scaled"] != "whole":   # (only as big as it is itself; or as big as it says, from a shape that's as big as what it's in makes it)
                 at, turn, size = world.decompose()
@@ -520,9 +534,11 @@ class Assembler:
                 if said["scaled"] == "shape" and said["from"]["kind"] != "point":
                     said["from"]["size"] = [s * by for s, by in zip(said["from"]["size"], (size.x, size.z, size.y))]
                     said["from"]["at"] = [s * by for s, by in zip(said["from"]["at"], (size.x, size.z, size.y))]
+            if own and look is None:   # (what they look like is left out: only their trails are to be seen)
+                said["drawn"]["as"] = "nothing"
             shape = said["from"]
             source = self.made.get(self.prefab.by_number.get(shape.get("of"))) if shape.get("of") else self.solid(shape["mesh"]) if shape["kind"] == "mesh" else None
-            ob = particles.make(node.name, said, look, self.solid(said["drawn"]["mesh"]), source, self.alike)
+            ob = particles.make(node.name, said, look, trails, self.solid(said["drawn"]["mesh"]), source)
             self.call(ob, bpy.data.objects, node.name)
             self.link(ob)
             self.made[node] = ob
@@ -595,44 +611,19 @@ class Assembler:
         first = self.dressed.from_switches
         for node, name, value in self.dressed.keys[:first]:
             self.past.update(press(whose(node), name, value))
-        for switch in self.dressed.switches:   # (as they are with all its toggles off, to go back to)
-            for node, name, _ in switch.keys:
-                for ob in whose(node):
-                    key = shaping.find(ob, name)
-                    if key is not None:
-                        self.rested.setdefault((ob, name), shaping.weight(ob, key))
+        for node, name in (*((node, name) for switch in self.dressed.switches for node, name, _ in switch.keys), *self.dressed.watched):
+            for ob in whose(node):   # (as they are with all its toggles off, to go back to)
+                key = shaping.find(ob, name)
+                if key is not None:
+                    self.rested.setdefault((ob, name), shaping.weight(ob, key))
         for node, name, value in self.dressed.keys[first:]:
             self.past.update(press(whose(node), name, value))
 
-    def trim(self, ob, cut: list) -> None:
-        """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
-        mesh = ob.data
-        count = len(mesh.polygons)
-        starts, slots, gone = np.empty(count, np.int32), np.empty(count, np.int32), np.zeros(count, bool)
-        if not count:
-            return
-        mesh.polygons.foreach_get("loop_start", starts)
-        mesh.polygons.foreach_get("material_index", slots)
-        corners = np.empty(len(mesh.loops), np.int32)
-        mesh.loops.foreach_get("vertex_index", corners)
-        many = np.diff(starts, append=len(mesh.loops))
-        for slot, which, tiles in cut:
-            if which >= len(mesh.uv_layers):
-                continue
-            flat = np.empty(len(mesh.loops) * 2, np.float32)
-            mesh.uv_layers[which].data.foreach_get("uv", flat)
-            at = np.floor(np.add.reduceat(flat.reshape(-1, 2), starts, axis=0) / many[:, None])
-            for across, up in tiles:
-                gone |= (slots == slot) & (at[:, 0] == across) & (at[:, 1] == up)
-        if gone.all():
+    def trim(self, ob, cut: list, switched: bool = False) -> None:
+        """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them. switched: its toggles can bring them
+        back, so it isn't hidden, though none of it is left."""
+        if trimmed(ob, cut, first=not switched) and not switched:
             self.hidden.add(ob)
-        elif gone.any():
-            kept = np.zeros(len(mesh.vertices), bool)
-            kept[corners[np.repeat(~gone, many)]] = True
-            group = ob.vertex_groups.new(name="Hidden in Unity")
-            group.add(np.flatnonzero(~kept).tolist(), 1.0, "REPLACE")
-            mask = ob.modifiers.new("Hidden in Unity", "MASK")
-            mask.vertex_group, mask.invert_vertex_group = group.name, True
 
     def follow(self) -> None:
         """Outfits whose shape keys go with the body's: a driver on each, so moving the body's moves theirs."""
@@ -690,8 +681,9 @@ def goes_with(ob, theirs, given: dict | None, own: dict | None = None) -> list[s
     return kept
 
 
-def grow(context, armature, bones) -> None:
-    """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]."""
+def grow(context, armature, bones, joined=()) -> None:
+    """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]. joined: those that begin
+    where the one they're in ends."""
     view = context.view_layer
     was, hidden = view.objects.active, armature.hide_get()
     armature.hide_set(False)
@@ -705,6 +697,7 @@ def grow(context, armature, bones) -> None:
             bone.head, bone.tail = (0, 0, 0), (0, length, 0)
             bone.matrix = Matrix.LocRotScale(at, turn, None)
             bone.length, bone.parent, bone.use_deform = length, edit.get(parent) if parent else None, deform
+            bone.use_connect = name in joined
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
         view.objects.active = was
@@ -925,3 +918,45 @@ def clear(kits: dict[str, Kit]) -> None:
     for image in pictures:
         if image.users == 0:
             bpy.data.images.remove(image)
+
+
+MASKED = "Hidden in Unity"   # the vertex group, and the Mask, of what a mesh's shader leaves out
+
+
+def trimmed(ob, cut: list, first: bool = False) -> bool:
+    """Leave out the parts of a mesh its shader doesn't draw (cut: [(which of its materials, which UV map, {(across, up): a tile it
+    leaves out})]), with a Mask, or put them back: again, with a toggle. first: as it comes in, when a mesh that's all left out is only
+    hidden. Whether it's all left out."""
+    mesh = ob.data
+    count = len(mesh.polygons)
+    starts, slots, gone = np.empty(count, np.int32), np.empty(count, np.int32), np.zeros(count, bool)
+    if not count:
+        return False
+    mesh.polygons.foreach_get("loop_start", starts)
+    mesh.polygons.foreach_get("material_index", slots)
+    corners = np.empty(len(mesh.loops), np.int32)
+    mesh.loops.foreach_get("vertex_index", corners)
+    many = np.diff(starts, append=len(mesh.loops))
+    for slot, which, tiles in cut:
+        if which >= len(mesh.uv_layers):
+            continue
+        flat = np.empty(len(mesh.loops) * 2, np.float32)
+        mesh.uv_layers[which].data.foreach_get("uv", flat)
+        at = np.floor(np.add.reduceat(flat.reshape(-1, 2), starts, axis=0) / many[:, None])
+        for across, up in tiles:
+            gone |= (slots == slot) & (at[:, 0] == across) & (at[:, 1] == up)
+    if first and gone.all():
+        return True
+    group = ob.vertex_groups.get(MASKED)
+    if group is None and not gone.any():
+        return False
+    if group is None:
+        group = ob.vertex_groups.new(name=MASKED)
+    group.remove(list(range(len(mesh.vertices))))
+    if gone.any():
+        kept = np.zeros(len(mesh.vertices), bool)
+        kept[corners[np.repeat(~gone, many)]] = True
+        group.add(np.flatnonzero(~kept).tolist(), 1.0, "REPLACE")
+    mask = ob.modifiers.get(MASKED) or ob.modifiers.new(MASKED, "MASK")
+    mask.vertex_group, mask.invert_vertex_group = group.name, True
+    return bool(gone.all())

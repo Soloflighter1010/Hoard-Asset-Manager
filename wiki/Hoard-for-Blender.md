@@ -8,6 +8,14 @@ button and setting, and what its messages mean.
 
 In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 
+![The Hoard tab beside the 3D View, with the mascot brought in](https://hoard.furryup.link/img/docs/blender-tab-en.webp)
+
+1. What's listed: your downloads, or your Unity projects.
+2. Search by name, creator, store or tag.
+3. Big pictures or a list, and how big the pictures are.
+4. Click a product's name to choose it.
+5. Hides products with nothing for Blender in them.
+
 - **Find a product:** everything Hoard has downloaded, with its picture. Search by name, creator, store or tag, or show
   one store or one of your [sets](Sets). **Only what Blender may open** hides products with no model, `.blend` file or
   archive in them.
@@ -20,10 +28,11 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **A whole avatar, as it is in Unity.** Import a Unity **prefab**, and Hoard puts it together: every model it uses, each part
   where Unity has it, with its Unity materials and its shape keys as they're set. Its outfits are on the avatar's own
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
-- **Pose it by its hands and feet** (0.9.0). Give an avatar controls, move a hand or a foot, and its arm or leg follows. See
+- **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
+  follows. Its body turns by bones that join up, from hips to head (0.12.0), and its back bends by its chest (0.13.0). See
   [Pose controls](#pose-controls).
-- **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, and play with the timeline. Show and hide
-  them in Hoard's tab. See [Particles](#particles).
+- **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
+  the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
 - **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
   baked in Unity (0.11.0). See [Scenes](#scenes).
 - **Unity materials:** import a `.mat` for a Blender material that looks like it, with its textures, on the object you've
@@ -58,6 +67,14 @@ one step.
 It's in English, Japanese and Korean, whichever Blender is in.
 
 ## Seeing what's in a download
+
+![A chosen product, with the files in its download](https://hoard.furryup.link/img/docs/blender-product-en.webp)
+
+1. What's in the download, by kind.
+2. Click a file's name to choose it. The button beside it imports it.
+3. **Import** brings the chosen one in.
+4. The gear shows the [import settings](#import-settings).
+5. **What's in It** lists its parts, without importing it.
 
 - **In its folders** (0.7.0). When there are more than a few files, you see them in the folders they're in. Click a folder to open it, and the line
   above the list to go back out. The folder button beside the search turns this off, for one long list. Where the files came from has
@@ -180,7 +197,7 @@ and each one made from such a prefab. Outfits and props are under **Prefabs**. I
   map, metal, roughness, glow and matcaps (0.7.0). Each matcap is in a frame with its name in the Shader Editor. Outlines, glitter and other
   effects stay in Unity.
 - **Constraints** (0.7.0), VRChat's and Unity's own, become Blender's on the same bones and parts. What they follow is in a hidden bone collection,
-  **Constraints**. One Blender has no match for isn't set, and Hoard says how many there were. Untick **With its constraints** to leave them
+  **Constraints**. A bone that's held, such as a twist bone, can still be posed by hand, on top (0.13.0). One Blender has no match for isn't set, and Hoard says how many there were. Untick **With its constraints** to leave them
   all out.
 - **Shape keys stay in range** (0.7.0). One that's set further than Unity shows it is kept at the most Unity shows. Untick **Keep shape keys in range** to have it
   as far as it's set.
@@ -193,39 +210,50 @@ that all it uses is in the package.
 
 ### Toggles
 
-Select an avatar you've imported, or any part of it, and open **Toggles** (0.6.0). Its VRCFury toggles are there, under the menus they're
-in. Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the
-jacket on.
+Select an avatar you've imported, or any part of it, and open **Toggles** (0.6.0). Its toggles are there, under the menus they're
+in: the toggles and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury. Each one shows or
+hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the jacket on.
 
 - They're kept in your `.blend` file, so they work without the download, and after you rename things.
 - An outfit you put on the avatar adds its own.
 - Turning one off puts its shape keys back as they were when it came in.
-- Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
+- The toggles of an outfit picker, that share one of the avatar's settings, turn each other off, as they do in VRChat.
+- A radial puppet in its menu is a slider, with buttons for 0 to 100. Its menu's toggles work out together, as in VRChat.
+- A two-axis puppet is a slider for each way it moves. Toggles can swap a part's material, or leave out tiles of a Poiyomi or lilToon
+  material's UV map.
+- They also resize, move and turn bones and parts, and change a material's colours, glow, matcaps and transparency (0.13.0). Your own pose
+  and your own changes to a material are kept. What can't be shown in Blender is counted below them.
 
 ### Pose controls
 
 Select an avatar you've imported, or any part of it, and open **Pose Controls** (0.9.0). **Add IK and FK Controls** gives it a ring at
-each hand and foot, and a ball for where each elbow and knee points. You're in Pose Mode, ready to move them.
+each hand and foot, a ball for where each elbow and knee points, and a ball at the tip of its tail (0.12.0). You're in Pose Mode, ready to
+move them.
 
-- **IK:** move or turn a ring, and the arm or leg follows it. Move the hips, and the feet stay where they are.
-- **FK:** you turn each of the limb's own bones yourself, as without controls. Each arm and leg has a button for each, and keeps
+- **IK:** move or turn a ring, and the arm or leg follows it. Move the hips, and the feet stay where they are. Move the ball at the tail's
+  tip, and the tail bends to it.
+- **FK:** you turn each of its own bones yourself, as without controls. Each arm, leg and tail has a button for each, and keeps
   the pose it's in when you change it. The slider beside them can be keyframed, and is part of the way between.
+- **The body** (0.12.0) gets yellow bones that join up from the hips to the head, to turn, and to move by the hips. Move the ring at its
+  chest (0.13.0), and its back bends. Turn **Body** off to use the avatar's own bones there.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
 - **Remove Controls** takes all of it away, and the avatar keeps its pose.
 
-It works on any armature whose arm or leg bones Hoard knows by Unity's settings or by their names, not only a prefab's.
+It works on any armature whose body, arm or leg bones Hoard knows by Unity's settings or by their names, not only a prefab's.
 
 ### Particles
 
 Unity's particle systems come in with their prefab or scene (0.10.0), and go with the bone or the part they're on. Play the timeline to
-see them. There's nothing to bake: any frame can be looked at or rendered by itself.
+see them. Each is an object with Blender's own particles (0.12.0).
 
 - **Particles**, in Hoard's tab, lists those of the avatar you've selected, or all in the scene. Show or hide each, or all at once. One
   that plays only once has a play button.
 - What's off in Unity begins hidden, and the avatar's own [toggles](#toggles) show and hide its particles too.
-- **To change one,** select it and open its modifier: how many, how big, how fast, and whether it loops.
+- **To change one,** select it and open the **Particles** tab of Blender's Properties: everything there works on it.
+- **Before you render,** choose **Bake All Physics** in Hoard's **Particles**, or play from the first frame. Blender works particles out frame
+  after frame, so one that you jump to can look wrong until then.
 - They look as Unity's do as a whole, but no single particle is where Unity had it. Particles that other particles give off, collisions and
-  the light they give aren't brought in, and a whole system goes with what it's on: none stay behind.
+  the light they give aren't brought in, and those that have come out stay behind when what they're on moves.
 - **Black in a Cycles render?** Set the number that **Particles** shows then to 32 or more.
 
 [The guide](Hoard-for-Blender-Guide#particles) says exactly what comes in and what doesn't.

@@ -2,8 +2,10 @@
 everything the add-on does to a file, checked in the file. Prints what failed, and ends with 1 when anything did."""
 import dataclasses
 import importlib
+import json
 import math
 import os
+import shutil
 import sys
 import tempfile
 import traceback
@@ -17,9 +19,9 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
-session, importing, contents, panel, words, seeing, picturing, sending, keeping, switching, assembling, sketching, preparing = (
+session, importing, contents, panel, words, seeing, picturing, sending, keeping, switching, assembling, sketching, preparing, tinting = (
     importlib.import_module(f"{NAME}.{m}") for m in ("session", "importing", "contents", "panel", "words", "seeing", "picturing", "sending", "keeping", "switching", "assembling",
-                                                     "sketching", "preparing"))
+                                                     "sketching", "preparing", "tinting"))
 failed = []
 
 
@@ -500,6 +502,41 @@ def its_icons_and_words():
     view.language = was
 
 
+def its_own_words_and_not_blenders():
+    """Blender has its own Japanese and Korean for some of the add-on's words, and uses those first: "Project" would be a
+    projection. Everything it says, and every button, setting and choice, reads as its words.json has it."""
+    import ast
+    import json
+    from typing import get_type_hints
+    held = json.loads((Path(words.__file__).parent / "words.json").read_text("utf-8"))
+    asked = []   # (its English, what Blender looks it up under, where it is)
+    for module in [m for n, m in sorted(sys.modules.items()) if n.startswith(f"{NAME}.")]:
+        for cls in [c for c in vars(module).values() if isinstance(c, type) and c.__module__ == module.__name__ and issubclass(c, bpy.types.bpy_struct)]:
+            if hasattr(cls, "bl_label"):
+                asked.append((cls.bl_label, getattr(cls, "bl_translation_context", "") or ("Operator" if issubclass(cls, bpy.types.Operator) else "*"), cls.__name__))
+            for name in get_type_hints(cls):
+                prop = getattr(cls, "bl_rna", None) and cls.bl_rna.properties.get(name)
+                if prop:
+                    asked += [(said, prop.translation_context or "*", f"{cls.__name__}.{name}")
+                              for said in (prop.name, *(i.name for i in getattr(prop, "enum_items_static", ()))) if said != name]   # (one that's never shown has no name)
+        for n in ast.walk(ast.parse(Path(module.__file__).read_text("utf-8"))):   # what's drawn as it is
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", "") in ("label", "prop", "menu", "popover", "operator") and not any(k.arg == "translate" for k in n.keywords):
+                asked += [(k.value.value, "Operator" if n.func.attr == "operator" else "*", f"{module.__name__}:{n.lineno}")
+                          for k in n.keywords if k.arg == "text" and isinstance(k.value, ast.Constant)]
+    assert len(asked) > 120 and any("." in where for _, _, where in asked), len(asked)   # (settings among them)
+    view, wrong = bpy.context.preferences.view, []
+    was, view.use_translate_interface = view.language, True
+    for lang, language in words.LANGUAGES.items():
+        view.language = language
+        wrong += [(lang, said, words.say(said)) for said, there in held[lang].items() if words.say(said) != there]
+        for said, context, where in asked:
+            there = bpy.app.translations.pgettext_iface(said, context)
+            if there != held[lang].get(said, said):
+                wrong.append((lang, said, there, where))
+    view.language = was
+    same(wrong, [], "Blender's words in place of its own")
+
+
 def a_name_keeps_its_room():
     """A row gives a long creator's name a third at most, a short one what it needs, and a narrow sidebar none."""
     from types import SimpleNamespace as Some
@@ -626,6 +663,7 @@ def an_image_drawn_big_is_sharp():
     state.spent = 0.0
     seeing.picture(hair)
     same((small in state.pictures, big in state.pictures), (True, False), "small, Unity's will do")
+    state.spent = 0.0   # (reading the small one can take a slow computer all of the time that one drawing has)
     back, session.take_asides = session.take_asides, lambda: None
     try:
         seeing.picture(hair, sharp=True)
@@ -1156,6 +1194,13 @@ def an_avatar_as_unity_has_it():
     made = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Mine again.prefab")}
     same(sorted(made), ["Body", "Hat", "Jacket", "Kitsu", "Scarf"], "not the fish, that was taken out of it")
     same([n for n in made if made[n].hide_get()], ["Scarf"], "its animator turns it off")
+    rig = made["Kitsu"]
+    assert any(k.startswith(switching.LIVE) for k in rig.data.keys()), "its animators are kept with it, for its menu's toggles"
+    scarf = next((n, i) for n, i, name, _ in switching.listed(rig[switching.HELD]) if name == "Clothes/Scarf")
+    bpy.context.view_layer.objects.active = rig
+    for on in (True, False):
+        same(bpy.ops.hoard.toggle(prefab=scarf[0], toggle=scarf[1], on=on), {"FINISHED"})
+        same((made["Scarf"].hide_get(), made["Jacket"].hide_get()), (not on, False), "its menu's toggle, by its animator")
     same([c.name for c in bpy.data.collections["Whole Avatar"].children], ["Mine again"])
     same({o.users_collection[0].name for o in made.values()}, {"Mine again"})
     rig = made["Kitsu"]
@@ -1180,6 +1225,269 @@ def an_avatar_as_unity_has_it():
     same((len(bpy.data.meshes), len(bpy.data.armatures), len(bpy.data.actions), sorted(m.name for m in bpy.data.materials)), (4, 1, 0, ["Cloth", "Red"]),
          "nothing's left of what came with the models")
     same(importing.used_here()[0]["objects"], 5)
+
+
+def lively():
+    """The avatar whose menu moves bones and changes materials: (its objects by name, press(a toggle's name, on, value))."""
+    _, made = put_together("Assets/Kitsu/More/Lively.prefab")
+    rig = made["Kitsu"]
+
+    def press(name, on=True, value=None):
+        """Press one of its toggles, or put a slider somewhere, as the panel does."""
+        [(prefab, toggle)] = [(n, i) for n, i, called, _ in switching.listed(rig[switching.HELD]) if called == name]
+        bpy.context.view_layer.objects.active = rig
+        same(bpy.ops.hoard.toggle(prefab=prefab, toggle=toggle, on=on, **({} if value is None else {"value": value})), {"FINISHED"})
+        bpy.context.view_layer.update()
+    return made, press
+
+
+def a_menu_that_moves_bones_and_parts():
+    wanted = put_together("Assets/Kitsu/More/Posed.prefab")[1]
+    look = lambda made: {"Body": points(made["Body"]), "Hat": points(made["Hat"]), "Jacket": boxes(made["Jacket"], "Chest", "Ribbon", "Ribbon end")}   # noqa: E731
+    wanted = look(wanted)
+    bpy.ops.wm.read_homefile(use_empty=True)
+    made, press = lively()
+    rig = made["Kitsu"]
+    same(sorted(name for _, _, name, _ in switching.listed(rig[switching.HELD])), ["Arm size", "Balloon", "Blue", "Clothes/Jacket", "Fade", "Glow", "Glow fully", "Hat off", "Patch", "Red skin", "Ribbon", "Shine", "Wink"])
+    same(switching.beyond(rig[switching.HELD]), 2, "one that turns the arm its walking does, and a sound")
+    begins, sleeve = look(made), lambda: [a - b for a, b in zip(boxes(made["Jacket"], "Upper Arm_L"), boxes(made["Body"], "Upper Arm_L"))]
+    apart = sleeve()
+    press("Arm size", value=1.0)
+    press("Ribbon", value=1.0)
+    press("Hat off")
+    for name, at in look(made).items():
+        together(at, wanted[name], f"{name}, as if the prefab had it so")
+    assert (sleeve()[0] - apart[0]).length < 0.05, "the jacket's sleeve is round the bigger arm"
+    size = rig.pose.bones["Upper Arm_L"].scale
+    same([round(v, 3) for v in sorted(size)], [1.5, 2.0, 2.0])
+    press("Arm size", value=0.5)
+    same([round(v, 3) for v in sorted(size)], [1.25, 1.5, 1.5], "halfway")
+    press("Arm size", value=0.0)
+    press("Ribbon", value=0.0)
+    press("Hat off", False)
+    for name, at in look(made).items():
+        together(at, begins[name], f"{name}, back as it began")
+    # what you've posed since stays, and a pose you've cleared begins again
+    ribbon = rig.pose.bones["Ribbon"]
+    mine = Euler((0.3, 0, 0.2)).to_matrix().to_4x4()
+    ribbon.matrix_basis = ribbon.matrix_basis @ mine
+    before = ribbon.matrix_basis.copy()
+    for _ in range(3):
+        press("Ribbon", value=1.0)
+        assert max(abs(a - b) for r, s in zip(ribbon.matrix_basis, before) for a, b in zip(r, s)) > 0.05, "it turns, as you've posed it"
+        press("Ribbon", value=0.0)
+    same([[round(v, 3) for v in row] for row in ribbon.matrix_basis], [[round(v, 3) for v in row] for row in before], "and yours is there after, however often")
+    press("Ribbon", value=1.0)
+    turned = [round(v, 3) for v in ribbon.matrix_basis.to_quaternion() @ mine.to_quaternion().inverted()]
+    ribbon.matrix_basis = Matrix()
+    press("Ribbon", value=0.0)
+    press("Ribbon", value=1.0)
+    same([abs(v) for v in turned], [abs(round(v, 3)) for v in ribbon.matrix_basis.to_quaternion()], "without yours, once it's cleared")
+    # with its pose controls, that turn the arm: it's still resized
+    posing = importlib.import_module(f"{NAME}.posing")
+    press("Ribbon", value=0.0)
+    assert posing.add(bpy.context, rig), "it gets controls"
+    plain = points(made["Body"])
+    press("Arm size", value=1.0)
+    grown = max((a - b).length for a, b in zip(points(made["Body"]), plain))
+    assert grown > 0.02, f"the arm's bigger with its controls on too: {grown}"
+    press("Arm size", value=0.0)
+    together(points(made["Body"]), plain, "and back")
+    # an avatar that's been moved, and one of two
+    rig.location.x += 2
+    second = {o.name for o in put_together("Assets/Kitsu/More/Lively.prefab")[1].values()}
+    other = next(o for o in bpy.data.objects if o.name in second and o.type == "ARMATURE")
+    was = [b.matrix_basis.copy() for b in other.pose.bones]
+    press("Arm size", value=1.0)
+    same(was, [b.matrix_basis for b in other.pose.bones], "only the one you pressed it on")
+
+
+def a_menu_that_changes_materials():
+    made, press = lively()
+    rig, body, jacket = made["Kitsu"], made["Body"], made["Jacket"]
+    skin, silk = body.material_slots[0].material, jacket.material_slots[0].material
+    shader = lambda ob: next(n for n in ob.material_slots[0].material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")   # noqa: E731
+    same((skin.name, silk.name), ("Skin", "Silk"), "as they are, with none of it on")
+    shader(body).inputs["Roughness"].default_value = 0.125   # (yours)
+    press("Blue")
+    blue = body.material_slots[0].material
+    assert blue != skin and blue.name.startswith("Skin"), blue.name
+    same([round(v, 2) for v in blue.diffuse_color], [0, 0, 1, 1])
+    same(look_of(picture_on(blue)[0]), [0.9, 0.7, 0.6], "with its picture still")
+    same(skin.diffuse_color[2] < 0.5, True, "its own is as it was")
+    press("Blue", False)
+    same((body.material_slots[0].material, round(shader(body).inputs["Roughness"].default_value, 3)), (skin, 0.125), "its own again, as you've changed it")
+    same([m.name for m in bpy.data.materials if tinting.OF in m], [], "and the copy's gone")
+    press("Glow", value=1.0)
+    same((round(shader(jacket).inputs["Emission Strength"].default_value, 2), [round(v, 2) for v in shader(jacket).inputs["Emission Color"].default_value[:3]]), (3.0, [0, 1, 0]))
+    press("Shine")
+    kept = {i.name for n in jacket.material_slots[0].material.node_tree.nodes if n.type == "TEX_IMAGE" for i in [n.image]}
+    assert any(name.startswith("matcap") for name in kept), kept
+    same(round(shader(jacket).inputs["Emission Strength"].default_value, 2), 3.0, "both at once")
+    press("Fade", value=0.75)
+    alpha = shader(jacket).inputs["Alpha"].links[0].from_node
+    same((alpha.operation, round(alpha.inputs[1].default_value, 2)), ("MULTIPLY", 0.25), "it's fading away")
+    # saved and opened again, with the download gone: its pictures are in the file
+    path = os.path.join(tempfile.mkdtemp(), "mine.blend")
+    press("Fade", value=0.0)
+    press("Shine", False)
+    press("Glow", value=0.0)
+    same([m.name for m in bpy.data.materials if tinting.OF in m], [])
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    bpy.ops.wm.open_mainfile(filepath=path)
+    switching._lives.clear()
+    rig, jacket = bpy.data.objects["Kitsu"], bpy.data.objects["Jacket"]
+    shine = next((n, i) for n, i, called, _ in switching.listed(rig[switching.HELD]) if called == "Shine")
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=True)
+    image = next(n.image for n in jacket.material_slots[0].material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image.name.startswith("matcap"))
+    assert image.packed_file and image.size[0], "a picture nothing used when it was saved is in the file"
+    # one you've put on yourself is left alone
+    own = bpy.data.materials.new("Mine")
+    jacket.material_slots[0].material = own
+    bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=False)
+    bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=True)
+    same(jacket.material_slots[0].material, own)
+    # kept text that isn't what it was: the toggle still does the rest
+    keeper = switching._keeper(rig)
+    name = next(k for k in keeper.keys() if k.startswith(switching.LIVE))
+    live = switching.animators.Live.unpack(keeper[name])
+    for bad in ({"moves": {"nodes": [], "of": [[0, "Hat", 7, False]], "movers": [[[], [3], []]]}, "looks": {"materials": [], "tints": [[0, 0]], "told": {}, "pictures": [[1, 2, 3]], "with": []}},
+                {"moves": 3, "looks": [1]}, {"moves": {"nodes": "x"}, "looks": {"materials": 4}}):
+        live.more = bad
+        keeper[name] = live.pack()
+        switching._lives.clear()
+        same(bpy.ops.hoard.toggle(prefab=shine[0], toggle=shine[1], on=True), {"FINISHED"})
+
+
+def what_a_menu_sets_is_one_thing():
+    """A slider and a toggle of one setting go together, what only happens with two on does, and a file from before that was kept opens as it was."""
+    made, press = lively()
+    rig, body, jacket = made["Kitsu"], made["Body"], made["Jacket"]
+    glow = lambda: round(next(n for n in jacket.material_slots[0].material.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value, 2)   # noqa: E731
+    now = lambda name: next((on, round(switching.sliders(rig[switching.HELD]).get((n, i), -1), 2)) for n, i, called, on in switching.listed(rig[switching.HELD]) if called == name)   # noqa: E731
+    same((glow(), now("Glow"), now("Glow fully")), (1.0, (False, 0.0), (False, -1)))
+    press("Glow", value=0.5)
+    same((glow(), now("Glow"), now("Glow fully")), (2.0, (True, 0.5), (False, -1)), "halfway from what the material has")
+    press("Glow fully")
+    same((glow(), now("Glow"), now("Glow fully")), (3.0, (True, 1.0), (True, -1)), "the toggle moves the slider")
+    press("Glow", value=0.25)
+    same((glow(), now("Glow fully")), (1.5, (False, -1)), "and the slider the toggle")
+    press("Glow fully")
+    press("Glow fully", False)
+    same((glow(), now("Glow")), (1.0, (False, 0.0)))
+    press("Wink")
+    same(keys_of(body)["Smile"], 0.0)
+    press("Shine")
+    same(keys_of(body)["Smile"], 100.0, "only with both on")
+    # a file from before 0.13: what's on is in its toggles, and its settings are as the avatar begins
+    every = json.loads(rig[switching.HELD])
+    state = every[0]["live"]["state"]
+    begun = {k: {p: 0.0 if p in ("Wink", "Shine") else v for p, v in d.items()} for k, d in state.items()}
+    assert begun != state and every[0]["live"].pop("now")
+    every[0]["live"]["state"] = begun
+    rig[switching.HELD] = json.dumps(every)
+    press("Blue")
+    same((keys_of(body)["Smile"], now("Wink")[0], now("Shine")[0]), (100.0, True, True))
+    press("Shine", False)
+    same((keys_of(body)["Smile"], now("Wink")[0], now("Blue")[0]), (0.0, True, True))
+
+
+def parts_a_menu_brings_out():
+    """One its shader leaves all of out, and one that's nothing, until its toggle's on."""
+    made, press = lively()
+    patch, balloon = made["Patch"], made["Balloon"]
+    drawn = lambda ob: len(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons)   # noqa: E731
+    size = lambda: [round(v, 3) + 0.0 for v in (bpy.context.view_layer.update(), balloon.matrix_world.to_scale())[1]]   # noqa: E731
+    same((drawn(patch), size()), (0, [0.0] * 3))
+    press("Patch")
+    press("Balloon")
+    same((patch.hide_get(), drawn(patch), balloon.hide_get(), balloon.hide_render), (False, 6, False, False))
+    same(size(), [0.2] * 3)
+    press("Patch", False)
+    press("Balloon", False)
+    same((drawn(patch), size()), (0, [0.0] * 3))
+    press("Balloon")
+    same(size(), [0.2] * 3, "and again")
+
+
+def a_menu_leaves_whats_yours():
+    """A material you've put on stays, though its menu can put another there; and another object of the same mesh keeps its own look."""
+    made, press = lively()
+    body, patch = made["Body"], made["Patch"]
+    worn, twin, patched = (lambda ob: ob.material_slots[0].material.name), body.copy(), patch.copy()
+    for ob, was in ((twin, body), (patched, patch)):
+        for name in [k for k in ob.keys() if k.startswith("hoard_")]:
+            del ob[name]
+        ob.parent = None
+        bpy.context.collection.objects.link(ob)
+        same(ob.data == was.data, True)
+    press("Blue")
+    press("Patch")
+    same((worn(body), worn(twin)), ("Skin (toggled)", "Skin"))
+    hidden = lambda ob: {v.index for v in ob.data.vertices if v.groups}   # noqa: E731
+    same((len(hidden(patch)), len(hidden(patched)), patch.data == patched.data), (0, len(patched.data.vertices), False))
+    press("Red skin")
+    same((worn(body).split(" (")[0], worn(twin)), ("Red", "Skin"))
+    press("Red skin", False)
+    press("Blue", False)
+    same((worn(body), worn(twin)), ("Skin", "Skin"))
+    body.material_slots[0].material = bpy.data.materials.new("Mine")
+    press("Red skin")
+    press("Red skin", False)
+    same(worn(body), "Mine")
+
+
+def a_toggled_material_goes_to_unity_by_its_name():
+    made, press = lively()
+    press("Blue")
+    press("Glow", value=1.0)
+    project = next(p for p in sending.projects() if p.name == "My Avatar")
+    file = sending.send(bpy.context, project, "Assets/From Blender", "Lively", False, False)
+    try:
+        same([made[n].material_slots[0].material.name for n in ("Body", "Jacket")], ["Skin (toggled)", "Silk (toggled)"], "they're as they were")
+        names = file.read_bytes()
+        same((b"Skin" in names, b"Silk" in names, b"toggled" in names), (True, True, False))
+    finally:
+        import shutil
+        shutil.rmtree(file.parent, ignore_errors=True)
+
+
+def a_props_own_menu():
+    """Something with no bones, whose menu lifts one of its parts: as far as it's been made bigger, from where it was put."""
+    for scale, at in ((1.0, None), (2.0, Vector((3, 1, 0.5)))):
+        bpy.ops.wm.read_homefile(use_empty=True)
+        if at:
+            bpy.context.scene.cursor.location = at
+        _, made = put_together("Assets/Kitsu/More/Wand.prefab", how=importing.preparing.Settings(scale=scale, at_cursor=bool(at)))
+        holder = next(o for o in made.values() if switching.HELD in o)
+        [(n, i, _, _)] = [t for t in switching.listed(holder[switching.HELD]) if t[2] == "Lifted"]
+        bpy.context.view_layer.objects.active = holder
+        begins, middle = {o: made[o].matrix_world.copy() for o in ("Handle", "Star")}, at or Vector()
+        together([begins["Star"].translation], [middle + Vector((0, 0, 0.5 * scale))], "where it was put")
+        for on, high in ((True, 1.5), (False, 0.5), (True, 1.5)):
+            bpy.ops.hoard.toggle(prefab=n, toggle=i, on=on)
+            bpy.context.view_layer.update()
+            together([made["Star"].matrix_world.translation], [middle + Vector((0, 0, high * scale))], f"{scale} {on}")
+            same([round(v, 3) for v in made["Star"].matrix_world.to_scale()], [round(v, 3) for v in begins["Star"].to_scale()])
+            together([made["Handle"].matrix_world.translation], [begins["Handle"].translation], "the handle stays")
+
+
+def a_menu_too_big_to_keep():
+    """Without its animators, what's left are the toggles that show, hide and set shape keys by themselves; the rest are counted."""
+    limit = switching.animators.MAX_KEPT
+    switching.animators.MAX_KEPT = 10
+    try:
+        _, made = put_together("Assets/Kitsu/More/Lively.prefab")
+    finally:
+        switching.animators.MAX_KEPT = limit
+    held = made["Kitsu"][switching.HELD]
+    same((sorted(name for _, _, name, _ in switching.listed(held)), switching.sliders(held), switching.beyond(held)), (["Clothes/Jacket"], {}, 14))
+    bpy.context.view_layer.objects.active = made["Kitsu"]
+    for on in (True, False):
+        [(n, i, _, _)] = [t for t in switching.listed(held) if t[2] == "Clothes/Jacket"]
+        bpy.ops.hoard.toggle(prefab=n, toggle=i, on=on)
+        same(made["Jacket"].hide_get(), not on)
 
 
 def moved_and_posed(name):
@@ -1335,6 +1643,17 @@ def an_avatars_toggles():
     same([t[3] for t in switching.listed(rig[switching.HELD])], [True, False])
     for wrong in ({"prefab": 0, "toggle": 2}, {"prefab": 1, "toggle": 0}, {"prefab": -1, "toggle": 0}):
         same(bpy.ops.hoard.toggle(**wrong, on=True), {"CANCELLED"})
+    kept = rig[switching.HELD]
+    picker = json.loads(kept)
+    for t in picker[0]["toggles"]:
+        t["group"] = "Outfit"   # (as an outfit picker's are: one setting of the avatar's, one value each)
+    rig[switching.HELD] = json.dumps(picker)
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=1, on=True), {"FINISHED"})
+    same(([t[3] for t in switching.listed(rig[switching.HELD])], cape.hide_get(), keys_of(body)), ([False, True], True, {"Hide chest": 0.0, "Smile": 40.0}),
+         "one of a group turns the others off")
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=True), {"FINISHED"})
+    same([t[3] for t in switching.listed(rig[switching.HELD])], [True, False])
+    rig[switching.HELD] = kept
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.duplicate()
     twin = next(o for o in bpy.context.selected_objects if o.type == "ARMATURE")
@@ -1857,6 +2176,464 @@ def an_outfit_on_an_avatar_with_controls():
     together(after, [bone.matrix @ was.inverted() @ v for v in before], "the sleeve goes with its arm")
 
 
+def controls_for_the_body():
+    """Its hips, spine, chest, neck and head get one chain of bones, each from its joint to the next, with a line to each shoulder and leg; its own
+    bones there turn as those do, and are hidden. Move its hips, and its feet stay where they are."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    own, size = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale)
+    whole = posing.body_of(rig)
+    same(list(whole), ["Hips", "Spine", "Chest", "Neck", "Head", "LeftShoulder", "RightShoulder"])
+    rig.show_in_front = False
+    posing._hide(rig, "Neck", True)   # (hidden by you: it stays so)
+    before = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves as they're added")
+    k, pose, bones = posing.body(rig), rig.pose.bones, rig.data.bones
+    parts, hidden = k["parts"], lambda names: [posing._hidden(rig, n) for n in names]   # noqa: E731
+    same(({part: own_ for part, (*_, own_) in parts.items()}, posing.follows(rig, k), rig.show_in_front), (whole, 1.0, True))
+    for part, (control, _, its) in parts.items():
+        assert (pose[control].head - pose[its].head).length < 1e-4 * size, f"{part}: its control begins at its joint"
+    for first, then in zip(posing.TRUNK, ("Spine", "Chest", "Chest", "Neck", "Head")):
+        first, then = bones[parts.get(first, parts["Chest"])[0]], bones[parts[then][0]]
+        if first != then:
+            same((then.parent, then.use_connect, (first.tail_local - then.head_local).length < 1e-5 * size), (first, True, True), "each joins the next")
+    ends = sorted([round(v, 3) for v in bones[line].tail_local] for line in k["lines"])
+    joints = sorted([round(v, 3) for v in bones[b].head_local] for b in ("Shoulder_L", "Shoulder_R", "Upper Leg_L", "Upper Leg_R"))
+    assert len(ends) == 4 and all((Vector(a) - Vector(b)).length < 5e-3 * size for a, b in zip(ends, joints)), (ends, joints)
+    same((hidden(whole.values()), hidden(c for c, *_ in parts.values()), all(bones[line].hide_select for line in k["lines"])), ([True] * 7, [False] * 7, True))
+    # its hips down, bent forward, and its head to one side
+    feet = {n: pose[n].matrix.copy() for n in ("Foot_L", "Foot_R")}
+    hips = pose[k["hold"]]
+    hips.location += hips.bone.matrix_local.to_3x3().inverted() @ Vector((0, 0, -0.1 * size))
+    for part, angles in {"Spine": (0.3, 0, 0), "Chest": (0.2, 0.3, 0), "Head": (0, 0.4, 0.2), "LeftShoulder": (0.2, 0, 0)}.items():
+        pose[parts[part][0]].rotation_quaternion = Euler(angles).to_quaternion()
+    posed = an_avatars_pose(rig, own)
+    assert posed["Hips"].translation.z < before["Hips"].translation.z - 0.09 * size and posed["Head"].to_quaternion().rotation_difference(before["Head"].to_quaternion()).angle > 0.3
+    for n, was in feet.items():
+        assert (posed[n].translation - was.translation).length < 1e-2 * size, f"{n} stays where it is"
+    for part, (control, _, its) in parts.items():
+        assert (pose[control].head - pose[its].head).length < 1e-3 * size, f"{part}: its joint still meets its control's"
+    # to its own bones and back
+    same((bpy.ops.hoard.turn_body(on=False), posing.follows(rig, k)), ({"FINISHED"}, 0.0))
+    still(rig, posed, "the pose it's in is kept")
+    same((hidden(whole.values()), hidden(c for c, *_ in parts.values())), ([n == "Neck" for n in whole.values()], [True] * 7), "its own are shown, and not the controls")
+    hips.location.x += size
+    still(rig, posed, "its controls take nothing with them now")
+    pose["Spine"].rotation_quaternion = Euler((0.1, 0.2, 0.1)).to_quaternion() @ pose["Spine"].rotation_quaternion
+    pose["Hips"].location.x += 0.05 * size
+    posed = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.turn_body(on=True), {"FINISHED"})
+    still(rig, posed, "and again")
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "it stays in its pose once they're gone")
+    same(([b.name for b in rig.data.bones], [n for n in own if posing._hidden(rig, n)], rig.show_in_front, posing.body(rig)), (own, ["Neck"], False, {}))
+    same(bpy.ops.hoard.turn_body(on=True), {"CANCELLED"})
+
+
+def a_back_of_one_bone():
+    """An avatar with one bone between its hips and its neck: it still gets the ring, that turns it."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    bones = rig.data.edit_bones
+    for bone in [b for b in bones if b.parent and b.parent.name == "Chest"]:
+        bone.use_connect, bone.parent = False, bones["Spine"]
+    bones.remove(bones["Chest"])
+    bpy.ops.object.mode_set(mode="OBJECT")
+    own, size = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale)
+    before = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves as they're added")
+    k, pose = posing.body(rig), rig.pose.bones
+    same("Chest" in k["parts"], False)
+    ring = pose[k["reach"]]
+    ring.matrix = Matrix.Translation(Vector((0.3, 0, -0.1)) * (pose["Neck"].head - pose["Spine"].head).length) @ ring.matrix
+    now = an_avatars_pose(rig, own)
+    assert now["Neck"].to_quaternion().rotation_difference(before["Neck"].to_quaternion()).angle > 0.1, "it turns to the ring"
+    assert (now["Hips"].translation - before["Hips"].translation).length < 1e-3 * size
+
+
+def a_held_bone_goes_as_far_as_what_holds_it():
+    """However it's turned and sized by hand: moved a tenth, it moves a tenth, the same way."""
+    constraining = importlib.import_module(f"{NAME}.constraining")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    pose, name = rig.pose.bones, "Upper Arm_L"
+    pose["Chest"].rotation_mode = pose[name].rotation_mode = "XYZ"
+    pose["Chest"].rotation_euler = (0.2, 0.1, 0.3)
+    bpy.context.view_layer.update()
+    holder = constraining.Holder(bpy.context, None, {}, set(), rig, Matrix())
+    owner = (rig, name)
+    _, beside = holder.instead(owner, rig.matrix_world @ pose[name].matrix)
+    holder.ways[owner] = {"moves", "turns", "sizes"}
+    holder.run([])
+    where = lambda n: (bpy.context.view_layer.update(), pose[n].matrix.copy())[1]   # noqa: E731
+    first = where(name)
+    pose[name].scale, pose[name].rotation_euler = (1.5, 1.5, 1.5), (0.4, 1.1, -0.6)
+    mine, other = where(name), where(beside)
+    assert mine.to_quaternion().rotation_difference(first.to_quaternion()).angle > 0.5 and abs(mine.to_scale().x - 1.5 * first.to_scale().x) < 1e-4
+    way = Vector((0.1, 0.05, -0.02))
+    pose[beside].matrix = Matrix.Translation(way) @ other
+    now = where(name)
+    assert (now.translation - mine.translation - way).length < 1e-4, f"{now.translation - mine.translation} for {way}"
+    assert now.to_quaternion().rotation_difference(mine.to_quaternion()).angle < 1e-3
+    pose[beside].matrix = other @ Matrix.Rotation(0.5, 4, "Y") @ Matrix.Scale(2, 4)
+    now = where(name)
+    assert (now.translation - mine.translation).length < 1e-4 and abs(now.to_scale().x - 2 * mine.to_scale().x) < 1e-3, f"{now.to_scale()} {mine.to_scale()}"
+    assert abs(now.to_quaternion().rotation_difference(mine.to_quaternion()).angle - 0.5) < 1e-3
+
+
+def a_back_that_bends():
+    """The ring at its chest: move it, and its back bends from its hips up, its head and shoulders with it. Its back's bones still turn on top."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    own, size = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale)
+    before = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves as they're added")
+    k, pose = posing.body(rig), rig.pose.bones
+    parts, ring = k["parts"], pose[k["reach"]]
+    chest, neck = pose[parts["Chest"][0]], pose["Neck"]
+    same((ring.name, ring.custom_shape_transform, posing._hidden(rig, ring.name)), ("Chest IK", chest, False))
+    assert (ring.head - neck.head).length < 1e-4 * size, "it's where its chest ends"
+
+    def to(way):
+        """Move the ring this far, in the armature."""
+        ring.matrix = Matrix.Translation(way) @ ring.matrix
+        bpy.context.view_layer.update()
+    whole = (neck.head - pose["Spine"].head).length
+    for way in (Vector((0.3, 0, -0.15)), Vector((-0.5, 0.3, -0.3)), Vector((0, -0.4, -0.2))):
+        to(way * whole)
+        assert (neck.head - ring.head).length < 0.01 * whole, f"its back bends to it: {(neck.head - ring.head).length / whole}"
+        now = an_avatars_pose(rig, own)
+        for n in ("Hips", "Foot_L", "Foot_R"):
+            assert (now[n].translation - before[n].translation).length < 1e-2 * size, f"{n} stays where it is"
+        for n in ("Head", "Shoulder_L", "Shoulder_R"):
+            [there] = [now["Chest"] @ before["Chest"].inverted() @ before[n].translation]
+            assert (now[n].translation - there).length < 2e-3 * size and (now[n].translation - before[n].translation).length > 0.1 * whole, f"{n} goes with its chest"
+        for part, (control, _, its) in parts.items():
+            assert (pose[control].head - pose[its].head).length < 1e-3 * size, f"{part}: its joint still meets its control's"
+        ring.location = (0, 0, 0)
+        still(rig, before, "back where it was")
+    # bent, and its back's own controls turned on top: that much, whichever way it's bent
+    to(Vector((0.3, 0, -0.15)) * whole)
+    bent = pose["Chest"].matrix.to_quaternion()
+    mine = Euler((0.1, 0.5, 0.2)).to_quaternion()
+    chest.rotation_quaternion = mine
+    posed = an_avatars_pose(rig, own)
+    turned = posed["Chest"].to_quaternion() @ bent.inverted()
+    assert abs(turned.angle - mine.angle) < 1e-3, (turned.angle, mine.angle)
+    pose[parts["Spine"][0]].rotation_quaternion = Euler((0.2, 0, 0.1)).to_quaternion()
+    posed = an_avatars_pose(rig, own)
+    # its hips take all of it with them
+    hips = pose[k["hold"]]
+    hips.location.x += 0.1 * size
+    now = an_avatars_pose(rig, own)
+    together([now["Neck"].translation - now["Hips"].translation], [posed["Neck"].translation - posed["Hips"].translation], "it goes with its hips")
+    hips.location.x -= 0.1 * size
+    # to its own bones, keyframed by itself, and back
+    scene = bpy.context.scene
+    scene.frame_start = 1
+    scene.frame_set(10)
+    scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        for frame, on in ((10, False), (20, True)):
+            scene.frame_set(frame)
+            same(bpy.ops.hoard.turn_body(on=on), {"FINISHED"})
+            still(rig, posed, "the pose it's in is kept")
+            same(posing._hidden(rig, ring.name), not on)
+    finally:
+        scene.tool_settings.use_keyframe_insert_auto = False
+    for frame in (1, 9, 10, 15, 19, 20, 30):
+        scene.frame_set(frame)
+        still(rig, posed, f"and on frame {frame}")
+    same([round(v, 4) for v in ring.location], [0, 0, 0], "nothing's left for it to bend")
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+    same([b.name for b in rig.data.bones], own)
+
+
+def controls_for_the_body_that_are_keyframed():
+    """From its controls to its own bones, keyframed by itself: nothing changes on the frames before. And one that's animated goes on as it is."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active, scene = rig, bpy.context.scene
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    k, own, scene.frame_start = posing.body(rig), ["Hips", "Spine", "Chest", "Head", "Hand_L", "Foot_L"], 1
+    hips = rig.pose.bones[k["hold"]]
+    for frame, down in ((1, 0.0), (12, 0.15)):
+        hips.location.y = -down
+        hips.keyframe_insert("location", frame=frame)
+
+    def each():
+        """Its pose on each frame."""
+        out = {}
+        for frame in range(1, 31):
+            scene.frame_set(frame)
+            out[frame] = an_avatars_pose(rig, own)
+        return out
+
+    def unchanged(before, now):
+        """On every frame."""
+        for frame, poses in before.items():
+            for name, a in poses.items():
+                b = now[frame][name]
+                assert (a.translation - b.translation).length < 2e-3 and a.to_quaternion().rotation_difference(b.to_quaternion()).angle < 2e-2, (frame, name)
+    first = each()
+    assert (first[1]["Hips"].translation - first[12]["Hips"].translation).length > 0.1, "it moves"
+    scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        for frame, on in ((15, False), (22, True)):
+            scene.frame_set(frame)
+            same(bpy.ops.hoard.turn_body(on=on), {"FINISHED"})
+    finally:
+        scene.tool_settings.use_keyframe_insert_auto = False
+    unchanged(first, each())
+    follows = []
+    for frame in (1, 14, 15, 21, 22, 30):
+        scene.frame_set(frame)
+        follows.append(posing.follows(rig, k))
+    same(follows, [1.0, 1.0, 0.0, 0.0, 1.0, 1.0], "all at once")
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    rig.animation_data_clear()
+    for frame, angle in ((1, 0.0), (12, 0.6)):
+        rig.pose.bones["Chest"].rotation_mode = "XYZ"
+        rig.pose.bones["Chest"].rotation_euler = (angle, 0, 0)
+        rig.pose.bones["Chest"].keyframe_insert("rotation_euler", frame=frame)
+    first = each()
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    same((posing.follows(rig, posing.body(rig)), posing._hidden(rig, "Chest")), (0.0, False), "the animated one goes on as it is")
+    unchanged(first, each())
+
+
+def with_a_tail(rig, many=5, behind="Hips", called="Tail {}"):
+    """Give an avatar a tail that's quite straight, back and a little down, its own bones short and pointing up. Their names, first to last."""
+    size, rest = max(rig.dimensions) / max(abs(v) for v in rig.scale), rig.data.bones[behind].matrix_local.translation.copy()
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    above, names = rig.data.edit_bones[behind], []
+    for n in range(many):
+        bone = rig.data.edit_bones.new(called.format(n + 1))
+        bone.head = rest + Vector((0, 0.1, -0.02)) * size * (n + 1)
+        bone.tail, bone.parent = bone.head + (Vector((0, 0, 0.02)) if n < many - 1 else Vector((0, 0.1, -0.02))) * size, above
+        above = bone
+        names.append(bone.name)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return names
+
+
+def controls_for_a_tail():
+    """Issue #834: its tip's control takes the tail with it, and goes where the hips do; bone by bone and again in the pose it's in; nothing's left."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    its = with_a_tail(rig)
+    own, size = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale)
+    same(posing.tails_of(rig), [(its[0], its)])
+    before = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves as they're added")
+    (tail, k), = posing.tails(rig).items()
+    pose, bones = rig.pose.bones, rig.data.bones
+    same((tail, k["bones"], posing.follows(rig, k), bones[k["hold"]].parent.name, len(posing.body(rig)["lines"])), ("Tail", its, 1.0, "Hips", 5))
+    for first, then in zip(k["bend"], k["bend"][1:]):
+        same((bones[then].parent.name, bones[then].use_connect), (first, True), "each joins the next")
+    hold, tip = pose[k["hold"]], lambda: pose[k["bend"][-1]].tail
+    joints = lambda: [pose[b].head.copy() for b in its]   # noqa: E731
+
+    def to(place):
+        """Its control there."""
+        hold.matrix = Matrix.Translation(place)
+        bpy.context.view_layer.update()
+    root, end = joints()[0], hold.head.copy()
+    assert (tip() - end).length < 1e-3 * size
+    to(root.lerp(end, 0.6))   # (straight towards where it begins)
+    middle = joints()[len(its) // 2]
+    assert (tip() - hold.head).length < 5e-3 * size and middle.z > root.lerp(end, 0.3).z + 0.05 * size, (tip(), hold.head, middle)
+    to(root + Vector((0.2, 0.2, 0.15)) * size)
+    assert (tip() - hold.head).length < 5e-3 * size, (tip(), hold.head)
+    for bone, bent in zip(its, k["bend"]):
+        assert (pose[bone].head - pose[bent].head).length < 1e-3 * size, f"{bone} goes with it"
+    still(rig, {n: m for n, m in before.items() if n not in its}, "and nothing else")
+    hips, there, was = pose[posing.body(rig)["hold"]], hold.head - pose[its[0]].head, pose["Hips"].head.copy()
+    hips.location.x += 0.2 * size
+    bpy.context.view_layer.update()
+    assert (pose["Hips"].head - was).length > 0.1 * size and (hold.head - pose[its[0]].head - there).length < 1e-3 * size, "the hips take it with them"
+    # bone by bone, and back
+    posed = an_avatars_pose(rig, own)
+    same((bpy.ops.hoard.turn_limb(limb=tail, ik=False), posing.follows(rig, k)), ({"FINISHED"}, 0.0))
+    still(rig, posed, "the pose it's in is kept")
+    to(root)
+    still(rig, posed, "its control takes nothing with it now")
+    for bone, angles in ((its[1], (0.3, 0.2, 0.1)), (its[3], (-0.2, 0.4, 0.3))):
+        pose[bone].rotation_mode = "QUATERNION"
+        pose[bone].rotation_quaternion = pose[bone].rotation_quaternion @ Euler(angles).to_quaternion()
+    posed = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.turn_limb(limb=tail, ik=True), {"FINISHED"})
+    still(rig, posed, "and again")
+    same(bpy.ops.hoard.turn_limb(limb="Tail 2", ik=True), {"CANCELLED"})
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "it stays in its pose once they're gone")
+    same(([b.name for b in rig.data.bones], posing.tails(rig)), (own, {}))
+
+
+def controls_for_a_tail_that_are_keyframed():
+    """From its control to its own bones, keyframed by itself: nothing changes on any frame. And one that's animated goes on as it is."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig, scene = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"], bpy.context.scene
+    its, scene.frame_start, size = with_a_tail(rig), 1, max(rig.dimensions) / max(rig.scale)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    k = posing.tails(rig)["Tail"]
+    hold = rig.pose.bones[k["hold"]]
+    begins = hold.location.copy()
+    for frame, by in ((1, (0, 0, 0)), (12, (0.15, -0.2, 0.2))):
+        hold.location = begins + Vector(by) * size
+        hold.keyframe_insert("location", frame=frame)
+
+    def each():
+        """Where its joints are on each frame."""
+        out = []
+        for frame in range(1, 31):
+            scene.frame_set(frame)
+            out.append([rig.pose.bones[b].head.copy() for b in its])
+        return out
+
+    def furthest(before, now):
+        """How far one is from where it was."""
+        return max((a - b).length for x, y in zip(before, now) for a, b in zip(x, y)) / size
+    first = each()
+    assert furthest(first[:1], first[11:12]) > 0.05, "it moves"
+    scene.tool_settings.use_keyframe_insert_auto = True
+    try:
+        for frame, ik in ((15, False), (22, True)):
+            scene.frame_set(frame)
+            same(bpy.ops.hoard.turn_limb(limb="Tail", ik=ik), {"FINISHED"})
+    finally:
+        scene.tool_settings.use_keyframe_insert_auto = False
+    assert furthest(first, each()) < 5e-3, furthest(first, each())
+    follows = []
+    for frame in (1, 14, 15, 21, 22, 30):
+        scene.frame_set(frame)
+        follows.append(posing.follows(rig, k))
+    same(follows, [1.0, 1.0, 0.0, 0.0, 1.0, 1.0], "all at once")
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    rig.animation_data_clear()
+    for frame, angle in ((1, 0.0), (12, 0.6)):
+        rig.pose.bones[its[1]].rotation_mode = "XYZ"
+        rig.pose.bones[its[1]].rotation_euler = (angle, 0, 0)
+        rig.pose.bones[its[1]].keyframe_insert("rotation_euler", frame=frame)
+    first = each()
+    same((bpy.ops.hoard.add_controls(), posing.follows(rig, posing.tails(rig)["Tail"])), ({"FINISHED"}, 0.0), "the animated one goes on as it is")
+    assert furthest(first, each()) < 1e-4
+
+
+def whose_tail_it_is():
+    """What's on the hips and called a tail, and what goes on from it; never a ponytail, or a coat's; and each of several. One has its own control."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    body = (("Hips", ""), ("Spine", "Hips"), ("Head", "Spine"), ("Left leg", "Hips"), ("Left knee", "Left leg"), ("Left foot", "Left knee"))
+    row = lambda above, *names: tuple(zip(names, (above, *names)))   # noqa: E731
+    tails = lambda *more: posing._tails(body + tuple(b for one in more for b in one), "{}")   # noqa: E731
+    same(tails(row("Hips", "TailRoot", "Tail.001", "Tail.002"), row("Tail.001", "Tail ring"), row("Head", "Tail_hair_1", "Tail_hair_2"), row("Spine", "Tail tie", "Tail tie 2"),
+               row("Hips", "Coat tail 1", "Coat tail 2"), row("Hips", "Tailored belt", "Buckle")), (("TailRoot", "Tail.001", "Tail.002"),))
+    same(tails(row("Hips", "しっぽ", "Bone", "Bone.001"), row("Bone", "Fluff")), (("しっぽ", "Bone", "Bone.001"),), "what goes on from it, whatever it's called")
+    same(tails(row("Hips", "Tails", "Tail A1", "Tail A2", "Tail A3"), row("Tails", "Tail B1", "Tail B2", "Tail B3")),
+         (("Tail A1", "Tail A2", "Tail A3"), ("Tail B1", "Tail B2", "Tail B3")), "each of them")
+    same((posing._tails(row("", "Tail", "Tail 2", "Tail 3"), "{}"), tails(row("", "Tail", "Tail 2"))), ((), ()), "only an avatar's own")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    both = [with_a_tail(rig, 3), with_a_tail(rig, 4, "Upper Leg_L", "Tail b{}")]
+    same((bpy.ops.hoard.add_controls(), list(posing.tails(rig)), sorted(k["bones"] for k in posing.tails(rig).values())), ({"FINISHED"}, ["Tail", "Tail 2"], both))
+    same(sorted(b.name for b in rig.data.bones if b.name.startswith("Tail IK") and "(" not in b.name), ["Tail IK", "Tail IK.001"])
+    same((bpy.ops.hoard.turn_limb(limb="Tail 2", ik=False), [posing.follows(rig, k) for k in posing.tails(rig).values()]), ({"FINISHED"}, [1.0, 0.0]))
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+
+
+def controls_from_before_there_were_any_for_the_body():
+    """One given its controls by an older Hoard for Blender can have the body's and the tail's too, and keeps those it has."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    with_a_tail(rig)
+    whole, posing.body_of = (posing.body_of, posing.tails_of), lambda rig: {}
+    reach, posing._set_reach = posing._set_reach, lambda *_: None
+    posing.tails_of = lambda rig: []
+    try:
+        same((posing.lacking(rig), bpy.ops.hoard.add_controls(), bpy.ops.hoard.add_controls(), posing.body(rig), posing.lacking(rig)), (False, {"FINISHED"}, {"CANCELLED"}, {}, False))
+    finally:
+        posing.body_of, posing.tails_of = whole
+    assert posing.lacking(rig)
+    k = posing.kept(rig)
+    reach_up(rig, k["Left arm"], 0.4)
+    own = [b.name for b in rig.data.bones if "hoard_helper" not in b]
+    posed = an_avatars_pose(rig, own)
+    same((bpy.ops.hoard.add_controls(), posing.kept(rig), len(posing.body(rig)["parts"]), list(posing.tails(rig)), posing.lacking(rig)), ({"FINISHED"}, k, 7, ["Tail"], True))
+    still(rig, posed, "in its pose")
+    posing._set_reach = reach
+    pose = rig.pose.bones
+    pose[posing.body(rig)["parts"]["Spine"][0]].rotation_quaternion = Euler((0.3, 0.1, 0)).to_quaternion()
+    posed = an_avatars_pose(rig, own)
+    same((posing.body(rig)["reach"], posing.lacking(rig), bpy.ops.hoard.add_controls(), posing.body(rig)["reach"], posing.lacking(rig)), (None, True, {"FINISHED"}, "Chest IK", False), "one from 0.12")
+    still(rig, posed, "in its pose, though its back's turned")
+    same(bpy.ops.hoard.add_controls(), {"CANCELLED"}, "it has them all")
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+
+
+def controls_you_deleted_some_of():
+    """Its own bones all show again once its controls are taken away, though you've deleted some of those yourself."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    own, rig.show_in_front = [b.name for b in rig.data.bones], False
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    parts = posing.body(rig)["parts"]
+    assert all(posing._hidden(rig, its) for *_, its in parts.values()) and rig.show_in_front
+    posing._cut(bpy.context, rig, {parts["Hips"][0], parts["Chest"][0]})
+    same((posing.body(rig), bpy.ops.hoard.remove_controls()), ({}, {"FINISHED"}))
+    same(([b.name for b in rig.data.bones], [n for n in own if posing._hidden(rig, n)], rig.show_in_front), (own, [], False))
+
+
+def whose_body_it_is():
+    """As Unity has them, or by their names; never one that isn't in the one before, and nothing from hips by themselves."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    bones = (("Armature", ""), ("Hips", "Armature"), ("spine", "Hips"), ("spine twist", "spine"), ("Upper Chest", "spine twist"), ("Neck", "Hips"),
+             ("Left shoulder", "Upper Chest"), ("Head", "Upper Chest"), ("Right shoulder", "Armature"))
+    same(posing._body(bones, "{}"), {"Hips": "Hips", "Spine": "spine", "UpperChest": "Upper Chest", "Head": "Head", "LeftShoulder": "Left shoulder"})
+    odd = (("a", ""), ("b", "a"), ("c", "b"))
+    same(posing._body(odd, '{"Hips": "a", "Chest": "b", "Head": "c"}'), {"Hips": "a", "Chest": "b", "Head": "c"}, "as Unity has them")
+    same((posing._body(odd, "not that"), posing._body((("Hips", ""), ("Left leg", "Hips")), "{}")), ({}, {}))
+
+
+def controls_of_a_body_with_joints_in_one_place():
+    """Its spine begins where its hips do, and it has no head: it's still given controls that can be turned, and it doesn't move."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    data = bpy.data.armatures.new("Odd")
+    rig = bpy.data.objects.new("Odd", data)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    above = None
+    for name, head, tail in (("Hips", (0, 0, 1), (0, 0.1, 1)), ("Spine", (0, 0, 1), (0.1, 0, 1)), ("Chest", (0, 0, 1.4), (0, 0, 1.3))):
+        bone = data.edit_bones.new(name)
+        bone.head, bone.tail, bone.parent = head, tail, above
+        above = bone
+    bpy.ops.object.mode_set(mode="OBJECT")
+    own = ["Hips", "Spine", "Chest"]
+    before = an_avatars_pose(rig, own)
+    assert panel.HOARD_PT_posing.poll(bpy.context)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves")
+    parts = posing.body(rig)["parts"]
+    assert all(rig.data.bones[c].length > 0.01 for c, *_ in parts.values()), [rig.data.bones[c].length for c, *_ in parts.values()]
+    for control, *_ in parts.values():
+        rig.pose.bones[control].rotation_quaternion = Euler((0.2, 0.1, 0)).to_quaternion()
+    posed = an_avatars_pose(rig, own)
+    for control, _, its in parts.values():
+        assert (rig.pose.bones[control].head - rig.pose.bones[its].head).length < 1e-4
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "in its pose")
+
+
 def whose_limbs_they_are():
     """As those who name bones otherwise have them: Left leg is a thigh, when what's in it is Left knee."""
     posing = importlib.import_module(f"{NAME}.posing")
@@ -1989,6 +2766,21 @@ def an_avatars_constraints():
                 assert turned[name].rotation_difference(turned["Upper Arm_R"]).angle < 1e-3
                 continue
             assert turned[name].angle < 1e-3 and shift[name].length < 1e-4, f"{name}'s do nothing"
+        # one that's held is still yours to pose: how you turn, move and size it by hand goes on top, and it goes on as its constraint has it
+        held, by = rig.pose.bones["Upper Arm_R"], rig.pose.bones["Upper Arm_L"]
+        rests = held.parent.matrix @ held.parent.bone.matrix_local.inverted() @ held.bone.matrix_local
+        begins, at = held.matrix_basis.copy(), held.matrix.copy()
+        yours = Matrix.Translation(at.translation + Vector((0.05, 0, 0))) @ Euler((0.2, 0.9, 0.1)).to_matrix().to_4x4() @ Matrix.Scale(1.2, 4) @ Matrix.Translation(at.translation).inverted()
+        goes = []
+        for turn in ((0.3, 0.8, 0.5), (0, 0, 0), (0.6, -0.4, 0)):
+            by.matrix_basis, held.matrix_basis = Euler(turn).to_matrix().to_4x4(), begins
+            bpy.context.view_layer.update()
+            without = held.matrix.copy()
+            held.matrix_basis = rests.inverted() @ yours @ rests @ begins
+            bpy.context.view_layer.update()
+            assert max(abs(a - b) for r, s in zip(held.matrix, yours @ without) for a, b in zip(r, s)) < 1e-3, f"yours goes on top: {held.matrix} {yours @ without}"
+            goes.append(without.to_quaternion())
+        assert all(a.rotation_difference(b).angle > 0.1 for a, b in zip(goes, goes[1:])), "and it's still held"
 
 
 def an_outfits_constraints_on_the_avatar_thats_here():
@@ -2225,13 +3017,13 @@ def a_product_in_its_folders():
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
     kitsu = ("Whole.unitypackage", "Assets", "Kitsu")
     names = lambda: [f.name for f in state.files]   # noqa: E731
-    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 4)], 10), "straight to where there's a choice")
+    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 5)], 10), "straight to where there's a choice")
     same([contents.sort_of(kitsu, n) for n in range(3)], [contents.PACKAGE, contents.ROOT, None], "the package it came in, and its Assets")
     same([icon for icon in panel.FOLDER_ICONS.values() if icon not in panel._drawn], [], "icons Blender has")
     same([panel.HOARD_OT_open_in.description(None, Some(sort=s)) for s in ("PACKAGE", "")],
          [words.say("A Unity package. Show what's in it"), words.say("Show what's in this folder")])
     same(bpy.ops.hoard.open_in(to="/".join((*kitsu, "More"))), {"FINISHED"})
-    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab", "Sparks.prefab"], [], 4))
+    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab", "Sparks.prefab", "Wand.prefab"], [], 5))
     same((state.tree.outward(state.place), state.tree.outward(kitsu)), (kitsu, None))
     ask.kind = "MATERIAL"
     same((state.tree, len(names()) > 1), (None, True), "a few are shown together")
@@ -2248,10 +3040,10 @@ def a_product_in_its_folders():
     ask.find = "nothing like it"
     same((names(), ask.file), ([], -1))
     ask.find = ""
-    same(len(names()), 4)
+    same(len(names()), 5)
     session.preferences().folders = False
     try:
-        same((state.tree, len(names())), (None, 14), "or all of them together")
+        same((state.tree, len(names())), (None, 15), "or all of them together")
     finally:
         session.preferences().folders = True
     bpy.ops.hoard.open_in(to="not/here/now")
@@ -2392,14 +3184,25 @@ def prefabs_with_something_missing():
     same([o.name for o in bpy.data.objects], ["Broken"])
 
 
+def played(frame):
+    """The scene at a frame: played there, when that's further on (Blender's particles go a frame at a time)."""
+    scene = bpy.context.scene
+    for f in range(min(scene.frame_current + 1, frame), frame + 1):
+        scene.frame_set(f)
+    return bpy.context.evaluated_depsgraph_get()
+
+
 def pieces(ob, frame, corners=4):
     """What a particle system shows at a frame, as each particle's corners in the scene: an array of (particles, corners, 3)."""
-    bpy.context.scene.frame_set(frame)
-    mesh = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
-    flat = np.empty(len(mesh.vertices) * 3, np.float32)
-    mesh.vertices.foreach_get("co", flat)
-    place = np.array(ob.matrix_world)
-    return (flat.reshape(-1, 3) @ place[:3, :3].T + place[:3, 3]).reshape(-1, corners, 3)
+    out = []
+    for one in played(frame).object_instances:
+        if one.is_instance and one.parent.original == ob:
+            mesh = one.object.data
+            flat = np.empty(len(mesh.vertices) * 3, np.float32)
+            mesh.vertices.foreach_get("co", flat)
+            place = np.array(one.matrix_world)
+            out.append(flat.reshape(-1, 3) @ place[:3, :3].T + place[:3, 3])
+    return np.array(out).reshape(-1, corners, 3)
 
 
 def middles(ob, frame, corners=4):
@@ -2415,13 +3218,14 @@ def near(got, wanted, what=""):
 
 
 def a_prefabs_particle_systems():
-    """They go where Unity's go, at any frame, forwards or back; what only another gives off isn't there, and what's off is hidden."""
+    """They're Blender's own, and go where Unity's go; what only another gives off isn't there, and what's off is hidden."""
     said, made = put_together("Assets/Kitsu/More/Sparks.prefab")
     particles = importlib.import_module(f"{NAME}.particles")
     those = {n: o for n, o in made.items() if particles.MARK in o}
     same(sorted(those), ["Big", "Cubes", "Jet", "Later", "Off", "Pages", "Pop", "Rain", "Ribbons", "Slow", "Small", "Streaks"])
     assert "Its particle systems are in Hoard's tab, under Particles: 12." in said and "as other particles give them off: 1." in said, said
     same(sorted(n for n, o in those.items() if o.hide_get()), ["Later", "Off"])
+    assert all(m.type == "PARTICLE_SYSTEM" for o in those.values() for m in o.modifiers) and all(o.particle_systems for o in those.values())
     scene = bpy.context.scene
     scene.render.fps, scene.render.fps_base, scene.frame_start = 24, 1.0, 1
     jet = {f: middles(made["Jet"], f) for f in (1, 2, 40, 41)}
@@ -2443,16 +3247,10 @@ def a_prefabs_particle_systems():
     near(wide[order], [[0.1 * (1 - 2 * x)] * 3 for x in where[order][:, 0]], "three times the size by the end")
     near(np.diff(middles(made["Big"], 30)[:, 2]), [0.4] * 9, "as big as what it's in")
     near(np.diff(middles(made["Small"], 30)[:, 2]), [0.2] * 9, "only as big as it is itself")
-    long = pieces(made["Streaks"], 30)
+    long = pieces(made["Streaks"], 30, 8)[:, :4]   # (one of the two pictures across each other)
     near(np.sort(np.linalg.norm(long - long[:, :1], axis=2), axis=1)[:, 1:3], [[0.1, 0.4]] * 10, "twice as long as it's wide, and a tenth of its speed")
-    assert len(pieces(made["Ribbons"], 30, 1)) > 20, "what's behind each"
-    ob = made["Pages"]
-    middles(ob, 30)
-    mesh = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
-    uvs = np.array([u.uv for u in mesh.uv_layers["UVMap"].data]).reshape(-1, 4, 2).mean(axis=1)
-    heights = np.array([mesh.vertices[l.vertex_index].co for l in mesh.loops]).reshape(-1, 4, 3).mean(axis=1) @ np.array(ob.matrix_world)[:3, :3].T
-    pages = [(0.25, 0.75), (0.75, 0.75), (0.25, 0.25), (0.75, 0.25)]   # (the top left one first)
-    near(uvs, [pages[min(int(z / 2 * 4), 3)] for z in heights[:, 2]], "a page for each quarter of its life")
+    behind = pieces(made["Ribbons"], 30, 8)
+    near(np.ptp(behind, axis=1).max(axis=1), [1.0] * 2, "what's behind each: as far as it goes in half its life")
     # one that plays once can be begun again from here; and they're shown and hidden
     scene.frame_set(100)
     bpy.context.view_layer.objects.active = made["Jet"]
@@ -2484,9 +3282,21 @@ def an_avatars_particles():
     near(before[:, 2], [1.5] * 10)
     hips = rig.pose.bones["Hips"]
     hips.matrix = Matrix.Translation((0, 0, 0.5)) @ hips.matrix
-    bpy.context.view_layer.update()
+    bpy.context.scene.frame_set(1)   # (what's in the air already stays where it is)
     near(middles(breath, 30)[:, 2] - before[:, 2], [0.5] * 10, "with the avatar")
     same([o.name for o in particles.of(rig)], [breath.name])
+
+
+def emitted(said, drawn=None, place=None, look=None, name="Made up"):
+    """A particle system by itself, from what Unity says of it: (its object, what Hoard says it comes to)."""
+    particles, reader = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles"))
+    said = reader.read(said, drawn or {})
+    ob = particles.make(name, said, look)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.matrix_world = place or Matrix()
+    bpy.context.scene.frame_set(1)
+    particles.fill(bpy.context, [ob])
+    return ob, said
 
 
 def particles_that_hardly_come():
@@ -2494,45 +3304,190 @@ def particles_that_hardly_come():
     particles, reader = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles"))
     few = {"minMaxState": "1", "scalar": "1", "maxCurve": {"m_Curve": [{"time": "0", "value": "0"}, {"time": "1", "value": "0.1"}]}}
     for rate, life in ((few, "1"), ("10", "0"), ("0.01", "1")):
-        said = reader.read({"lengthInSec": "2", "InitialModule": {"startLifetime": life}, "EmissionModule": {"enabled": "1", "rateOverTime": rate}}, {})
+        ob, said = emitted({"lengthInSec": "2", "InitialModule": {"startLifetime": life}, "EmissionModule": {"enabled": "1", "rateOverTime": rate}})
         assert reader.seen(said)
-        ob = particles.make("Hardly", said, None)
-        bpy.context.scene.collection.objects.link(ob)
         same(len(pieces(ob, 30)), 0, f"{life} {rate}")
-    # and one with far too many is made with fewer: bursts that come again and again, and a mesh of many points
+    # and one with far too many is made with fewer: bursts that come again and again
     burst = {"time": "0", "countCurve": "4000", "cycleCount": "0", "repeatInterval": "0.01"}
-    said = reader.read({"lengthInSec": "5", "InitialModule": {"startLifetime": "5", "maxNumParticles": "100000"}, "EmissionModule": {"enabled": "1", "m_Bursts": [burst]}}, {})
-    ob = particles.make("Many", said, None)
+    ob, said = emitted({"lengthInSec": "5", "InitialModule": {"startLifetime": "5", "maxNumParticles": "100000"}, "EmissionModule": {"enabled": "1", "m_Bursts": [burst]}})
+    there = len(pieces(ob, 30))
+    assert 0 < there <= particles.MANY and ob.particle_systems[0].settings.count <= 2 * particles.AGAIN, (there, ob.particle_systems[0].settings.count)
+    # no more at once than Unity lets there be
+    ob, said = emitted({"InitialModule": {"startLifetime": "1", "maxNumParticles": "6"}, "EmissionModule": {"enabled": "1", "rateOverTime": "10"}})
+    assert {len(pieces(ob, f)) for f in range(2, 60)} <= set(range(7)), "six, then none until they've gone"
+
+
+def particles_go_as_unity_says():
+    """What pushes, slows, turns and stirs them, on an emitter that's turned and scaled, at other frame rates: near to where Unity's go."""
+    particles = importlib.import_module(f"{NAME}.particles")
+    number = lambda n: {"minMaxState": "0", "scalar": str(n)}   # noqa: E731
+    curve = lambda *v: {"minMaxState": "1", "scalar": "1", "maxCurve": {"m_Curve": [{"time": str(t), "value": str(y), "inSlope": str(v[-1][1] - v[0][1]), "outSlope": str(v[-1][1] - v[0][1])} for t, y in v]}}   # noqa: E731
+    base = {"InitialModule": {"startLifetime": "2", "startSpeed": "3", "startSize": "0.2"}, "EmissionModule": {"enabled": "1", "rateOverTime": "10"},
+            "ShapeModule": {"enabled": "1", "type": "4", "angle": "25", "radius": {"value": "0.5"}}}
+    with_ = {
+        "nothing else": ({}, 0.002), "falling": ({"InitialModule": {**base["InitialModule"], "gravityModifier": "0.5"}}, 0.002),
+        "held back": ({"ClampVelocityModule": {"enabled": "1", "dampen": "0", "magnitude": number(1), "drag": number(1.5)}}, 0.03),
+        "pushed": ({"ForceModule": {"enabled": "1", "x": number(1), "y": number(2), "z": number(0), "inWorldSpace": "1"}}, 0.6),
+        "carried": ({"VelocityModule": {"enabled": "1", "x": number(0.5), "y": number(0), "z": number(-1), "speedModifier": number(1)}}, 0.002),
+        "slowing down": ({"VelocityModule": {"enabled": "1", "x": number(0), "y": number(0), "z": number(0), "speedModifier": curve((0, 1), (1, 0))}}, 0.35),
+        "faster": ({"simulationSpeed": "2"}, 0.002),
+        "held to a speed": ({"InitialModule": {**base["InitialModule"], "startSpeed": "30"}, "ShapeModule": {**base["ShapeModule"], "radius": {"value": "0"}},
+                             "ClampVelocityModule": {"enabled": "1", "dampen": "0.6", "magnitude": number(1)}}, 0.1),
+    }
+    scene = bpy.context.scene
+    place = Matrix.LocRotScale(Vector((1, 2, 3)), Matrix.Rotation(0.7, 3, "X") @ Matrix.Rotation(0.4, 3, "Z"), Vector((1.5, 1.5, 1.5)))
+    for second in (24, 60):
+        scene.render.fps, scene.frame_start = second, 1
+        for what, (more, off) in with_.items():
+            ob, said = emitted({**base, **more}, place=place)
+            for m in ob.particle_systems[0].settings.texture_slots:   # (all at once from one place: only how they go is asked)
+                assert m is None or m.texture_coords in ("UV", "STRAND")
+            holder = ob.evaluated_get(played(second)).particle_systems[0].particles
+            local = np.array(place.to_3x3()) @ particles.UNITYS
+            own = np.linalg.inv(local) @ particles.UNITYS
+            each = particles.Each(1, 1)
+            alive = [p for p in holder if p.alive_state == "ALIVE"]
+            assert len(alive) >= 9, (what, len(alive))
+            began = [np.array(ob.matrix_world @ ob.data.polygons[n].center)
+                     for n, p in enumerate(holder) if p.alive_state == "ALIVE"]
+            faces = [np.array(ob.data.polygons[n].normal) for n, p in enumerate(holder) if p.alive_state == "ALIVE"]
+            worst = 0.0
+            for p, start, face in zip(alive, began, faces):
+                part = (scene.frame_current - p.birth_time) / p.lifetime
+                if what in ("nothing else", "falling", "held back", "slowing down", "faster", "held to a speed"):   # (they set out as they do in Unity)
+                    fast = 30 if what == "held to a speed" else 3
+                    start = start if fast == 3 else np.array(place.translation)   # (it shoots out: in a frame it's further on)
+                    out = np.array(place.to_3x3().inverted().transposed()) @ face
+                    speed = np.linalg.inv(local) @ out
+                    speed = speed / np.linalg.norm(speed) * fast
+                    way = particles.ways(said, each, np.zeros((1, 3)), speed[None], np.array([0.2]), np.array([2.0]), own)[:, 0] @ local.T
+                    there = np.array([np.interp(part * particles.STEPS, np.arange(particles.STEPS + 1), way[:, k]) for k in range(3)])
+                    if fast == 3 or part > 0.05:
+                        worst = max(worst, float(np.linalg.norm(np.array(p.location) - start - there)))
+            assert worst < off + 0.02, f"{what} at {second} frames a second: {worst:.3f} m off"
+            same(round(holder[0].lifetime * scene.render.fps ** -1, 3), 1.0 if what == "faster" else 2.0, what)
+            bpy.data.objects.remove(ob)
+
+
+def particles_that_grow_one_way():
+    """Those that get longer as they live, and not wider, do; and one that's faster than Blender lets a particle be is as fast as it is."""
+    curve = lambda a, b: {"minMaxState": "1", "scalar": "1", "maxCurve": {"m_Curve": [{"time": str(t), "value": str(v), "inSlope": str(b - a), "outSlope": str(b - a)} for t, v in ((0, a), (1, b))]}}   # noqa: E731
+    said = {"InitialModule": {"startLifetime": "2", "startSpeed": "1", "startSize": "0.2"}, "EmissionModule": {"enabled": "1", "rateOverTime": "5"},
+            "SizeModule": {"enabled": "1", "separateAxes": "1", "x": curve(1, 1), "curve": curve(1, 1), "y": curve(0, 1), "z": curve(1, 1)}}
+    ob, _ = emitted(said, {"m_RenderMode": "0"}, Matrix.Rotation(-math.pi / 2, 4, "X"))   # (they go up a metre a second)
+    each = pieces(ob, 30)
+    age, sides = each.mean(axis=1)[:, 2] / 2, np.sort(np.linalg.norm(each[:, 1:3] - each[:, 0:2], axis=2), axis=1)
+    assert len(each) >= 9 and np.ptp(age) > 0.7, age
+    near(sides, np.sort(np.stack((np.full(len(age), 0.2), 0.2 * age), 1), axis=1), "as wide as it was, and longer the older it is")
+    ob, _ = emitted({"looping": "0", "InitialModule": {"startLifetime": "5", "startSpeed": "3000", "startSize": "1"}, "EmissionModule": {
+        "enabled": "1", "m_Bursts": [{"time": "0", "countCurve": "1", "cycleCount": "1", "repeatInterval": "1"}]}}, {"m_RenderMode": "0"}, Matrix.Rotation(-math.pi / 2, 4, "X"))
+    [[a], [b]] = middles(ob, 13), middles(ob, 25)
+    assert abs((b - a)[2] - 1500) < 1, (a, b)
+
+
+def particles_joined_by_a_ribbon():
+    """Unity's ribbons go from each to the one before it: here a streak behind each is as long as that, as wide as they are."""
+    particles = importlib.import_module(f"{NAME}.particles")
+    ribbon = {"enabled": "1", "mode": "1", "sizeAffectsWidth": "1", "widthOverTrail": {"minMaxState": "0", "scalar": "0.5"}}
+    said = {"InitialModule": {"startLifetime": "2", "startSpeed": "3", "startSize": "0.2"}, "EmissionModule": {"enabled": "1", "rateOverTime": "10"}, "TrailModule": ribbon}
+    ob = particles.make("Ribbon", importlib.import_module(f"{NAME}.shared.particles").read(said, {"m_RenderMode": "5"}), None, bpy.data.materials.new("Ribbon"))
     bpy.context.scene.collection.objects.link(ob)
-    assert 0 < len(pieces(ob, 30)) <= particles.AGAIN
-    solid = bpy.data.meshes.new("Heavy")
-    solid.vertices.add(50_000)
-    said = reader.read({"InitialModule": {"startLifetime": "5"}, "EmissionModule": {"enabled": "1", "rateOverTime": "1000"}}, {"m_RenderMode": "4"})
-    ob = particles.make("Heavy", said, None, bpy.data.objects.new("Heavy", solid))
-    bpy.context.scene.collection.objects.link(ob)
-    bpy.context.scene.frame_set(200)
-    held = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
-    assert 0 < len(held.vertices) <= particles.HEAVY, len(held.vertices)
+    particles.fill(bpy.context, [ob])
+    same(len(ob.particle_systems), 1)
+    each = pieces(ob, 30, 8)
+    near(np.ptp(each, axis=1).max(axis=1), [0.3] * len(each), "ten a second, at three metres a second")
+    near(np.sort(np.ptp(each, axis=1), axis=1)[:, :2], [[0.1, 0.1]] * len(each), "half as wide as a particle")
+    ends = np.sort(np.stack((each[:, :, 1].min(axis=1), each[:, :, 1].max(axis=1)), 1) * -1, axis=None)   # (they go one way)
+    assert len(each) >= 19 and abs(np.diff(ends)[1::2]).max() < 0.01, "with nothing between them"
+    said["EmissionModule"] = {"enabled": "1", "m_Bursts": [{"time": "0", "countCurve": "8", "cycleCount": "1", "repeatInterval": "1", "probability": "0"}]}
+    ob, _ = emitted({**said, "looping": "0"}, {"m_RenderMode": "0"})
+    same(len(pieces(ob, 5)), 8, "one that hardly ever comes does this time")
+    assert "ribbons that join them" in particles.beyond(importlib.import_module(f"{NAME}.shared.particles").read(said, {}))
+    # having them again leaves nothing behind of those it had
+    before = {what: len(getattr(bpy.data, what)) for what in ("objects", "meshes", "particles", "textures", "collections")}
+    particles.fill(bpy.context, [ob])
+    same({what: len(getattr(bpy.data, what)) for what in before}, before)
+
+
+def particles_are_as_old_as_they_look():
+    """Their colour and their picture go with how old each is, in a render, where they face its camera whichever way you look."""
+    particles, reader, materials = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles", "materials"))
+    folder = Path(tempfile.mkdtemp())
+    four = bpy.data.images.new("Four", 8, 8)
+    colours = np.zeros((8, 8, 4), np.float32)
+    colours[4:, :4], colours[4:, 4:], colours[:4, :4], colours[:4, 4:] = (1, 0, 0, 1), (0, 1, 0, 1), (0, 0, 1, 1), (1, 1, 1, 1)   # (the top row's first)
+    four.pixels.foreach_set(colours.ravel())
+    four.filepath_raw, four.file_format = str(folder / "four.png"), "PNG"
+    four.save()
+    run = {"minMaxState": "1", "maxGradient": {"key0": {"r": "1", "g": "0", "b": "0", "a": "1"}, "key1": {"r": "0", "g": "0", "b": "1", "a": "1"}, "ctime0": "0", "ctime1": "65535",
+                                               "atime0": "0", "atime1": "65535", "m_NumColorKeys": "2", "m_NumAlphaKeys": "2"}}
+    pages = {"enabled": "1", "tilesX": "2", "tilesY": "2", "frameOverTime": {"minMaxState": "1", "scalar": "1", "maxCurve": {"m_Curve": [
+        {"time": "0", "value": "0", "inSlope": "1", "outSlope": "1"}, {"time": "1", "value": "1", "inSlope": "1", "outSlope": "1"}]}}}
+    base = {"InitialModule": {"startLifetime": "2", "startSpeed": "1", "startSize": "0.08"}, "EmissionModule": {"enabled": "1", "rateOverTime": "5"}}
+    up = Matrix.Rotation(-math.pi / 2, 4, "X")
+    scene, maker = bpy.context.scene, materials.Maker(lambda guid: str(folder / "four.png"))
+    those = []
+    for n, more in enumerate(({"ColorModule": {"enabled": "1", "gradient": run}}, {"UVModule": pages})):
+        said = reader.read({**base, **more}, {})
+        look = maker.particle({**reader.dotted(), "dot": False, "main": {"guid": "x", "scale": [1.0, 1.0], "offset": [0.0, 0.0]} if n else None}, None, particles.over(said)[0])
+        those.append((emitted({**base, **more}, place=Matrix.Translation((n * 0.5 - 0.25, 0, 0)) @ up, look=look)[0], said))
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    scene.collection.objects.link(camera)
+    scene.camera, camera.data.type, camera.data.ortho_scale = camera, "ORTHO", 2.2
+    camera.location, camera.rotation_euler = (0, -5, 1), (math.pi / 2, 0, 0)
+    particles.see(scene, Matrix.Rotation(math.pi / 2, 4, "Z").to_quaternion())   # (you look down at them: they're edge on to the camera)
+    scene.render.engine, scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.pixel_filter_type = "CYCLES", 1, False, "BOX"
+    scene.render.resolution_x, scene.render.resolution_y, scene.view_settings.view_transform, scene.render.film_transparent = 110, 220, "Raw", True
+    scene.render.image_settings.file_format, scene.render.image_settings.color_depth = "OPEN_EXR", "32"
+    scene.render.filepath = str(folder / "seen.exr")
+    played(40)
+    spots = [[tuple(p.location) for p in ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).particle_systems[0].particles if p.alive_state == "ALIVE"] for ob, _ in those]
+    bpy.ops.render.render(write_still=True)
+    image = bpy.data.images.load(scene.render.filepath)
+    seen = np.array(image.pixels[:]).reshape(220, 110, 4)
+    shutil.rmtree(folder, ignore_errors=True)
+    at_ = lambda spot, dx, dz: seen[int((spot[2] - 1 + dz) * 100 + 110), int((spot[0] + dx) * 100 + 55)]   # noqa: E731  (a hundred to a metre)
+    same([len(s) for s in spots], [10, 10])
+    for spot in spots[0]:
+        age = spot[2] / 2   # (they go up a metre a second, for two)
+        if 0.04 < age < 0.96:
+            r, g, b, a = at_(spot, 0, 0)
+            wanted = np.interp(age, [0, 0.5, 1], [1, 0.214, 0])   # (as Unity goes from the one to the other)
+            assert a > 0.99 and abs(r - wanted) < 0.03 and abs(b - np.interp(age, [0, 0.5, 1], [0, 0.214, 1])) < 0.03 and g < 0.01, (age, r, g, b, a)
+    page = {0: (1, 0, 0), 1: (0, 1, 0), 2: (0, 0, 1), 3: (1, 1, 1)}
+    for spot in spots[1]:
+        age = spot[2] / 2 * 4
+        if 0.1 < age % 1 < 0.9:
+            near(at_(spot, 0.01, 0.01)[:3], page[int(age)], f"the picture at {age / 4:.2f} of its life")
 
 
 def particles_looks_and_settings():
     """Each particle's picture, colour and light, as Unity's shader has them; and none of them at all when they aren't wanted."""
     particles, preparing = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "preparing"))
     _, made = put_together("Assets/Kitsu/More/Sparks.prefab")
-    look = lambda ob: next(m for m in ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.materials if m)   # noqa: E731
-    spark = look(made["Jet"]).original
+    settings = lambda ob: ob.particle_systems[0].settings   # noqa: E731
+    look = lambda ob: settings(ob).instance_collection.objects[0].material_slots[0].material   # noqa: E731
+    spark = look(made["Jet"])
     same(spark.name, "Spark")
     kinds = sorted(n.type for n in spark.node_tree.nodes)
-    assert "ADD_SHADER" in kinds and "BSDF_TRANSPARENT" in kinds, kinds
+    assert "ADD_SHADER" in kinds and "BSDF_TRANSPARENT" in kinds and "GROUP" in kinds, kinds
     same([n.image.name for n in spark.node_tree.nodes if n.type == "TEX_IMAGE"], ["skin.png"])
     same([n.uv_map for n in spark.node_tree.nodes if n.type == "UVMAP"], ["UVMap"])
-    assert any(n.type == "ATTRIBUTE" and n.attribute_name == particles.COLOUR for n in spark.node_tree.nodes)
     same(len({look(made[n]).name for n in ("Jet", "Rain", "Big")}), 1, "made once")
-    assert any(n.type == "BSDF_PRINCIPLED" for n in look(made["Cubes"]).original.node_tree.nodes), "lit, as the rest of the scene is"
-    groups = [made[n].modifiers[0].node_group for n in ("Jet", "Big", "Small")]
-    assert groups[0] == groups[2] != groups[1], "those that are alike share their nodes"
-    mesh = made["Jet"].evaluated_get(bpy.context.evaluated_depsgraph_get()).data
-    assert particles.COLOUR in mesh.attributes and len(mesh.polygons) == 10
+    assert any(n.type == "BSDF_PRINCIPLED" for n in look(made["Cubes"]).node_tree.nodes), "lit, as the rest of the scene is"
+    assert settings(made["Jet"]) == settings(made["Small"]) != settings(made["Big"]), "those that are alike share their settings"
+    same((settings(made["Jet"]).lifetime, round(settings(made["Jet"]).normal_factor, 4), round(settings(made["Rain"]).effector_weights.gravity, 4)), (24.0, 2.0, 1.0), "as you'd set them")
+    # the scene is longer, or has more frames in a second: they're worked out again when you say
+    scene, before, those = bpy.context.scene, settings(made["Jet"]).count, [o for o in made.values() if particles.MARK in o]
+    assert not any(particles.outgrown(scene, o) for o in those)
+    scene.frame_end, scene.render.fps = 500, 30
+    bpy.context.view_layer.objects.active = made["Jet"]
+    same(bpy.ops.hoard.fit_particles(), {"FINISHED"})
+    assert settings(made["Jet"]).frame_end >= 499 and settings(made["Jet"]).count > before and not any(particles.outgrown(scene, o) for o in those)
+    same(bpy.ops.hoard.fit_particles(), {"CANCELLED"})
+    scene.frame_set(1)
+    near(np.diff(middles(made["Jet"], 35)[:, 2]), [0.2] * 9, "as they went")
+    scene.frame_end, scene.render.fps = 250, 24
     how = preparing.Settings(particles=False)
     count = len(bpy.data.objects)
     try:
@@ -2546,7 +3501,7 @@ def particles_looks_and_settings():
     bpy.ops.wm.read_homefile(use_empty=True)
     said, made = scene_put_together(path="Assets/Kitsu/Scenes/Camp.unity")
     those = [o for o in made.values() if particles.MARK in o]
-    same((len(those), len({o.modifiers[0].node_group for o in those})), (24, 10), "two of each, and those that are alike, share their nodes")
+    same((len(those), len({o.data for o in those})), (24, 10), "two of each, and those that are alike, share their particles")
     assert "Its particle systems are in Hoard's tab, under Particles: 24." in said and "as other particles give them off: 2." in said, said
     near(sorted(round(middles(o, 5)[0, 0], 3) for o in those if o.name.startswith("Jet")), [-3, 0], "each where the scene has it")
     said, made = scene_put_together(path="Assets/Kitsu/Scenes/Camp.unity", how=how)
@@ -2565,17 +3520,229 @@ def a_camera_or_you_they_face():
         camera.location, camera.rotation_euler = at_, turned
         bpy.context.view_layer.update()
         particles.see(scene, None)
+        bpy.context.view_layer.update()
         each = pieces(made["Jet"], 10)
         way = np.cross(each[:, 1] - each[:, 0], each[:, 2] - each[:, 0])
         way /= np.linalg.norm(way, axis=1)[:, None]
-        near(np.abs(way @ np.array(camera.matrix_world.col[2][:3])), [1] * 10, "flat to it")
-    # what came with something added from another file says it for its own
-    theirs = particles.faces().copy()
-    seen_so = lambda tree: [tuple(round(v, 3) for v in tree.nodes[n].vector) for n in ("Right", "Up")]   # noqa: E731
+        near(way @ np.array(camera.matrix_world.col[2][:3]), [1] * 10, "flat to it")
+    [goes] = particles.faces(False, True).constraints
+    same(goes.target, camera, "in a render, whatever that is by then")
+    # what came with something added from another file says it for its own; and so do the nodes of those from before
+    theirs, before = particles.faces(False, False).copy(), bpy.data.node_groups.new(particles.FACES, "GeometryNodeTree")
+    for name in ("Right", "Up"):
+        before.nodes.new("FunctionNodeInputVector").name = name
     camera.rotation_euler = (math.pi / 2, 0, 0)
     bpy.context.view_layer.update()
-    same((particles.see(scene, None), seen_so(theirs), seen_so(particles.faces())), (True, *[[(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)]] * 2))
+    same(particles.see(scene, None), True)
+    for ob in (theirs, particles.faces(False, False)):
+        near(ob.rotation_euler, (math.pi / 2, 0, 0))
+    same([tuple(round(v, 3) for v in before.nodes[n].vector) for n in ("Right", "Up")], [(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)])
     same(particles.see(scene, None), False, "nothing has turned")
+
+
+def particles_that_play_again():
+    """One that plays once can be begun anywhere, past where the scene ended when it came in too, and after they're baked: each of its particles
+    turns and grows as it did the first time, and another that's like it stays as it is."""
+    particles, reader = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles"))
+    number = lambda n: {"minMaxState": "0", "scalar": str(n)}   # noqa: E731
+    line = lambda a, b: {"minMaxState": "1", "scalar": "1", "maxCurve": {"m_Curve": [{"time": str(t), "value": str(v), "inSlope": str(b - a), "outSlope": str(b - a)} for t, v in ((0, a), (1, b))]}}   # noqa: E731
+    said = reader.read({"looping": "0", "InitialModule": {"startLifetime": "2", "startSpeed": "1", "startSize": "0.2"},
+                        "EmissionModule": {"enabled": "1", "m_Bursts": [{"time": "0.25", "countCurve": "4", "cycleCount": "1", "repeatInterval": "1"}]},
+                        "RotationModule": {"enabled": "1", "curve": number(1.5)}, "SizeModule": {"enabled": "1", "separateAxes": "1", "x": line(1, 1), "curve": line(1, 1), "y": line(0, 1), "z": line(1, 1)}},
+                       {"m_RenderMode": "0"})
+    scene = bpy.context.scene
+    scene.frame_set(1)
+    two = [particles.make(name, said) for name in ("Pop", "Pop too")]
+    for ob in two:
+        scene.collection.objects.link(ob)
+    particles.fill(bpy.context, two)
+    same(len({ob.particle_systems[0].settings for ob in two}), 1, "those that are alike share")
+    sides = lambda ob, frame: (lambda each: each - each.mean(axis=1, keepdims=True))(pieces(ob, frame))   # noqa: E731
+    first = {frame: [sides(ob, frame) for ob in two] for frame in (12, 24, 40)}
+    assert len(first[12][0]) == 4 and np.abs(first[40][0] - first[12][0]).max() > 0.02, "they turn, and grow"
+    how = lambda ob: [goes.driver.expression for o in ob.particle_systems[0].settings.instance_collection.objects for goes in o.animation_data.drivers]   # noqa: E731
+    before = how(two[1])
+    bpy.ops.ptcache.bake_all(bake=True)
+    scene.frame_end = 600
+    for begin in (300, 420):   # (and once more)
+        scene.frame_set(begin)
+        same(bpy.ops.hoard.play_particles(name="Pop"), {"FINISHED"})
+        bpy.context.view_layer.update()
+        assert not two[0].particle_systems[0].point_cache.is_baked and two[1].particle_systems[0].point_cache.is_baked, "only the other's are baked still"
+        for frame, (was, _) in first.items():
+            near(sides(two[0], begin - 1 + frame), was, f"{frame} frames in, from {begin}")
+    same((how(two[1]), len({ob.particle_systems[0].settings for ob in two})), (before, 2))
+
+
+def particles_whichever_frame_youre_on():
+    """They come in as they are at the frame you're on, and as you'd have them when you play from the first; what you've posed and haven't
+    keyframed stays so. A scene that starts later than Blender's own first frame begins with them."""
+    particles = importlib.import_module(f"{NAME}.particles")
+    scene, up = bpy.context.scene, Matrix.Rotation(-math.pi / 2, 4, "X")
+    said = {"InitialModule": {"startLifetime": "1", "startSpeed": "2"}, "EmissionModule": {"enabled": "1", "rateOverTime": "10"}}
+    scene.render.fps, scene.render.fps_base = 24, 1.0
+
+    def filled(first, now):
+        """Those of a scene that starts at one frame, made at another."""
+        scene.frame_start, scene.frame_end = first, first + 249
+        if scene.frame_current != now:
+            scene.frame_set(now)
+        ob = particles.make("Jet", importlib.import_module(f"{NAME}.shared.particles").read(said, {}))
+        scene.collection.objects.link(ob)
+        ob.matrix_world = up
+        particles.fill(bpy.context, [ob])
+        same(scene.frame_current, now)
+        return ob
+    # an arm that's animated, and a thing with a property of its own: both have been changed since
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    arm = rig.pose.bones["Upper Arm_L"]
+    arm.rotation_mode, arm["how \"far\""] = "QUATERNION", 0.5
+    for path in ("rotation_quaternion", "location", '["how \\"far\\""]'):
+        arm.keyframe_insert(path, frame=1)
+    scene.frame_set(60)
+    turn = Euler((0.5, 0.2, 0.1)).to_quaternion()
+    arm.rotation_quaternion, arm.location, arm["how \"far\""] = turn, (0, 0.1, 0), 0.75
+    ob = filled(1, 60)
+    assert arm.rotation_quaternion.rotation_difference(turn).angle < 1e-4 and abs(arm.location.y - 0.1) < 1e-6 and arm["how \"far\""] == 0.75, "in your pose"
+    near(np.diff(middles(ob, 60)[:, 2]), [0.2] * 9, "in the air already")
+    scene.frame_set(1)
+    for frame in (1, 2, 20, 59, 60):
+        near(np.diff(middles(ob, frame)[:, 2]), [0.2] * 9, f"played from the first: {frame}")
+    # shown again somewhere else, and by an avatar's own toggle
+    particles.show([ob], False)
+    scene.frame_set(150)
+    particles.show([ob], True)
+    near(np.diff(middles(ob, 150)[:, 2]), [0.2] * 9, "shown again")
+    _, made = put_together("Assets/Kitsu/More/Breath.prefab")
+    breath, rig = next(o for o in made.values() if particles.MARK in o), next(o for o in made.values() if o.type == "ARMATURE" and "Hips" in o.data.bones)
+    [toggle] = switching.listed(rig[switching.HELD])
+    bpy.context.view_layer.objects.active = rig
+    same((breath.hide_get(), bpy.ops.hoard.toggle(prefab=toggle[0], toggle=toggle[1], on=True), scene.frame_current), (True, {"FINISHED"}, 150))
+    near(np.diff(np.sort(middles(breath, 150)[:, 1])), [0.2] * 9, "by its toggle")
+    # a scene from frame 101
+    assert not particles.outgrown(scene, ob)
+    scene.frame_start = 101
+    assert particles.outgrown(scene, ob), "it was made for one that starts sooner"
+    for now in (101, 160):
+        ob = filled(101, now)
+        scene.frame_set(101)
+        same([len(pieces(ob, frame)) for frame in (101, 113, 125, 160, 161)], [1, 6, 10, 10, 10], "one after another, from its first frame")
+        near(np.diff(middles(ob, 170)[:, 2]), [0.2] * 9)
+
+
+def many_particles_in_a_long_scene():
+    """More than there can be in all: fewer come, and they last as long as the scene does."""
+    particles, scene = importlib.import_module(f"{NAME}.particles"), bpy.context.scene
+    scene.frame_end = 5000
+    ob, _ = emitted({"InitialModule": {"startLifetime": "1", "startSpeed": "2", "maxNumParticles": "5000"}, "EmissionModule": {"enabled": "1", "rateOverTime": "1000"}})
+    assert ob.particle_systems[0].settings.count <= 1 << particles.IN_ALL.bit_length(), ob.particle_systems[0].settings.count
+    scene.frame_set(4990)
+    there = np.sort(middles(ob, 5000)[:, 1])
+    assert len(there) > 300 and np.diff(there).max() < 0.02, (len(there), "as thick all of the way")
+
+
+def only_some_particles_leave_a_trail():
+    """As many as Unity says; and one whose own look is left out, as it only changes how the screen looks, shows its trails and no more."""
+    particles, reader, materials = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles", "materials"))
+    said = {"InitialModule": {"startLifetime": "2", "startSpeed": "3", "startSize": "0.2", "maxNumParticles": "1000"}, "EmissionModule": {"enabled": "1", "rateOverTime": "200"}}
+    for share, least, most in ((0.25, 0.15, 0.35), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)):
+        ob = particles.make("Tails", reader.read({**said, "TrailModule": {"enabled": "1", "mode": "0", "ratio": str(share)}}, {"m_RenderMode": "0"}), None, bpy.data.materials.new("Tail"))
+        bpy.context.scene.collection.objects.link(ob)
+        bpy.context.scene.frame_set(1)
+        particles.fill(bpy.context, [ob])
+        each = ob.evaluated_get(played(30)).particle_systems
+        own, tails = ([p for p in s.particles if p.alive_state == "ALIVE" and p.size > 0] for s in each)
+        assert len(own) >= 390 and least <= len(tails) / len(own) <= most, (share, len(own), len(tails))
+        bpy.data.objects.remove(ob)
+    read, draws = reader.read, materials.Maker.particle
+    reader.read = lambda said, drawn, *more: read(said, {**drawn, "m_RenderMode": "0"} if str(drawn.get("m_RenderMode")) == "5" else drawn, *more)
+    materials.Maker.particle = lambda self, said, look, how: draws(self, said, look, how) if how["along"] else None
+    try:
+        _, made = put_together("Assets/Kitsu/More/Sparks.prefab")
+    finally:
+        reader.read, materials.Maker.particle = read, draws
+    [ob] = [o for o in made.values() if particles.MARK in o]
+    same((ob.name, len(ob.particle_systems)), ("Ribbons", 1), "nothing's drawn grey in its place")
+    assert "(trails)" in ob.particle_systems[0].name, ob.particle_systems[0].name
+
+
+def particles_arent_what_a_material_goes_on():
+    """One dragged over them goes past, to what's behind."""
+    dragging = importlib.import_module(f"{NAME}.dragging")
+    ob, _ = emitted({"InitialModule": {"startLifetime": "1", "startSpeed": "2", "startSize": "1"}, "EmissionModule": {"enabled": "1", "rateOverTime": "10"}}, {"m_RenderMode": "0"},
+                    Matrix.Rotation(-math.pi / 2, 4, "X"))
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 5, 0), rotation=(math.pi / 2, 0, 0))
+    wall = bpy.context.active_object
+    importlib.import_module(f"{NAME}.particles").see(bpy.context.scene, Matrix.Rotation(math.pi / 2, 4, "X").to_quaternion())
+    graph = played(30)
+    start, way = Vector((0, -5, 1)), Vector((0, 1, 0))
+    hit = bpy.context.scene.ray_cast(graph, start, way)
+    assert hit[0] and hit[4] != wall and not importing.takes_materials(hit[4]), "there's one in the way"
+    same(dragging._along(bpy.context, start, way)[0], wall)
+    bpy.data.objects.remove(wall)
+    same(dragging._along(bpy.context, start, way), None)
+
+
+def a_picture_of_particles():
+    """Something of your own that's only particles: they're in its picture, as they are once they've come."""
+    root = session.state.lib.root
+    (root / "Local").mkdir(exist_ok=True)
+    drawing = importlib.import_module(f"{NAME}.drawing")
+    particles, materials, reader = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "materials", "shared.particles"))
+    same((drawing.SYSTEM, drawing.PICTURE, drawing.FITS, drawing.FACES), (particles.MARK, particles.WHEN, particles.FITS, particles.FACES))
+    choose("My hat", "MODEL")
+    p = session.product()
+    # none of them there at first, and none at the end
+    said = {"looping": "0", "InitialModule": {"startLifetime": "0.5", "startSpeed": "0.5", "startSize": "1"}, "ShapeModule": {"enabled": "1", "type": "5", "m_Scale": {"x": "4", "y": "4", "z": "0.1"}},
+            "EmissionModule": {"enabled": "1", "m_Bursts": [{"time": "1", "countCurve": "80", "cycleCount": "1", "repeatInterval": "1"}]}}
+    look = materials.Maker(lambda guid: None).particle({**reader.dotted(), "dot": False, "how": "solid", "colour": [0.0, 1.0, 0.0, 1.0]}, None, particles.over(reader.read(said, {}))[0])
+    ob, _ = emitted(said, look=look)
+    importing.mark(ob, p, SimpleNamespace(source="mine.glb", inside=()))
+    same(bpy.ops.hoard.make_picture(), {"FINISHED"})
+    same(session.state.drawing["run"].wait(200), 0, "it was drawn")
+    same(picturing.finish(), True)
+    image = bpy.data.images.load(str(root / "Local" / "_linked" / "abc" / "_thumbnail.png"))
+    seen = np.array(image.pixels[:]).reshape(image.size[1], image.size[0], 4)[:, :, :3]
+    green = seen[:, :, 1] - np.maximum(seen[:, :, 0], seen[:, :, 2]) > 0.3
+    down, across = np.nonzero(green)
+    assert green.mean() > 0.1 and np.ptp(down) > 0.6 * image.size[1] and np.ptp(across) > 0.6 * image.size[0], (green.mean(), np.ptp(down), np.ptp(across), image.size[:])
+
+
+def particles_with_a_matcap():
+    """One that's lit has its matcap by which way it faces, however many pictures its sheet has."""
+    particles, materials, reader = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "materials", "shared.particles"))
+    seen, make = [], materials.Maker.make
+    materials.Maker.make = lambda self, look: seen.append((self, look)) or make(self, look)
+    try:
+        bring("Whole Avatar", "MATERIAL", "Assets/Kitsu/Materials/Shiny.mat")
+    finally:
+        materials.Maker.make = make
+    [(maker, look)] = seen
+    sheet = {"UVModule": {"enabled": "1", "tilesX": "2", "tilesY": "2", "frameOverTime": {"minMaxState": "0", "scalar": "0.5"}}}
+    m = maker.particle({**reader.dotted(), "lit": True}, look, particles.over(reader.read({"EmissionModule": {"enabled": "1", "rateOverTime": "5"}, **sheet}, {}))[0])
+
+    def by(picture):
+        """What kind of node says where a picture is."""
+        node = picture.inputs["Vector"].links[0].from_node
+        return node.inputs["Vector"].links[0].from_node.type if node.type == "MAPPING" else node.type
+    kinds = {n.image.name.split(".")[0]: by(n) for n in m.node_tree.nodes if n.type == "TEX_IMAGE"}
+    same((kinds.pop("matcap"), set(kinds.values())), ("VECT_TRANSFORM", {"COMBXYZ"}))
+
+
+def particles_from_before():
+    """Those that an earlier Hoard for Blender made of geometry nodes are still listed, and played from here."""
+    particles = importlib.import_module(f"{NAME}.particles")
+    ob = bpy.data.objects.new("Pop", bpy.data.meshes.new("Pop"))
+    bpy.context.scene.collection.objects.link(ob)
+    tree = bpy.data.node_groups.new("Pop", "GeometryNodeTree")
+    tree.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    tree[particles.START] = tree.interface.new_socket("Start", in_out="INPUT", socket_type="NodeSocketFloat").identifier
+    how = ob.modifiers.new("Particles", "NODES")
+    how.node_group, ob[particles.MARK] = tree, "once"
+    bpy.context.scene.frame_set(49)
+    same((particles.of(None), particles.outgrown(bpy.context.scene, ob), bpy.ops.hoard.play_particles(name="Pop")), ([ob], False, {"FINISHED"}))
+    began = getattr(how.properties.inputs, tree[particles.START]).value if hasattr(how, "properties") else how[tree[particles.START]]
+    near([began], [49 / 24])
 
 
 def scene_put_together(product="Whole Avatar", path="Assets/Kitsu/Scenes/Showroom.unity", **how):
@@ -2962,13 +4129,14 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           several_models_at_once, ticks_go_with_their_product, one_that_wont_open_doesnt_stop_the_rest,
           one_that_wont_come_out_doesnt_stop_the_rest, the_next_goes_in_the_products_own, esc_between_two, without_textures, a_zip_with_its_textures_beside_it, a_package_in_a_zip, every_kind_of_model, a_blend_file, a_blend_file_asks,
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
-          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
-          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
+          a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, its_own_words_and_not_blenders, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
+          each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, a_menu_that_moves_bones_and_parts, a_menu_that_changes_materials, what_a_menu_sets_is_one_thing, parts_a_menu_brings_out,
+          a_menu_leaves_whats_yours, a_toggled_material_goes_to_unity_by_its_name, a_props_own_menu, a_menu_too_big_to_keep, a_back_of_one_bone, a_held_bone_goes_as_far_as_what_holds_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_looks_and_settings, a_camera_or_you_they_face, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

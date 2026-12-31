@@ -173,6 +173,17 @@ the field. The title bar says **Saved**.
     there, then press **Import a theme...** under the theme cards and choose the file. It's added to a **Yours** tab
     and chosen. Importing a theme with the same name as one of yours updates it, so you can go back to the builder,
     change it and import it again. Hoard keeps up to 40 of your own.
+
+    ![The theme builder on Hoard's website](https://hoard.furryup.link/img/docs/site-theme-en.webp)
+
+    1. Start from one of Hoard's themes.
+    2. Or have the whole theme made from a colour you like.
+    3. Each colour, for dark and for light: press the square, or type it.
+    4. How Hoard looks in it, as you go.
+    5. **Fix them for me** changes the colours that would be hard to read, when there are any.
+    6. **Save theme file**, to import in Hoard.
+    7. **Copy a link to it**, to share it.
+
     - **Save this theme as a file** saves the chosen theme (yours, or one of Hoard's to start from) in Documents ›
       Hoard themes. Open it in the theme builder with **Open a theme file**, or share it.
     - **Copy a link to it**, in the theme builder, copies a short link to your theme (6.0), kept a year on Hoard's

@@ -6,6 +6,7 @@ What's new is marked with the version it came in: **New in 0.11.0**, or **New in
 
 ## On this page
 
+- [What's new in 0.12.0](#whats-new-in-0120)
 - [What's new in 0.11.0](#whats-new-in-0110)
 - [What's new in 0.10.0](#whats-new-in-0100)
 - [What's new in 0.9.0](#whats-new-in-090)
@@ -42,6 +43,22 @@ What's new is marked with the version it came in: **New in 0.11.0**, or **New in
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
+
+## What's new in 0.13.0
+
+- **An avatar's whole menu.** Its toggles and sliders work out together, as in VRChat, and also resize, move and turn bones, and change a
+  material's colours, glow and transparency. See [Toggles](#toggles).
+- **Bend the back by the chest.** Move the ring at an avatar's chest, and its back bends from the hips up. See [The body](#the-body).
+- **Twist bones are yours to pose.** A bone that one of the avatar's constraints turns can be posed by hand too. See
+  [Constraints](#constraints).
+
+## What's new in 0.12.0
+
+- **Pose controls that join up.** An avatar's body gets bones that go from joint to joint, from its hips to its head, with a line to each
+  shoulder, leg and tail. See [Pose controls](#pose-controls).
+- **Tails.** Move the tip of a tail, and the tail follows (IK), or turn it bone by bone (FK). See [Tails](#tails).
+- **Particles are Blender's own.** Unity's particle systems become Blender's particle emitters rather than geometry nodes, so Blender's
+  **Particles** settings work on them, they're lighter, and they go nearer to where Unity's do. See [Particles](#particles).
 
 ## What's new in 0.11.0
 
@@ -436,29 +453,73 @@ went on one.
 
 ## Toggles
 
-Select an avatar you've imported, or any part of it, and open **Toggles**. Its VRCFury toggles are listed, under the menus they're in.
+Select an avatar you've imported, or any part of it, and open **Toggles**. Its toggles are listed, under the menus they're in: the toggles
+and buttons of its own menu in VRChat, worked out from its animators, and those made with VRCFury.
+
+![An avatar's toggles in Hoard's tab: its party hat on, and its bow off](https://hoard.furryup.link/img/docs/blender-toggles-en.webp)
+
+1. Blue is on: the party hat shows.
+2. Grey is off: the bow is hidden. Click one to change it.
+3. Effects can have toggles too, such as these sparkles.
 
 - Each one shows or hides what it does in VRChat, and sets the same shape keys, so the body under a jacket is hidden with the jacket
   on.
 - What two toggles set is as the last one that's on has it, and as it was before any when none is.
+- The toggles of an outfit picker, that share one of the avatar's settings, turn each other off, as they do in VRChat.
 - Turning one off puts its shape keys back as they were when it came in.
 - They're kept in your `.blend` file, on the avatar, so they work without the download, and after you rename things.
 - An outfit you put on the avatar adds its own.
 - A toggle is undone like anything else.
 - Up to 120 are listed.
 
-Only toggles made with VRCFury are listed, and not its sliders. Use the Outliner and the shape keys for the rest.
+A radial puppet in its menu is a slider, with buttons for 0, 25, 50, 75 and 100. The avatar's animators are kept with it, so the toggles
+and sliders of its menu work out together, as they do in VRChat: what one does can depend on another, and one that only does
+something with another on is listed too. A two-axis puppet is a slider for each way it moves, from -100 to 100.
+
+### What toggles and sliders change
+
+**New in 0.13.0**, but for the first row:
+
+| They change | How it goes in Blender |
+|---|---|
+| What's shown, and shape keys | As in VRChat |
+| The size, place and turn of a bone or a part | On top of your own pose: turn a tail yourself, and a slider that moves it goes on from there. Clear the bone's pose, and it's as the slider has it from the next press |
+| A material's colours, glow, matcaps, transparency, and how far it's dissolved | The part gets a copy of its material, called "(toggled)", while it isn't as it began. Its own comes back as you've changed it. If you've put another material on the part yourself, it stays |
+| Which material a part has | The other one, made as the avatar came in |
+| Which tiles of its UV map a Poiyomi or lilToon material leaves out | By a **Mask** modifier, as a clothing toggle on one mesh does |
+
+- **Bones begin as the avatar's animators have them,** not as they lie in its model: a tail may already be up.
+- **A walking or sitting avatar's own bones** (arms, legs, spine, head) are only resized, as in VRChat its walking decides how they turn.
+- **More in its VRChat menu that Hoard can't show in Blender** counts the rest: sounds, effects that only a camera or a screen shows, or what
+  only switches a headset's face tracking on. The shape keys of face tracking are on the mesh, for you to set. An avatar whose animators are
+  too large to keep in your file has only the toggles that show, hide or set shape keys, and the others are counted here too.
+- Untick **With Unity's materials** in the [import settings](#import-settings), and toggles leave materials alone.
 
 ## Pose controls
 
-**New in 0.9.0.** Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives
-each arm and leg two controls, and leaves you in Pose Mode:
+**New in 0.9.0.** Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives it
+these, and leaves you in Pose Mode:
 
-- **A ring** at the hand or foot. Move it, and the limb follows. Turn it, and the hand or foot turns.
-- **A ball** behind the elbow, or in front of the knee. It's where the elbow or knee points.
+- **A ring** at each hand and foot. Move it, and the limb follows. Turn it, and the hand or foot turns.
+- **A small ball** behind each elbow, and in front of each knee. It's where the elbow or knee points.
+- **A ball** at the tip of its tail, if it has one (**new in 0.12.0**). Move it, and the tail bends to it.
+- **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body.
+- **A ring at its chest** (**new in 0.13.0**). Move it, and the back bends.
 
-Orange is the avatar's left, and blue its right. Adding them doesn't change the pose, except that an elbow or a knee that was bent
-slightly the wrong way goes to its usual side.
+Orange is the avatar's left, blue its right, and yellow its middle. Adding them doesn't change the pose, except that an elbow or a knee
+that was bent slightly the wrong way goes to its usual side.
+
+![An avatar with pose controls, its left hand raised by its ring](https://hoard.furryup.link/img/docs/blender-pose-en.webp)
+
+1. The ring at a hand: move it, and the arm follows.
+2. The ring at a foot, for the leg.
+3. The bones of the body: turn them to turn it. The ring among them, at the chest, bends the back when you move it.
+4. Whether the body follows those.
+5. How much each limb follows its ring. An avatar with a tail has a row for it too.
+6. **IK** and **FK**, for each limb.
+7. Takes the controls away.
+
+### Arms and legs
 
 | For each limb | What it does |
 |---|---|
@@ -470,12 +531,44 @@ slightly the wrong way goes to its usual side.
   comes back with the limb in place, and its twist undone.
 - With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
 - An arm or a leg that's already animated starts in **FK**, so its animation goes on as it is.
+
+### The body
+
+**New in 0.12.0.** An avatar's own hips, spine, chest, neck and head often end short of each other, or point another way: Unity has no use
+for where a bone ends. The yellow bones go exactly from joint to joint instead, with a line to each shoulder, leg and tail, and the
+avatar's own turn as they do.
+
+- **Turn them** to turn the body. **Move the hips** to move all of it: the feet stay where they are, and so do the hands.
+- **Move the ring at the chest** (**new in 0.13.0**), and the back bends from the hips up. The head and shoulders go with it, and the hips stay
+  where they are. Both work together: turn the spine or the chest on top of it, whichever way it's bent. To straighten it, clear the ring's
+  place (**Alt+G**).
+- The avatar's own bones there are hidden meanwhile, as they'd be in the way. Its bones show in front of its meshes, as the controls are
+  inside it.
+- **Body** has two buttons, **On** and **Off**. Off, the yellow bones are hidden and you turn the avatar's own. It keeps the pose it's in, and
+  is keyframed as a limb is.
+- A body that's already animated begins with it off.
+
+### Tails
+
+**New in 0.12.0.** Each tail on an avatar's hips gets a ball at its tip.
+
+- **IK:** move the ball, and the tail bends to it. The ball goes along when you move or turn the hips.
+- **FK:** you turn each of the tail's own bones. It keeps the pose it's in when you go from one to the other, and in IK it bends from that
+  shape: to curl a tail your way, turn its bones in FK, choose IK, then move the ball.
+- An avatar with several tails has a ball and a row for each: **Tail 1**, **Tail 2** and so on.
+- A tail is found by its bones' names: **Tail**, **tail_01**, **しっぽ**, **꼬리** and the like. A ponytail isn't one, and nor are a coat's
+  tails. It needs two bones or more.
+
+### About all of them
+
 - **The avatar's own bones stay as they are:** their names, where they rest, and what its meshes are on. The added ones are in the bone
   collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
-- It works on any armature whose arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
+- **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
+  (0.12.0), and the ring at the chest (0.13.0).
+- It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
-- Fingers, the spine, ears and tails have none: turn their own bones.
+- Fingers, ears and twist bones have none: turn their own bones.
 
 ## Particles
 
@@ -484,21 +577,50 @@ timeline to see them.
 
 - **They're where Unity has them.** One on an avatar goes with the bone it's on. One that's switched off in Unity begins hidden, and the
   avatar's own [toggles](#toggles) show and hide its particles too.
-- **Any frame can be looked at or rendered by itself.** There's nothing to bake, and going back to a frame shows the same particles again.
+- **They're Blender's own** (**new in 0.12.0**). Each is an object with a particle system, so what you know of Blender's particles works on
+  them.
 - **Flat particles face you** as you turn the view. In a render they face the scene's camera.
+
+### Play them, or bake them
+
+Blender works its particles out one frame after another. Play from the scene's first frame, and each is where it should be. Jump to a frame
+that hasn't been played, and they can be in the wrong place there.
+
+- **Before you render,** choose **Bake All Physics** in **Particles**, in Hoard's tab. Then every frame is right, in any order.
+- The **X** beside it lets the baking go again. Do that before you change a system.
+- **Bake All Physics** is Blender's own, and bakes everything in the scene that can be: cloth and the like too.
+- **A scene that starts at frame 0 or 1** has smoke and rain in the air from the start, as Blender can work out what came before. In one that
+  starts later, they begin with the scene.
 
 ### Showing and hiding them
 
 **Particles**, in Hoard's tab, lists the particle systems of the avatar you've selected, or all of those in the scene:
 
+![Confetti and sparkles round the mascot, and Particles in Hoard's tab](https://hoard.furryup.link/img/docs/blender-particles-en.webp)
+
+1. Show them all, or hide them all.
+2. Show or hide one.
+3. Play one that plays only once, from the frame you're on.
+4. Bake them, or let the baking go.
+
 - **Show All** and **Hide All** switch all that are listed, in the viewport and in renders.
 - Each one's own button shows or hides it.
-- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on.
+- One that plays only once, such as an explosion, has a play button beside it: it begins at the frame you're on. If it was baked, bake again
+  before you render.
 
 ### Changing one
 
-Each is an object with a **Geometry Nodes** modifier. In the modifier are its **Amount**, **Size** and **Speed**, whether it
-**Loops**, where it starts, a **Random** number that gives you other particles of the same kind, and its **Material**.
+Select it, and open the **Particles** tab of Blender's Properties. How many there are is **Number** under **Emission**, how long they last
+**Lifetime**, how fast they go **Normal** under **Velocity**, and how big they are **Scale** under **Render**. Its material is on the pictures
+it shows, in the collection named under **Render**.
+
+A system with several kinds of particle, or with trails, has several particle systems in that tab.
+
+**Fit Them to the Scene** shows when the scene has become longer than when they came in, starts at another frame, or has another frame rate. It
+works them out again, as they are in Unity, so anything you've changed in their settings goes.
+
+**Particles that came in before 0.12.0** stay as they are, with their **Geometry Nodes** modifier, and still work. Import their prefab again to
+have Blender's own.
 
 ### What's as Unity has it
 
@@ -506,12 +628,17 @@ Each is an object with a **Geometry Nodes** modifier. In the modifier are its **
 |---|---|
 | How many there are, where they come from, how fast they go and how long they last | Particles that other particles give off. The message says how many of those systems were left out |
 | Gravity, forces, drag, and curves for speed, size, colour and turning | Bouncing off things, and light that particles give |
-| Pictures with several frames, meshes as particles, stretched ones and trails | Particles that stay behind when what they're on moves: all of a system goes with it |
+| Pictures with several frames, meshes as particles, stretched ones and trails | Particles that go along when what they're on moves: those that have come out stay where they are |
+| Ribbons, as a streak from each particle to the next | A ribbon that's one smooth band |
 | The material's picture, colour, light and how it blends | What only its shader does, such as bending what's behind it |
 
-- **Turbulence** (Unity's Noise) is alike, not the same.
+- **Where each goes** is worked out as Unity does it, and Blender's speed, gravity and drag are set to what comes nearest. Most end up within a
+  few hundredths of the way they went. Those that go round in circles go straight on instead.
+- **Turbulence** (Unity's Noise) is part of each one's own way, and of Blender's random movement. It's alike, not the same.
+- The import message says what a system does in Unity that Blender's particles don't.
 - Unity picks its random numbers itself, so no single particle is where Unity had it. The effect as a whole is the same.
-- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh.
+- At most 5,000 particles of one system are there at once, and fewer when each is a detailed mesh. Over the whole scene it's 100,000: in a
+  very long scene, a dense system gives off fewer at a time.
 - Unity's Visual Effect Graph isn't brought in.
 - They're made for Blender, so [Send to Unity](#send-to-unity) leaves them out: your Unity project has the real ones.
 
@@ -528,6 +655,9 @@ parts: parent, position, rotation, scale, aim and look at.
 - Nothing moves as it comes in. From then on, it goes as it does in Unity.
 - What they follow is in a hidden bone collection called **Constraints**: a bone for each source, standing where the held part is
   now.
+- **You can still pose a bone that's held** (**new in 0.13.0**), such as a twist bone: turn, move or size it by hand, and that goes on top of
+  what its constraint does. The bone's own constraint is called **Held**: lower its **Influence** to have less of it. An avatar you imported
+  before 0.13.0 has to come in again for this.
 - One that Blender has no match for isn't set, and the message says how many there were.
 
 Untick **With its constraints** to leave them all out.
@@ -585,6 +715,11 @@ Its [import settings](#import-settings) are a prefab's, but for **Merge armature
 **New in 0.11.0.** Most worlds have their light worked out in Unity ahead of time, and kept in pictures called lightmaps. With **With its baked
 lighting** ticked, each part of a scene gets its own piece of that light, so the scene is lit with no lights in Blender.
 
+![The mascot in a room lit by the light Unity baked for it](https://hoard.furryup.link/img/docs/blender-lighting-en.webp)
+
+1. Turns the baked light off and on.
+2. How strong it is.
+
 - **What's read:** what Unity's own lightmapper keeps with a scene, and what Bakery keeps.
 - **Baked Lighting**, in Hoard's tab, turns it off and on for everything it lights in your file, and sets its **Strength**. Off, your own
   lights light the scene.
@@ -602,6 +737,15 @@ lighting** ticked, each part of a scene gets its own piece of that light, so the
 
 **New in 0.8.0.** **Import** shows the settings for that kind of file first, with **Import** to go on and **Cancel** to change nothing.
 They're kept in Blender's preferences, so each import starts with what you chose last, in every file you open.
+
+![The settings that come before an import](https://hoard.furryup.link/img/docs/blender-settings-en.webp)
+
+1. Puts an outfit on the avatar's own bones.
+2. What's switched off in Unity comes in hidden.
+3. Keeps the avatar's toggles, for [Toggles](#toggles).
+4. Makes materials like Unity's.
+5. Bigger or smaller than in Unity.
+6. Untick this to import straight away next time.
 
 | Setting | Models | Prefabs | Scenes | Unity materials | On at first |
 |---|---|---|---|---|---|
@@ -649,6 +793,13 @@ Choose **Unity projects** at the top of the tab to import from the projects on H
 for them, the one you opened from Hoard last first. Choose one to see the prefabs, scenes, models, materials and images in its
 **Assets** folder, and in the packages kept in its **Packages** folder. Importing works as it does from a download.
 
+![A Unity project in Hoard's tab, with the avatar in it](https://hoard.furryup.link/img/docs/blender-projects-en.webp)
+
+1. Choose **Unity projects**.
+2. Click a project's name to choose it.
+3. What's in it, by kind.
+4. **Import** brings in the one you've chosen.
+
 - **Importing changes nothing in a project.** Its files are read where they are, whether it's open in Unity or not. Files and folders
   whose names begin with a dot or end with `~`, which Unity passes by, are left out, and so is anything through a link.
 - **Your `.blend` file doesn't say which project something came from,** or where that is. A project's things aren't in your credits
@@ -667,6 +818,13 @@ When none are listed, the tab says to open **Projects** in the Hoard app once.
 
 Select a model and open **Send to Unity** to put it in one of the projects on Hoard's **Projects** page, as an `.fbx` in its
 **Assets**.
+
+![The mascot selected, and Send to Unity in Hoard's tab](https://hoard.furryup.link/img/docs/blender-send-en.webp)
+
+1. The project it goes to.
+2. The folder, and the file's name.
+3. Whether its pictures go in the file too.
+4. Sends what you've selected.
 
 - **Project:** which one it goes to.
 - **Folder:** where in the project, **Assets/From Blender** unless you name another. It's made if it isn't there. It has to be inside
@@ -691,6 +849,13 @@ Unity takes it in when you go back to it.
 ## In This File and your credits
 
 **In This File** lists the products your `.blend` file uses, with each one's creator:
+
+![In This File, with the product the mascot came from](https://hoard.furryup.link/img/docs/blender-credits-en.webp)
+
+1. Selects everything from that product.
+2. Keeps it in the Asset Browser.
+3. How the list is written.
+4. **Copy Credits** copies it.
 
 - The arrow selects everything from that product.
 - The button with books on it keeps it in the [Asset Browser](#the-asset-browser).
@@ -795,9 +960,10 @@ in as it should, it's a warning. It can say:
 | **Stopped after 2 of 3 models.** | You pressed **Esc**. Those already in stay |
 | **Stopped. Nothing was imported.** | You pressed **Esc** before anything was in |
 | **Parts that are hidden, as they are in Unity: 4.** | They start off in the game. Switch them on under [Toggles](#toggles) or in the Outliner |
-| **Its toggles are in Hoard's tab, under Toggles.** | It has VRCFury toggles: see [Toggles](#toggles) |
+| **Its toggles are in Hoard's tab, under Toggles.** | It has toggles: see [Toggles](#toggles) |
 | **Its particle systems are in Hoard's tab, under Particles: 6.** | **New in 0.10.0.** How many came in: see [Particles](#particles) |
 | **Particle systems left out, as other particles give them off: 1.** | **New in 0.10.0.** They only show as another system's particles land or end, which Blender's don't do |
+| **What they do in Unity that Blender's particles don't: collisions, lights.** | **New in 0.12.0.** The particles came in without that: see [What's as Unity has it](#whats-as-unity-has-it) |
 | **With its constraints: 6.** | How many constraints were set |
 | **Constraints that couldn't be set: 1.** | Blender has no match for them |
 | **Shape keys kept at what Unity shows, that were set to more: 2.** | **Keep shape keys in range** kept them there |
@@ -923,7 +1089,8 @@ animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
-Its VRCFury toggles are under [Toggles](#toggles). Sliders, and toggles made another way, aren't listed yet.
+Its menu's toggles, buttons, sliders and puppets, and its VRCFury toggles, are under [Toggles](#toggles). Those that can't be
+shown in Blender aren't listed, and the panel says how many there are.
 
 ### Why can't I link a `.blend` file?
 

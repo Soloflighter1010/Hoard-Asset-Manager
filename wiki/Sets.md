@@ -136,6 +136,13 @@ page. Pasting the link into **Add a shared set...** in their Sets tab adds the s
 already shows as theirs, and what they don't says where to buy it. Sets added from a link show apart from your own,
 under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay with yours).
 
+![A shared set, open in the set viewer on Hoard's website](https://hoard.furryup.link/img/docs/site-set-en.webp)
+
+1. **On Booth** (or whichever store it's from) opens the product's page there.
+2. **Open in Hoard** adds the set to their own Hoard, once they say so.
+3. **Copy the link**, or a message with the set's name and its link, to pass it on.
+4. **Try it in Hoard's demo** adds the set to a Hoard that runs in the browser, for anyone who doesn't have Hoard yet.
+
 While a set is being added, a card in the corner of the window shows what Hoard is doing: opening the short link,
 then reading the set and adding its products. It then says how it went: how many products came in, how many
 couldn't be read and were left out (a product from a store Hoard doesn't know, say), or why the set couldn't be
@@ -209,6 +216,15 @@ You can make a set without Hoard on Hoard's website, at
 [hoard.furryup.link/set.html#new](https://hoard.furryup.link/set.html#new) (5.2.0). Give it a name and a note if
 you like, paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, and choose **Add them**.
 (The website only names a product from its link: it never reads a store's page.)
+
+![Making a set on Hoard's website, with two products added](https://hoard.furryup.link/img/docs/site-make-en.webp)
+
+1. The set's name.
+2. Products' links, one a line.
+3. **Add them** puts them in the set, below.
+4. Each product's name and its creator, for you to type.
+5. **18+**, for a product for adults.
+6. **Share** makes the set's link.
 
 - A web page can't read the stores' own pages, since they don't let other sites read them. So each product starts
   with what its link says (a Booth item's number, say, or the words in a Gumroad link), and you type its name and

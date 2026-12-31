@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
 import build_blender  # noqa: E402
-from hoard import safety  # noqa: E402
+from hoard import particles, safety  # noqa: E402
 from hoard.unitymaterials import as_light  # noqa: E402
 from tests.blender import sample_library as sample  # noqa: E402
 from tests.blender import sample_pictures as pics  # noqa: E402
@@ -87,7 +87,7 @@ def everything(folder: Path) -> dict:
     return {p.relative_to(folder).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}
 
 
-AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Fitted", "Held", "Kitsu", "Mine again", "Mine", "Plain", "Unpacked")]   # of the sample's
+AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Fitted", "Held", "Kitsu", "Lively", "Mine again", "Mine", "Plain", "Posed", "Unpacked")]   # of the sample's
 
 
 class WhichPrefabsAreAvatars(Built):
@@ -272,7 +272,7 @@ class YourUnityProjects(Built):
         held = self.contents.look_in_project(self.lib, p, self.home / "kept")
         names = {k: sorted(i.name for i in held.of(k)) for k in self.contents.ORDER}
         self.assertEqual(names["MODEL"], ["Cape.fbx", "House.fbx", "Jacket.fbx", "Kitsu.fbx", "Odd.fbx", "Old jacket.fbx", "Posts.fbx", "Single.fbx", "not seen yet.fbx"], "not what Unity passes by, nor its own Library")
-        self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Red.mat", "Shiny.mat", "Skin.mat", "Spark.mat"], "with those of packages kept in it")
+        self.assertEqual(names["MATERIAL"], ["Base.mat", "Cloth.mat", "Patch.mat", "Red.mat", "Shiny.mat", "Silk.mat", "Skin.mat", "Spark.mat"], "with those of packages kept in it")
         self.assertIn("Kitsu.prefab", names["AVATAR"])
         self.assertIn("Jacket.prefab", names["PREFAB"])
         self.assertEqual((names["BLEND"], names["IMAGE"]), ([], ["Light 0.hdr", "Light 1.hdr", "cloth.png", "mask.png", "matcap.png", "skin.png"]))
@@ -658,6 +658,27 @@ class LookingInside(Built):
         self.assertEqual((picture(of["Rusk.fbx"]), of["hair.png"].picture), (png("cloth.png"), None), "past what's kept for one, the rest go without")
         self.assertIsNone(self.contents.look(lib, p, None).items[0].picture, "with nowhere to keep them, there are none")
 
+    def test_an_animator_in_another_of_its_packages(self):
+        """A creator can sell the avatar's animators in a package of their own, beside the one with its prefab."""
+        files, metas = sample.set_up(self.models)
+        switches = {g: f for g, f in files.items() if f[0].lower().endswith(self.contents.SWITCHES)}
+        self.assertTrue(any(f[0].endswith(".controller") for f in switches.values()))
+        folder = self.root / "Booth/Prefab Maker/Whole Avatar"
+        (folder / "Whole.unitypackage").write_bytes(sample.package({g: f for g, f in files.items() if g not in switches}, metas))
+        (folder / "FX.unitypackage").write_bytes(sample.package(switches))
+
+        def hidden(lib):
+            """Which of Kitsu.prefab's parts it begins without."""
+            product = lib.by_key["Booth/Prefab Maker/Whole Avatar"]
+            held = self.contents.look(lib, product, self.home / "kept")
+            item = next(i for i in (*held.of("AVATAR"), *held.of("PREFAB")) if i.name == "Kitsu.prefab")
+            with tempfile.TemporaryDirectory() as a:
+                return sorted(part["name"] for part in self.unpacking.parts(lib, product, item, held, Path(a), lambda: None)["parts"] if part["hidden"])
+        alone = hidden(self.library.load())
+        both = hidden(self.reseal(lambda doc: next(a for a in doc["assets"] if a["name"] == "Whole Avatar").update(files=["Whole.unitypackage", "FX.unitypackage"])))
+        self.assertNotIn("Scarf", alone, "without the animator, nothing turns the scarf off")
+        self.assertIn("Scarf", both, "the animator in the other package does")
+
     def test_pictures_of_archives_looked_in_longest_ago_go_first(self):
         keep = self.home / "kept"
         keep.mkdir()
@@ -893,6 +914,7 @@ class TheAddOn(Built):
                         out.add(n.value.value)
                 elif isinstance(n, (ast.Return, ast.List)) and f == "contents":
                     out |= {c.value for c in ast.walk(n) if isinstance(c, ast.Constant) and isinstance(c.value, str) and re.match(r"It('s| couldn't) ", c.value)}
+        out |= {w for w in particles._LEFT.values() if w} | {particles._AS_IT_MOVES}   # (what the reader of Unity's particle systems says is left out)
         return {w for w in out if isinstance(w, str) and re.search("[A-Za-z]{2}", w)} - {"Hoard"}
 
     def test_everything_it_says_is_in_japanese_and_korean(self):

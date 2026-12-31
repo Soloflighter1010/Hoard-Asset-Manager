@@ -85,8 +85,10 @@ blender/hoard_for_blender/  Hoard for Blender, one add-on for Blender 4.0 and ne
                        contents.py (what's in a download, and taking files out), unity.py (Unity's materials) and
                        credits.py need no Blender; session.py reads beside Blender in a thread, importing.py brings
                        things in, and panel.py is the sidebar. particles.py makes Unity's particle systems, as
-                       hoard/particles.py reads them, into geometry nodes. lighting.py puts a scene's baked lighting
-                       (hoard/lightmaps.py, which reads Unity's binary files by hoard/unitybinary.py) on its materials
+                       hoard/particles.py reads them, into Blender's own. lighting.py puts a scene's baked lighting
+                       (hoard/lightmaps.py, which reads Unity's binary files by hoard/unitybinary.py) on its materials.
+                       posing.py makes an avatar's pose controls, and animated.py keeps a pose as the scene goes to
+                       other frames and back
 scripts/build_blender.py   builds it into one .zip with the parts of Hoard it shares (rules.py, packagereader.py,
                        paths.py) as they are, and the listing Blender reads for its updates
 scripts/try_blender.py   tries it in real Blenders (blender.yml; tests/blender/ has what runs there)
@@ -97,7 +99,10 @@ Packages/, ProjectSettings/, Assets/, source.json, Website/   VRChat's template-
 site/demo/             Try Hoard (issue #394): demo.js stands in for Hoard's server in the visitor's browser,
                        answering the app's own pages (built at demo/ on deploy by scripts/build_site_demo.py,
                        with what a real Hoard's server answered them, and products.json's products)
-scripts/docs_pictures.py   takes the wiki's pictures of Hoard (site/img/docs/), numbers on what to press, in each language
+scripts/docs_pictures.py   takes the wiki's pictures of Hoard (site/img/docs/), numbers on what to press, in each language,
+                       and of the website's own tools (the set viewer and maker, the theme builder), from site/;
+                       docs_pictures_blender.py takes Hoard for Blender's, in Blender, with the mascot as an avatar
+                       (promo/blender/avatar.py) and promo/blender/docs.py going through what's shown
 share/                 Hoard's share server, for short links: a Cloudflare Worker (worker.mjs) with Workers KV,
                        its wrangler.toml, and a stand-in KV and server for the tests; deployed by hand
                        (share/README.md), not by a workflow

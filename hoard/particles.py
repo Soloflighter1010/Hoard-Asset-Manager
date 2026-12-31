@@ -19,6 +19,7 @@ _PARTS = ("InitialModule", "ShapeModule", "EmissionModule", "SizeModule", "Rotat
 # What a system can do that isn't brought in: only whether it's on is kept, to say so (read()'s left)
 _LEFT = {"SubModule": "sub emitters", "CollisionModule": "collisions", "LightsModule": "lights", "InheritVelocityModule": "", "SizeBySpeedModule": "",
          "RotationBySpeedModule": "", "ColorBySpeedModule": "", "ExternalForcesModule": "", "TriggerModule": "", "CustomDataModule": ""}
+_AS_IT_MOVES = "particles it leaves as it moves"
 _DRAWN = ("m_Enabled", "m_Materials", "m_RenderMode", "m_RenderAlignment", "m_LengthScale", "m_VelocityScale", "m_Pivot", "m_Flip", "m_Mesh", "m_Mesh1",
           "m_Mesh2", "m_Mesh3")
 CUTS = 8                         # how many straight pieces a bend between two of a curve's keys becomes
@@ -293,7 +294,7 @@ def read(system: dict, drawn: dict) -> dict:
     out["sheet"], out["trail"], out["drawn"] = sheet(_part(system, "UVModule")), trail(_part(system, "TrailModule")), look(drawn)
     out["left"] = [said for name, said in _LEFT.items() if said and _part(system, name)]
     if num((emits.get("rateOverDistance") or {}).get("scalar") if isinstance(emits.get("rateOverDistance"), dict) else 0) > 0:
-        out["left"].append("particles it leaves as it moves")
+        out["left"].append(_AS_IT_MOVES)
     return out
 
 

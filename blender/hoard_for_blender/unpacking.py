@@ -26,6 +26,11 @@ class Package(prefabs.Files):
         self.items: dict[str, contents.Item] = {}
         for item in sorted((i for i in held.items if i.guid), key=lambda i: i.archive != first):
             self.items.setdefault(item.guid, item)
+        self.switches: dict[str, tuple] = {}   # {the GUID of an animator, an animation, a menu or a list of settings: the package it's in}
+        for where, looks in sorted(held.looks.items(), key=lambda w: w[0] != first):
+            for guid in looks.get("switches", ()) if isinstance(looks, dict) else ():
+                if isinstance(guid, str):
+                    self.switches.setdefault(guid, where)
         self.packages = [where for where in held.looks if where]   # (every one of the product's, also those with nothing listed)
         self.texts: dict[str, bytes] = {}
         self.metas: dict[str, str] = {}
@@ -162,6 +167,8 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
         nonlocal total
         which = kinds.get(guid)
         text, other = part == "asset" and which in contents.TEXTS, part == "asset" and guid not in package.items
+        if other and guid in package.texts:   # (one read from a package before this: the prefab's own comes first)
+            return False
         if not (text or part == "asset.meta" and which == contents.MODEL) and not (other and size <= animators.MAX_CONTROLLER) or \
                 size > prefabs.MAX_PREFAB or total + size > MOST_TEXT:
             return False
@@ -190,11 +197,13 @@ def _named(package: Package, first: str) -> tuple[set[str], set[tuple]]:
         item = package.items.get(guid)
         if item is not None and item.kind in contents.TEXTS and guid not in package.texts:
             more.add(item.archive)
+        elif item is None and guid not in package.texts and guid in package.switches:   # (an animator in another of its packages)
+            more.add(package.switches[guid])
         text = package.texts.get(guid) or package.metas.get(guid, "").encode()
         for found in map(bytes.decode, _GUID.findall(text)):
             if found not in seen:
                 seen.add(found)
-                if found in package.items:
+                if found in package.items or found in package.texts or found in package.switches:
                     waiting.append(found)
     return seen, more
 
@@ -301,6 +310,7 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     theirs = dict.fromkeys(ref[0] for n in out.prefab.nodes if n.particles for ref in (n.materials or [])[:1] if ref[0])
     late = [i for i in package.pictures_of(out.used, theirs) if i not in package.where] if pictures else []
     lights = [package.items[g] for g in dict.fromkeys(out.baked.maps if out.baked else ()) if g in package.items]
+    lights += [package.items[g] for g in out.more if g in package.items] if pictures else []   # (and those its toggles need, as they change its materials)
     late += [i for i in lights if i.kind == contents.IMAGE and i not in package.where and i not in late]
     if late:
         package.where.update(contents.take_out(lib, product, late, folder / "b", lambda part: tell(0.8 + part * 0.2), stop))
@@ -332,7 +342,12 @@ def _put_together(item, package: Package, stop, baked: bool = False) -> Unpacked
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
-    return Unpacked(made, dressed, package, missing, used, rooms, lit)
+    kept = [d.live for d in (dressed, *(d for _, d in rooms)) if d.live is not None]   # (the materials its menu's toggles put on: their pictures are needed too)
+    used += [g for g in dict.fromkeys(ref[0] for k in kept for slots in k.worn.values() for refs in slots.values() for ref in refs if ref and ref[0])
+             if g in package.items and g not in used]
+    out = Unpacked(made, dressed, package, missing, used, rooms, lit)
+    out.more = list(dict.fromkeys(guid for k in kept for guid, _ in k.pictures))
+    return out
 
 
 _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
