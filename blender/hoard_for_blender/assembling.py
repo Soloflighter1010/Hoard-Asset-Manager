@@ -18,7 +18,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-from . import contents, particles, shaping
+from . import contents, materials, particles, shaping
 from .shared import dressing, prefabs
 
 TURN = Matrix(((-1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # Unity's space to Blender's
@@ -585,6 +585,8 @@ class Assembler:
                 given.append(0)
         if self.light and self.light.on(node) is not None:
             self.light.put(node, ob, given)
+        if given:
+            materials.fit(ob)
         keys = ob.data.shape_keys
         if keys is None:
             return

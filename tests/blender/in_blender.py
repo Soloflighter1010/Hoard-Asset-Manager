@@ -2972,6 +2972,123 @@ def a_matcap():
         bpy.data.images.remove(drawn)
 
 
+def decals():
+    """Each is where Poiyomi draws it, as big and turned as far, over the colour under it: a square seen from above, against its shader's own sums."""
+    unitys, materials = importlib.import_module(f"{NAME}.shared.unitymaterials"), importlib.import_module(f"{NAME}.materials")
+    many = 48
+    bpy.ops.mesh.primitive_plane_add(size=1)   # (its UV map goes from corner to corner; and a second, the other way round)
+    square, scene = bpy.context.active_object, bpy.context.scene
+    first = square.data.uv_layers[0]
+    second = square.data.uv_layers.new(name="Other way")
+    for a, b in zip(first.data, second.data):
+        b.uv = (1 - a.uv[0], a.uv[1])
+    ways = bpy.data.images.new("ways", 64, 64, alpha=True, float_buffer=True, is_data=True)
+    ways.pixels = [v for y in range(64) for x in range(64) for v in ((x + 0.5) / 64, (y + 0.5) / 64, 0.25, 1.0)]
+    halves = bpy.data.images.new("halves", 64, 64, float_buffer=True, is_data=True)
+    halves.pixels = [v for y in range(64) for x in range(64) for v in (1.0, float(x < 32), 0.5, 1.0)]
+    camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+    scene.collection.objects.link(camera)
+    scene.camera, camera.data.type, camera.data.ortho_scale, camera.location = camera, "ORTHO", 1.0, (0, 0, 2)
+    scene.render.engine, scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising, scene.cycles.pixel_filter_type = "CYCLES", "CPU", 1, False, "BOX"
+    scene.render.resolution_x = scene.render.resolution_y = many
+    scene.render.image_settings.file_format, scene.render.image_settings.color_depth = "OPEN_EXR", "32"
+    scene.render.filepath = os.path.join(tempfile.mkdtemp(), "square.exr")
+
+    def drawn(floats: dict, colours: dict, **pictures):
+        """A material's colour as it's drawn: [row from the bottom, column, r g b]; its glow, when it has one of its decals'; and it."""
+        m = unitys.Material()
+        m.name, m.floats, m.colours = "Square", {"_ShaderOptimizerEnabled": 0.0, **floats}, {"_Color": [0.5, 0.5, 0.5, 1.0], **colours}
+        m.pictures = {k: {"guid": v, "scale": [1.0, 1.0], "offset": [0.0, 0.0]} for k, v in pictures.items()}
+        maker = materials.Maker(lambda guid: None)
+        maker.images.update({("ways", False): ways, ("halves", True): halves})
+        made = maker.make(unitys.look(m))
+        square.data.materials.clear()
+        square.data.materials.append(made)
+        materials.fit(square)
+        tree, out = made.node_tree, []
+        shader, bare = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), tree.nodes.new("ShaderNodeEmission")
+        tree.links.new(bare.outputs[0], next(n for n in tree.nodes if n.type == "OUTPUT_MATERIAL").inputs[0])
+        lit = shader.inputs.get("Emission Color") or shader.inputs["Emission"]
+        for socket, strength in ((shader.inputs["Base Color"], 1.0), *(((lit, shader.inputs["Emission Strength"].default_value),) if lit.is_linked else ())):
+            tree.links.new(socket.links[0].from_socket, bare.inputs[0])
+            bare.inputs[1].default_value = strength
+            bpy.ops.render.render(write_still=True)
+            image = bpy.data.images.load(scene.render.filepath)
+            out.append(np.array(image.pixels[:], dtype=np.float64).reshape(many, many, 4)[:, :, :3])
+            bpy.data.images.remove(image)
+        return (*out, None)[:2]
+
+    def by_poiyomi(at=(0.5, 0.5), size=(1, 1), sides=(0, 0, 0, 0), turn=0.0, other=False, mirror=0):
+        """Where on a decal each of those is, by its shader's sums: (across, up)."""
+        v, u = np.mgrid[0:many, 0:many] / many + 0.5 / many
+        u = 1 - u if other else u
+        u = np.abs(u - 0.5) + 0.5 if mirror == 1 else np.where(u < 0.5, u + 0.5, u) if mirror == 2 else u
+        left, right, down, up = -sides[0], sides[1], -sides[2], sides[3]
+        cx, cy, c, s = at[0] + (left + right) / 2, at[1] + (down + up) / 2, math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        x, y = (u - cx) * c - (v - cy) * s + cx, (u - cx) * s + (v - cy) * c + cy
+        low, high = (at[0] - size[0] / 2 + left, at[1] - size[1] / 2 + down), (at[0] + size[0] / 2 + right, at[1] + size[1] / 2 + up)
+        return (x - low[0]) / (high[0] - low[0]), (y - low[1]) / (high[1] - low[1])
+
+    def alike(got, x, y, over, there, what: str):
+        """What's drawn is over(its colour) where it's there, and what's under it elsewhere; but for a pixel at its edges."""
+        under = unitys.as_light([0.5] * 3)
+        colour = np.stack([x % 1, y % 1, np.full_like(x, 0.25)], axis=-1)
+        wanted = np.where(there[..., None], over(colour, np.array(under)), under)
+        edge = np.zeros_like(there)
+        for n in (0, 1):
+            edge |= (there != np.roll(there, 1, n)) | (there != np.roll(there, -1, n))
+        near = (np.minimum(x % 1, 1 - x % 1) < 0.08) | (np.minimum(y % 1, 1 - y % 1) < 0.08)
+        off = np.abs(got - wanted).max(axis=-1)[~edge & ~near]
+        assert len(off) > many * many / 8 and off.max() < 0.09, f"{what}: {off.max():.3f} off, of {len(off)}"
+    inside = lambda x, y: (x > 0) & (x < 1) & (y > 0) & (y < 1)   # noqa: E731
+    lays = lambda n, **more: {f"_DecalEnabled{n}": 1.0, f"_DecalBlendAlpha{n}": 1.0, **more}   # noqa: E731
+    mix = lambda share: lambda colour, under: under + (colour - under) * share   # noqa: E731
+    # in a corner, turned, with more on two sides, half of it
+    x, y = by_poiyomi((0.4, 0.55), (0.6, 0.4), (0.1, 0, 0.05, 0.1), 30)
+    got, _ = drawn(lays("", _DecalBlendAlpha=0.5, _DecalRotation=30.0), {"_DecalPosition": [0.4, 0.55, 0, 0], "_DecalScale": [0.6, 0.4, 0, 0], "_DecalSideOffset": [0.1, 0, 0.05, 0.1]}, _DecalTexture="ways")
+    alike(got, x, y, mix(0.5), inside(x, y), "one that's turned")
+    # the second, repeated all over, multiplied, where the mask's green says: that's its channel when it says none
+    x, y = by_poiyomi((0.5, 0.5), (0.5, 0.5), turn=90)
+    _, u = np.mgrid[0:many, 0:many] / many
+    got, _ = drawn(lays("1", _DecalTiled1=1.0, _DecalBlendType1=2.0, _DecalRotation1=90.0), {"_DecalScale1": [0.5, 0.5, 0, 0]}, _DecalTexture1="ways", _DecalMask="halves")
+    alike(got, x, y, lambda colour, under: colour * under, u < 0.5, "one that's repeated")
+    # by the mesh's second UV map, as in a mirror
+    x, y = by_poiyomi((0.7, 0.5), (0.6, 0.8), other=True, mirror=1)
+    got, _ = drawn(lays("2", _DecalTexture2UV=1.0, _DecalSymmetryMode2=1.0, _Decal2MaskChannel=0.0), {"_DecalPosition2": [0.7, 0.5, 0, 0], "_DecalScale2": [0.6, 0.8, 0, 0]}, _DecalTexture2="ways", _DecalMask="halves")
+    alike(got, x, y, mix(1.0), inside(x, y), "one by another UV map")
+    # with no picture it's a square of its colour; and one that only glows
+    x, y = by_poiyomi((0.25, 0.25), (0.5, 0.5))
+    got, glow = drawn({**lays("", _DecalBlendType=8.0), **lays("3", _DecalBlendAlpha3=0.0, _DecalEmissionStrength3=2.0)},
+                      {"_DecalPosition": [0.25, 0.25, 0, 0], "_DecalScale": [0.5, 0.5, 0, 0], "_DecalColor": [1, 0, 0, 0.5], "_DecalPosition3": [0.25, 0.25, 0, 0], "_DecalScale3": [0.5, 0.5, 0, 0]}, _DecalTexture3="ways")
+    there = inside(x, y)
+    alike(got, x, y, lambda colour, under: under + np.array([0.5, 0, 0]), there, "one with no picture")
+    assert np.abs(glow - np.where(there[..., None], 2 * np.stack([x, y, np.full_like(x, 0.25)], axis=-1), 0))[6:-6, 6:-6][(np.abs(x - 1) > 0.08)[6:-6, 6:-6] & (np.abs(y - 1) > 0.08)[6:-6, 6:-6]].max() < 0.09, "and one that glows"
+    # one whose picture isn't here isn't all over it
+    m = drawn({}, {}, _MainTex="ways")[0]
+    got, _ = drawn(lays(""), {}, _MainTex="ways", _DecalTexture="gone")
+    assert np.abs(got - m).max() < 0.05
+
+
+def a_decal_cuts_what_shows():
+    """One that says how see-through a material is, by itself or with what it has; and a toggle that brings a decal out."""
+    unitys, materials = importlib.import_module(f"{NAME}.shared.unitymaterials"), importlib.import_module(f"{NAME}.materials")
+    picture = bpy.data.images.new("round", 8, 8, alpha=True)
+    for how, mode, kind in ((1, 1, None), (2, 2, "MULTIPLY"), (4, 2, "SUBTRACT"), (2, 0, None)):
+        m = unitys.Material()
+        m.name, m.floats = "Cut", {"_ShaderOptimizerEnabled": 0.0, "_Mode": float(mode), "_DecalEnabled": 1.0, "_DecalOverrideAlpha": float(how), "_DecalBlendAlpha": 0.0}
+        m.pictures = {k: {"guid": "round", "scale": [1.0, 1.0], "offset": [0.0, 0.0]} for k in ("_MainTex", "_DecalTexture")}
+        maker = materials.Maker(lambda guid: None)
+        maker.images[("round", False)] = picture
+        made = maker.make(unitys.look(m))
+        alpha = next(n for n in made.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"]
+        if mode == 0:
+            assert not alpha.is_linked, "a solid one stays so"
+            continue
+        node = alpha.links[0].from_node
+        node = node.inputs[0].links[0].from_node if mode == 1 else node   # (cut off, at so much)
+        same((node.type, getattr(node, "operation", None)), ("MATH", kind) if kind else ("TEX_IMAGE", None), how)
+
+
 def a_material_onto_a_part():
     """As dragging one there does: the slot of the face it's let go over, whatever's selected."""
     bpy.ops.mesh.primitive_cube_add()
@@ -4262,7 +4379,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
-          an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
+          an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:
     if os.environ.get("HOARD_TRY", t.__name__) == t.__name__:   # (one by its name, while you're working on it)

@@ -710,6 +710,8 @@ def _on_the_chosen(context, m, onto: tuple | None = None) -> str:
             ob.material_slots[min(slot, len(ob.material_slots) - 1) if slot is not None else ob.active_material_index].material = m
         else:
             ob.data.materials.append(m)
+        if ob.type == "MESH":
+            materials.fit(ob)
         return say("{} is on {}.").format(m.name, ob.name)
     m.use_fake_user = True
     return say("Made the material {}. Select an object first to put it on.").format(m.name)

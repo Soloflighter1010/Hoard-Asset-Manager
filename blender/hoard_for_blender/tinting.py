@@ -70,6 +70,8 @@ def put_on(ob, slot: int, m) -> None:
     if held.link == "DATA" and ob.data.users > 1:
         held.link = "OBJECT"
     held.material = m
+    if m is not None and ob.type == "MESH":
+        materials.fit(ob)
 
 
 @contextmanager

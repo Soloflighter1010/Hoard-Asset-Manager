@@ -87,7 +87,7 @@ def everything(folder: Path) -> dict:
     return {p.relative_to(folder).as_posix(): (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.rglob("*")}
 
 
-AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Fitted", "Held", "Kitsu", "Lively", "Mine again", "Mine", "Plain", "Posed", "Unpacked")]   # of the sample's
+AVATARS = [f"{name}.prefab" for name in ("All unpacked", "Breath", "Busy", "Fitted", "Held", "Kitsu", "Lively", "Mine again", "Mine", "Plain", "Posed", "Unpacked")]   # of the sample's
 
 
 class WhichPrefabsAreAvatars(Built):

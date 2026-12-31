@@ -1176,6 +1176,46 @@ class ReadingItsFiles(IsolatedTestCase):
                      ({"_Matcap": "matcap.png"}, {**poi, "_MatcapReplace": 0}), ({"_Matcap": "matcap.png"}, {"_MatcapEnable": 1, "_Smoothness": 1})):
             self.assertEqual(caps(*none), [], none)
 
+    def test_layers(self):
+        """Poiyomi's four decals, and lilToon's second and third colours: which are there, how each is laid, and what an animation changes."""
+        read = lambda more, floats, **colours: unitymaterials.read(sample.material("Coat", None, floats, more=more, colours=colours))   # noqa: E731
+        layers = lambda m, **props: unitymaterials.look(unitymaterials.told(m, props))["layers"]   # noqa: E731
+        poi = {"_ShaderOptimizerEnabled": 0, "_DecalEnabled": 1, "_DecalBlendAlpha": 1, "_DecalBlendType": 2, "_DecalRotation": 90, "_DecalEnabled2": 1, "_DecalBlendAlpha2": 0}
+        coat = read({"_DecalTexture": "cloth.png", "_DecalMask": "mask.png", "_DecalTexture2": "skin.png"}, poi, _DecalPosition=(0.25, 0.5, 0, 0), _DecalScale=(0.5, 0.2, 1, 0), _DecalColor=(1, 1, 1, 0.5))
+        [one] = layers(coat)
+        self.assertEqual((one["picture"]["guid"], one["lays"], one["alpha"], one["share"], one["clip"], one["cuts"], one["glow"], one["uv"], [round(v, 3) for v in (*one["at"], *one["size"])],
+                          [(mask["guid"], which, dark) for mask, which, dark in one["masks"]]),
+                         (GUID["cloth.png"], "MULTIPLY", 0.5, 1.0, True, 0, 0.0, 0, [0.15, 0.75, 0.5, 0.2], [(GUID["mask.png"], "R", False)]), "turned a quarter, its corner is on the other side")
+        _, two = layers(coat, _DecalBlendAlpha2=0.75)
+        self.assertEqual((two["picture"]["guid"], two["share"], two["masks"][0][1]), (GUID["skin.png"], 0.75, "B"), "one a toggle brings out, where its own channel of the mask says")
+        self.assertEqual(len(layers(coat, _DecalBlendAlpha2_coat=0.75)), 2, "by its material's own name for it")
+        self.assertEqual(unitymaterials.shown(unitymaterials.look(coat)), [(GUID["cloth.png"], False), (GUID["mask.png"], True)])
+        again = unitymaterials.from_kept(json.loads(json.dumps(unitymaterials.kept(coat))))
+        self.assertEqual(layers(again, _DecalBlendAlpha2=0.75), layers(coat, _DecalBlendAlpha2=0.75), "kept as text, and read back")
+        for off in ({"_DecalEnabled": 0}, {"_DecalBlendAlpha": 0}, {"_DecalTextureUV": 5}, {"_DecalScale.r": 0}, {"_DecalColor.a": 0}):
+            self.assertEqual(layers(coat, **off), [], off)
+        self.assertEqual([c["glow"] for c in layers(coat, _DecalBlendAlpha=0, _DecalEmissionStrength=3)], [3.0], "one that only glows")
+        themed = read({}, {**poi, "_DecalColorThemeIndex": 2, "_DecalHueShiftEnabled": 1, "_DecalHueShift": 1.25}, _GlobalThemeColor1=(0, 1, 0, 1), _DecalColor=(1, 0, 0, 1))
+        self.assertEqual([(c["colour"], c["picture"], c["hue"]) for c in layers(themed)], [([0.0, 1.0, 0.0], None, 0.25)], "in the colour the material shares")
+        lil = {"_lilToonVersion": 34, "_UseMain2ndTex": 1, "_Main2ndTexBlendMode": 3, "_Main2ndTexAngle": 3.14159265, "_Main2ndTexIsDecal": 1, "_UseMain3rdTex": 1, "_Main3rdTex_UVMode": 1, "_Main3rdTexAlphaMode": 2}
+        coat = read({"_Main2ndTex": "cloth.png", "_Main2ndBlendMask": "mask.png"}, lil, _Color3rd=(1, 0, 0, 0.25))
+        coat.pictures["_Main2ndTex"].update(scale=[2.0, 4.0], offset=[-0.5, 0.0])
+        first, other = layers(coat)
+        self.assertEqual((first["lays"], first["clip"], first["size"], [round(v, 3) for v in first["at"]], first["masks"][0][1]), ("MULTIPLY", True, [2.0, 4.0], [1.5, 1.0], "R"))
+        self.assertEqual((other["picture"], other["lays"], other["alpha"], other["uv"], other["cuts"], other["clip"]), (None, "MIX", 0.25, 1, 2, False))
+        self.assertEqual(layers(coat, _UseMain2ndTex=0, _Main3rdTex_UVMode=4), [], "nor one that goes by which way it faces")
+
+    def test_one_that_was_another_shaders(self):
+        """It has the settings of both: its shader says which counts."""
+        both = {"_lilToonVersion": 34, "_ShaderOptimizerEnabled": 1, "_UseMain2ndTex": 1, "_DecalEnabled": 1, "_DecalBlendType": 8, "_DecalBlendAlpha": 1}
+        m = unitymaterials.read(sample.material("Turned", None, both))
+        for shader, kind, lays in (("ab" * 16, "poiyomi", "ADD"), (next(iter(unitymaterials._LILTOONS)) + "0" * 24, "liltoon", "MIX")):
+            m.shader = shader
+            self.assertEqual((unitymaterials.shader_of(m), [c["lays"] for c in unitymaterials.look(m)["layers"]]), (kind, [lays]))
+        del m.floats["_ShaderOptimizerEnabled"]
+        m.shader = "ab" * 16
+        self.assertEqual(unitymaterials.shader_of(m), "liltoon", "a lilToon Hoard doesn't know the number of")
+
     def test_the_pictures_a_look_needs(self):
         seen = unitymaterials.look(unitymaterials.read(sample.material("Shiny", "skin.png", {"_ShaderOptimizerEnabled": 0, "_MatcapEnable": 1}, more={
             "_Matcap": "matcap.png", "_MatcapMask": "mask.png", "_DetailTex": "cloth.png"})))

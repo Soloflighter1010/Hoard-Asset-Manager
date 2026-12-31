@@ -11,6 +11,21 @@ from . import particles
 ROUGH = 0.85                     # what a toon shader's own look is nearest to: no shine unless it says so
 
 
+WHICH = "Hoard: UV map "          # a node that says where on a mesh a decal is, that goes by its second UV map (1) or a later one, until fit() names that
+
+
+def fit(ob) -> None:
+    """Have the materials on a mesh, whose decals go by its second UV map or a later one, know what this mesh calls it."""
+    layers = ob.data.uv_layers
+    for held in ob.material_slots:
+        tree = held.material.node_tree if held.material is not None else None
+        for node in tree.nodes if tree is not None else ():
+            if node.type == "UVMAP" and node.name.startswith(WHICH) and not node.uv_map:
+                which = node.name[len(WHICH):].split(".")[0]
+                if which.isdigit() and int(which) < len(layers):
+                    node.uv_map = layers[int(which)].name
+
+
 def _node(tree, kind: str, x: float, y: float):
     """A new node, at a place."""
     node = tree.nodes.new(kind)
@@ -115,10 +130,12 @@ class Maker:
         else:
             shader.inputs["Base Color"].default_value, out = (*colour[:3], 1.0), None
         m.diffuse_color = (*colour[:3], 1.0)
-        self.see_through(m, tree, shader, main, look)
+        out, cuts, glows = self.layers(tree, shader, out, look)
+        self.see_through(m, tree, shader, main, look, cuts)
         self.surface(tree, shader, look)
         if self.glows:
             self.glow(tree, shader, main, look)
+            self.also_glows(tree, shader, glows)
         if self.caps:
             self.matcaps(tree, shader, out, look)
         m.use_backface_culling = not look["two_sided"]
@@ -355,17 +372,126 @@ class Maker:
             m.blend_method, m.shadow_method = {"cut": "CLIP", "solid": "OPAQUE"}.get(how, "BLEND"), "NONE"
         return m
 
-    def see_through(self, m, tree, shader, main, look: dict) -> None:
-        """Its alpha, when that matters, and how much of it is left when a toggle has it vanish."""
+    def layers(self, tree, shader, under, look: dict) -> tuple:
+        """Its decals, each laid over the colour under it (a socket, or None for one colour all over): (the colour then, [(what one does to how see-through
+        it is, how much of it there is)], [(what glows, how much of it there is, how strongly)])."""
+        y, cuts, glows = 1200.0, [], []
+        for held in look["layers"]:
+            image = self.image(held["picture"]["guid"]) if held["picture"] else None
+            masks = [(self.image(mask["guid"], True), mask, which) for mask, which, _ in held["masks"]]
+            if held["picture"] and image is None or any(one is None for one, *_ in masks):
+                continue   # (without the picture that says where, it would be everywhere)
+            frame = _node(tree, "NodeFrame", -2400, y)
+            frame.label, before = "Decal: " + image.name if image else "Decal", set(tree.nodes)
+            where = self.on_the_mesh(tree, held, y)
+            colour, much = tuple(held["colour"]), held["alpha"]
+            if image:
+                picture = _node(tree, "ShaderNodeTexImage", -1400, y)
+                picture.image, picture.extension = image, "CLIP" if held["clip"] else "REPEAT"
+                tree.links.new(where, picture.inputs["Vector"])
+                colour = self.times(tree, picture.outputs["Color"], colour, -1100, y) if any(abs(c - 1) > 1e-3 for c in colour) else picture.outputs["Color"]
+                much = self.maths(tree, "MULTIPLY", picture.outputs["Alpha"], much, -1100, y - 200) if abs(much - 1) > 1e-3 else picture.outputs["Alpha"]
+            elif held["clip"] and (held["turn"] or held["at"] != [0.0, 0.0] or held["size"] != [1.0, 1.0]):   # (a plain square of one colour)
+                split = _node(tree, "ShaderNodeSeparateXYZ", -1600, y)
+                tree.links.new(where, split.inputs[0])
+                inside = [self.maths(tree, "LESS_THAN", self.maths(tree, "ABSOLUTE", self.maths(tree, "SUBTRACT", split.outputs[n], 0.5, -1450, y - 200 * n), 0.0, -1300, y - 200 * n), 0.5, -1150, y - 200 * n)
+                          for n in (0, 1)]
+                much = self.maths(tree, "MULTIPLY", self.maths(tree, "MULTIPLY", *inside, -1000, y - 100), much, -850, y - 100)
+            if held["hue"] > 1e-3:
+                shift = _node(tree, "ShaderNodeHueSaturation", -900, y)
+                shift.inputs["Hue"].default_value = (0.5 + held["hue"]) % 1.0
+                if hasattr(colour, "links"):
+                    tree.links.new(colour, shift.inputs["Color"])
+                else:
+                    shift.inputs["Color"].default_value = (*colour, 1.0)
+                colour = shift.outputs["Color"]
+            for n, (_, mask, which) in enumerate(masks):
+                there = self.channel(tree, self.picture(tree, mask, -1400, y - 400 - n * 300, data=True), which, -1100, y - 400 - n * 300)
+                much = self.maths(tree, "MULTIPLY", much, there, -700, y - 400 - n * 300)
+            if held["face"]:
+                behind = _node(tree, "ShaderNodeNewGeometry", -900, y - 200).outputs["Backfacing"]
+                much = self.maths(tree, "MULTIPLY", much, behind if held["face"] == 2 else self.maths(tree, "SUBTRACT", 1.0, behind, -700, y - 200), -550, y - 200)
+            if held["cuts"]:
+                cuts.append((held["cuts"], much))
+            if held["glow"] > 1e-3:
+                glows.append((colour, much, held["glow"]))
+            if held["share"] > 1e-3:
+                under = tuple(look["colour"][:3]) if under is None else under
+                over = self.laid(tree, "MIX", self.times(tree, colour if hasattr(colour, "links") else self.plain(tree, colour, -600, y + 200), under, -500, y + 200),
+                                 self.laid(tree, "ADD", under, colour, 1.0, -500, y), 0.5, -300, y + 100) if held["lays"] == "MIXED" else colour
+                share = much if held["share"] > 0.999 else self.maths(tree, "MULTIPLY", much, held["share"], -400, y - 200)
+                under = self.laid(tree, "MIX" if held["lays"] == "MIXED" else held["lays"], under, over, share, -200, y)
+                if held["lays"] == "SUBTRACT":
+                    under.node.clamp_result = True
+            for node in set(tree.nodes) - before:
+                node.parent = frame
+            y += 900
+        if under is not None and hasattr(under, "links"):
+            tree.links.new(under, shader.inputs["Base Color"])
+        return under, cuts, glows
+
+    def plain(self, tree, colour, x: float, y: float):
+        """One colour, as a socket."""
+        given = _node(tree, "ShaderNodeRGB", x, y)
+        given.outputs[0].default_value = (*colour[:3], 1.0)
+        return given.outputs[0]
+
+    def on_the_mesh(self, tree, held: dict, y: float):
+        """Where on a decal's picture a point of the mesh is."""
+        if held["uv"]:   # (named once it's on a mesh: fit())
+            at = _node(tree, "ShaderNodeUVMap", -2400, y)
+            at.name = f"{WHICH}{held['uv']}"
+            out = at.outputs[0]
+        else:
+            out = _node(tree, "ShaderNodeTexCoord", -2400, y).outputs["UV"]
+        if held["mirror"]:
+            split, both = _node(tree, "ShaderNodeSeparateXYZ", -2200, y), _node(tree, "ShaderNodeCombineXYZ", -1800, y)
+            tree.links.new(out, split.inputs[0])
+            across = self.maths(tree, "ABSOLUTE", self.maths(tree, "SUBTRACT", split.outputs[0], 0.5, -2100, y), 0.0, -2000, y) if held["mirror"] == 1 else \
+                self.maths(tree, "MODULO", split.outputs[0], 0.5, -2000, y)
+            tree.links.new(self.maths(tree, "ADD", across, 0.5, -1900, y), both.inputs[0])
+            tree.links.new(split.outputs[1], both.inputs[1])
+            out = both.outputs[0]
+        place = _node(tree, "ShaderNodeMapping", -1650, y)
+        place.vector_type = "TEXTURE" if held["turned"] else "POINT"
+        place.inputs["Location"].default_value = (*held["at"], 0.0)
+        place.inputs["Rotation"].default_value = (0.0, 0.0, held["turn"])
+        place.inputs["Scale"].default_value = (*held["size"], 1.0)
+        tree.links.new(out, place.inputs["Vector"])
+        return place.outputs["Vector"]
+
+    def also_glows(self, tree, shader, glows: list) -> None:
+        """Decals that glow, beside what glows already."""
+        lit, strength = shader.inputs.get("Emission Color") or shader.inputs["Emission"], shader.inputs["Emission Strength"]
+        for n, (colour, much, how) in enumerate(glows):
+            how = min(how, 50.0)
+            if strength.default_value <= 0 or not lit.is_linked and not any(lit.default_value[:3]):
+                out, strength.default_value = self.laid(tree, "MIX", None, colour, much, -100, -1000 - 200 * n), how
+            else:
+                under = lit.links[0].from_socket if lit.is_linked else tuple(lit.default_value[:3])
+                share = how / strength.default_value
+                colour = self.times(tree, colour if hasattr(colour, "links") else self.plain(tree, colour, -500, -1000 - 200 * n), [share] * 3, -300, -1000 - 200 * n) if abs(share - 1) > 1e-3 else colour
+                out = self.laid(tree, "ADD", under, colour, much, -100, -1000 - 200 * n)
+            tree.links.new(out, lit)
+
+    def see_through(self, m, tree, shader, main, look: dict, cuts: list = ()) -> None:
+        """Its alpha, when that matters, and how much of it is left when a toggle has it vanish. cuts: what its decals do to it (layers())."""
         left = look["left"]
         if look["alpha"] == "SOLID" and left > 0.999:
             return
         alpha, faded = main.outputs["Alpha"] if main and look["alpha"] != "SOLID" else None, look["colour"][3] if look["alpha"] != "SOLID" else 1.0
-        if alpha is None:
+        cuts = cuts if look["alpha"] != "SOLID" else ()
+        if alpha is None and not cuts:
             shader.inputs["Alpha"].default_value = faded * left
         else:
-            if faded < 0.999:
+            if alpha is None:
+                alpha = faded
+            elif faded < 0.999:
                 alpha = self.maths(tree, "MULTIPLY", alpha, faded, -600, 60)
+            for how, much in cuts:
+                alpha = much if how == 1 else self.maths(tree, {2: "MULTIPLY", 3: "ADD", 4: "SUBTRACT", 5: "MINIMUM", 6: "MAXIMUM"}[how], alpha, much, -500, 60)
+            if not hasattr(alpha, "links"):
+                alpha = self.maths(tree, "ADD", alpha, 0.0, -500, 60)
             if look["alpha"] == "CUT":
                 alpha = self.maths(tree, "GREATER_THAN", alpha, look["cutoff"], -400, 60)
             if left < 0.999:
