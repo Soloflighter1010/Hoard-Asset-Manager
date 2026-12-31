@@ -23,8 +23,8 @@ PICTURE = "hoard_picture_"       # on what has the toggles, with a prefab's mark
 
 def plan(work, kept, which: dict, mark: str, keeper, maker) -> dict:
     """What's kept for them: {"materials": [what unitymaterials.kept() says of each], "tints": [[which mesh, which of its materials]], "told":
-    {which mesh: what its materials are told before the animators}, "pictures": [[its GUID, whether it's numbers, where on keeper it is]], "with":
-    [whether its matcaps, whether its glow]}. Each material here is marked with which it is."""
+    {which mesh: what its materials are told before the animators}, "pictures": [[its GUID, whether it's numbers, where on keeper it is]], "lost": the same
+    of those that aren't here, "with": [whether its matcaps, whether its glow]}. Each material here is marked with which it is."""
     those, tints, told = {}, [], {}
     for node, slots in kept.tinted.items():
         mesh = which.get(work.made.get(node))
@@ -42,14 +42,16 @@ def plan(work, kept, which: dict, mark: str, keeper, maker) -> dict:
             told[str(mesh)] = dict(kept.told[node])
     if not tints:
         return {}
-    pictures = []
+    pictures, lost = [], []
     for guid, data in kept.pictures:
         image = maker.image(guid, data)
-        if image is not None:
+        if image is None:
+            lost.append([guid, bool(data)])
+        else:
             name = f"{PICTURE}{mark}_{len(pictures)}"
             keeper[name] = image
             pictures.append([guid, bool(data), name])
-    return {"materials": [unitymaterials.kept(kept.materials[guid]) for guid in those], "tints": tints, "told": told, "pictures": pictures,
+    return {"materials": [unitymaterials.kept(kept.materials[guid]) for guid in those], "tints": tints, "told": told, "pictures": pictures, "lost": lost,
             "with": [bool(maker.caps), bool(maker.glows)]}
 
 
@@ -91,6 +93,7 @@ def settle(said: dict, told: dict, parts: list, mark: str, keeper) -> None:
     """Have each mesh's materials look as its animators tell them now. told: {which mesh: {a setting: its value}}. parts: [(which mesh, one of it)]."""
     copies = {(m[OF], m[SAID]): m for m in bpy.data.materials if isinstance(m.get(OF), bpy.types.Material) and SAID in m and m.library is None}
     maker, looks, left = None, {}, set()
+    there = {(str(guid), bool(data)) for guid, data, *_ in (*said["pictures"], *said.get("lost", ()))}
     slots: dict[int, list[int]] = {}
     for mesh, slot in said["tints"]:
         slots.setdefault(int(mesh), []).append(int(slot))
@@ -106,8 +109,10 @@ def settle(said: dict, told: dict, parts: list, mark: str, keeper) -> None:
             key = (at, tuple(sorted(props.items())))
             if key not in looks:
                 m = unitymaterials.from_kept(said["materials"][at])
-                look = unitymaterials.look(unitymaterials.told(m, props))
-                looks[key] = look if look != unitymaterials.look(m) else None
+                look, plain = unitymaterials.look(unitymaterials.told(m, props)), unitymaterials.look(m)
+                # (before 0.15, the pictures of some weren't kept: as it is without its toggles is nearer to it than blank)
+                blank = {p for p in unitymaterials.shown(look) if p not in there} & set(unitymaterials.shown(plain))
+                looks[key] = look if look != plain and not (blank and materials.pictured(mine)) else None
             want, look = mine, looks[key]
             if look is not None:
                 want = copies.get((mine, _said(look)))

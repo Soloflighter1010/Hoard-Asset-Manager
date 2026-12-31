@@ -1,5 +1,6 @@
 """Run in Blender (tests/test_blender.py), with the add-on installed and HOARD_DATA_DIR naming the sample library's data:
 everything the add-on does to a file, checked in the file. Prints what failed, and ends with 1 when anything did."""
+import base64
 import dataclasses
 import importlib
 import json
@@ -9,6 +10,7 @@ import shutil
 import sys
 import tempfile
 import traceback
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1248,7 +1250,7 @@ def a_menu_that_moves_bones_and_parts():
     bpy.ops.wm.read_homefile(use_empty=True)
     made, press = lively()
     rig = made["Kitsu"]
-    same(sorted(name for _, _, name, _ in switching.listed(rig[switching.HELD])), ["Arm size", "Balloon", "Blue", "Clothes/Jacket", "Fade", "Glow", "Glow fully", "Hat off", "Patch", "Red skin", "Ribbon", "Shine", "Wink"])
+    same(sorted(name for _, _, name, _ in switching.listed(rig[switching.HELD])), ["Arm size", "Balloon", "Blue", "Clothes/Jacket", "Fade", "Glow", "Glow fully", "Hat off", "Patch", "Red skin", "Ribbon", "Scales", "Shine", "Wink"])
     same(switching.beyond(rig[switching.HELD]), 2, "one that turns the arm its walking does, and a sound")
     begins, sleeve = look(made), lambda: [a - b for a, b in zip(boxes(made["Jacket"], "Upper Arm_L"), boxes(made["Body"], "Upper Arm_L"))]
     apart = sleeve()
@@ -1327,6 +1329,27 @@ def a_menu_that_changes_materials():
     press("Fade", value=0.75)
     alpha = shader(jacket).inputs["Alpha"].links[0].from_node
     same((alpha.operation, round(alpha.inputs[1].default_value, 2)), ("MULTIPLY", 0.25), "it's fading away")
+    # a material one toggle puts on, coloured by another, has its own picture still
+    press("Scales")
+    scales = body.material_slots[0].material
+    press("Blue")
+    both = body.material_slots[0].material
+    same((both.name, look_of(picture_on(both)[0]), [round(v, 2) for v in both.diffuse_color]), ("Scales (toggled)", look_of(picture_on(scales)[0]), [0, 0, 1, 1]))
+    keeper = switching._keeper(rig)   # (as a file from before 0.15 has it: without that picture, the material is as it is, not blank)
+    name = next(k for k in keeper.keys() if k.startswith(switching.LIVE))
+    whole = keeper[name]
+    said = json.loads(zlib.decompress(base64.b64decode(whole)))
+    looks = said["more"]["looks"]
+    looks["pictures"], held = [p for p in looks["pictures"] if keeper[p[2]] != picture_on(scales)[0]], len(looks["pictures"])
+    same((looks.pop("lost"), held - len(looks["pictures"])), ([], 1))
+    keeper[name] = base64.b64encode(zlib.compress(json.dumps(said).encode())).decode()
+    switching._lives.clear()
+    press("Shine")
+    same(body.material_slots[0].material, scales)
+    keeper[name] = whole
+    switching._lives.clear()
+    press("Scales", False)
+    press("Blue", False)
     # saved and opened again, with the download gone: its pictures are in the file
     path = os.path.join(tempfile.mkdtemp(), "mine.blend")
     press("Fade", value=0.0)
@@ -2994,10 +3017,10 @@ def decals():
     scene.render.image_settings.file_format, scene.render.image_settings.color_depth = "OPEN_EXR", "32"
     scene.render.filepath = os.path.join(tempfile.mkdtemp(), "square.exr")
 
-    def drawn(floats: dict, colours: dict, **pictures):
+    def drawn(floats: dict, colours: dict, poiyomis: bool = True, **pictures):
         """A material's colour as it's drawn: [row from the bottom, column, r g b]; its glow, when it has one of its decals'; and it."""
         m = unitys.Material()
-        m.name, m.floats, m.colours = "Square", {"_ShaderOptimizerEnabled": 0.0, **floats}, {"_Color": [0.5, 0.5, 0.5, 1.0], **colours}
+        m.name, m.floats, m.colours = "Square", {**({"_ShaderOptimizerEnabled": 0.0} if poiyomis else {}), **floats}, {"_Color": [0.5, 0.5, 0.5, 1.0], **colours}
         m.pictures = {k: {"guid": v, "scale": [1.0, 1.0], "offset": [0.0, 0.0]} for k, v in pictures.items()}
         maker = materials.Maker(lambda guid: None)
         maker.images.update({("ways", False): ways, ("halves", True): halves})
@@ -3067,6 +3090,16 @@ def decals():
     m = drawn({}, {}, _MainTex="ways")[0]
     got, _ = drawn(lays(""), {}, _MainTex="ways", _DecalTexture="gone")
     assert np.abs(got - m).max() < 0.05
+    # another shader's layer, that goes round the middle: twice along the picture, and up it as far from the middle as it is
+    v, u = np.mgrid[0:many, 0:many] / many + 0.5 / many - 0.5
+    got, _ = drawn({"_Ring_1_Enabled": 1.0, "_Ring_1_PolarAngle_Multiply": 1.5, "_Ring_1_PolarLength_Multiply": 9.0}, {"_Background_Color": [0.5, 0.5, 0.5, 0]}, poiyomis=False, _Ring_1_Texture="ways")
+    alike(got, np.arctan2(v, u) / math.pi, np.log2(np.hypot(u, v)), mix(1.0), np.ones_like(u, dtype=bool), "one that goes round the middle")
+    # one that's as see-through as it's dark
+    ways[materials.GREY] = True
+    x, y = by_poiyomi()
+    got, _ = drawn({"_Decal_1_Enabled": 1.0}, {"_Background_Color": [0.5, 0.5, 0.5, 0]}, poiyomis=False, _Decal_1_Texture="ways")
+    light = (0.2126 * x + 0.7152 * y + 0.0722 * 0.25)[..., None]
+    alike(got, x, y, lambda colour, under: under + (colour - under) * light, inside(x, y), "one by how light it is")
 
 
 def a_decal_cuts_what_shows():
@@ -3095,7 +3128,7 @@ def pictures_there_is_no_room_for():
     room, looked = loading.room, loading.looked_at
     lit = lambda m: next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"].links[0].from_node.name   # noqa: E731
     is_plain = lambda ob: any(loading.is_plain(m) for m in ob.data.materials)   # noqa: E731
-    of = lambda ob: set().union(*map(loading._pictures, ob.data.materials))   # noqa: E731
+    of = lambda ob: set().union(*map(loading.pictured, ob.data.materials))   # noqa: E731
     looks = lambda: {m.name: (lit(m), len(m.node_tree.nodes), len(m.node_tree.links)) for m in bpy.data.materials}   # noqa: E731
 
     def brought(most, seen=False):
@@ -3108,11 +3141,11 @@ def pictures_there_is_no_room_for():
         same((loading.plain(bpy.context), bpy.types.HOARD_PT_plain.poll(bpy.context)), ([], False), "there's room for all")
         as_made, every = looks(), {i.name: tuple(i[loading.WEIGHS]) for i in bpy.data.images if loading.WEIGHS in i}
         assert every and all(0 < a < 1 and 0 < b < 1 for a, b in every.values()), every
-        with_pictures = [m for m in bpy.data.materials if loading._pictures(m)]
+        with_pictures = [m for m in bpy.data.materials if loading.pictured(m)]
         body, cape = made["Body"], made["Cape"]
         assert of(body) and of(cape) - of(body), f"each has one of its own: {of(body)}, {of(cape)}"
-        theirs = [m for m in body.data.materials if loading._pictures(m)][0].name
-        shown = max(loading._weight(set().union(*(loading._pictures(m) for m in loading._worn(bpy.context.scene.objects)[0]))))
+        theirs = [m for m in body.data.materials if loading.pictured(m)][0].name
+        shown = max(loading._weight(set().union(*(loading.pictured(m) for m in loading._worn(bpy.context.scene.objects)[0]))))
         # no room at all
         made = brought(0.0)
         same(len(loading.plain(bpy.context)), len(with_pictures))
@@ -3137,9 +3170,9 @@ def pictures_there_is_no_room_for():
         made, was, step = brought(1e6, seen=True), loading.MANY, loading.STEP
         assert not loading.plain(bpy.context), "there's little to look at"
         loading.STEP = -1.0
-        work = loading.look([m for m in bpy.data.materials if loading._pictures(m)], always=True)
+        work = loading.look([m for m in bpy.data.materials if loading.pictured(m)], always=True)
         for m in bpy.data.materials:
-            loading.leave(m) if loading._pictures(m) else None
+            loading.leave(m) if loading.pictured(m) else None
         next(work)
         assert len(loading.plain(bpy.context)) == len(with_pictures) > 1
         next(work)
@@ -3151,7 +3184,7 @@ def pictures_there_is_no_room_for():
         same(len(loading.plain(bpy.context)), len(with_pictures) - 1)
         loading.STEP, loading.MANY = step, 0.0
         made = brought(1e6, seen=True)
-        same((looks(), all(i.has_data for i in bpy.data.images if loading.WEIGHS in i and any(i in loading._pictures(s.material) for s in made["Body"].material_slots))), (as_made, True), "all looked at")
+        same((looks(), all(i.has_data for i in bpy.data.images if loading.WEIGHS in i and any(i in loading.pictured(s.material) for s in made["Body"].material_slots))), (as_made, True), "all looked at")
         # and one you've given another look yourself keeps that
         m = bpy.data.materials[theirs]
         loading.leave(m)
@@ -4578,6 +4611,13 @@ def a_unity_material():
     bring("Whole Avatar", "MATERIAL", "Assets/Kitsu/Materials/Red.mat")
     same((ob.data.materials[0], bpy.data.materials["Red"].use_fake_user), (m, True), "nothing selected: it's kept for you")
     same([round(v, 2) for v in bpy.data.materials["Red"].diffuse_color[:3]], [1.0, 0.21, 0.05], "as light, that Unity keeps as a screen shows it")
+    # one whose shader Hoard doesn't know, made of layers: each that's on, over the colour behind them, instead of blank
+    bring("Whole Avatar", "MATERIAL", "Assets/Kitsu/Materials/Layers.mat")
+    m = bpy.data.materials["Layers"]
+    drawn = {n.image.name.split(".")[0]: n for n in m.node_tree.nodes if n.type == "TEX_IMAGE"}
+    same((sorted(drawn), [round(v, 2) for v in m.diffuse_color]), (["mask", "skin"], [0, 0, 1, 1]))
+    same([[link.to_node.type for link in drawn[name].outputs["Alpha"].links] for name in ("skin", "mask")], [["MIX"], []], "one that's see-through where it's dark, by its settings in Unity")
+    assert any(link.to_node.type == "RGBTOBW" for link in drawn["mask"].outputs["Color"].links)
 
 
 def switched_off_and_on():

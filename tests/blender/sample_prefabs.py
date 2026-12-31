@@ -30,7 +30,7 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Lit.unity", "Baked.unity", "Lost.unity", "House.fbx", "LightingData.asset", "Lost lighting.asset", "Light 0.hdr", "Light 1.hdr", "Apart.unity", "Apart lighting.asset",
     "Posts.unity", "Posts lighting.asset", "Posts.fbx", "Menu.asset", "Clothes menu.asset", "Lively.prefab", "Posed.prefab", "Silk.mat", "Lively.controller", "Lively menu.asset",
     "Patch.mat", "Red skin.anim", "Wand.prefab", "Wand.controller", "Wand menu.asset",
-    *(f"{n}.anim" for n in LIVELY), "Busy.prefab"), 0xE00)}
+    *(f"{n}.anim" for n in LIVELY), "Busy.prefab", "Scales.anim", "Scales.mat", "Layers.mat"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
@@ -510,13 +510,17 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
             fury(416, 410, ("Toggle", {"name": "Effects/Breath", "state": does(1), "defaultOn": 0, "slider": 0}), ("ObjectToggleAction", {"obj": here(410), "mode": 0}))], on=0))
     motion = lambda name: GUID[f"{name}.anim"]   # noqa: E731
     files.update({f"{name}.anim": clip(name, *sets, moves=moves) for name, (sets, moves) in LIVELY.items()})
-    files["Red skin.anim"] = clip("Red skin", wears=[("Body", 137, 0, "Red.mat")])
+    files["Red skin.anim"], files["Scales.anim"] = (clip(name, wears=[("Body", 137, 0, look)]) for name, look in (("Red skin", "Red.mat"), ("Scales", "Scales.mat")))
+    files["Scales.mat"] = material("Scales", "cloth.png")
+    files["Layers.mat"] = material("Layers", None, {"_Ring_1_Enabled": 1, "_Ring_1_SpiralCount": 1.5, "_Ring_2_Enabled": 0, "_Decal_1_Enabled": 1, "_Decal_1_Blend": 1}, shader="ab" * 16,
+                                   more={"_Ring_1_Texture": "skin.png", "_Ring_1_Distortion_Texture": "matcap.png", "_Ring_2_Texture": "cloth.png", "_Decal_1_Texture": "mask.png"},
+                                   colours={"_Background_Color": (0, 0, 1, 0), "_Decal_1_Scale": (0.5, 0.5, 0, 0), "_Decal_1_Position": (0.25, 0, 0, 0)})
     files["Lively.controller"] = layered([(["Arm up"], motion("Arm up"))], ("Arm size", [(0, motion("Arm 1")), (1, motion("Arm 2"))]),
                                          ("Ribbon", [(0, motion("Ribbon left")), (1, motion("Ribbon right"))]), [(["Hat off"], motion("Hat off"))], [(["Blue"], motion("Blue"))],
                                          ("Glow", [(0, motion("Dark")), (1, motion("Glowing"))]), [(["Shine"], motion("Shine"))], ("Fade", [(0, motion("There")), (1, motion("Gone"))]),
-                                         [(["Purr"], motion("Heard"))], [(["Shine", "Wink"], motion("Wink"))], [(["Red skin"], motion("Red skin"))], [(["Patch"], motion("Patched"))], [(["Balloon"], motion("Blown up"))],
-                                         params=("Arm up", "Hat off", "Blue", "Shine", "Purr", "Wink", "Red skin", "Patch", "Balloon"))
-    files["Lively menu.asset"] = menu("Lively", *({"name": n, "type": 102, "parameter": n} for n in ("Arm up", "Hat off", "Blue", "Shine", "Purr", "Wink", "Red skin", "Patch", "Balloon")),
+                                         [(["Purr"], motion("Heard"))], [(["Shine", "Wink"], motion("Wink"))], [(["Red skin"], motion("Red skin")), (["Scales"], motion("Scales"))], [(["Patch"], motion("Patched"))], [(["Balloon"], motion("Blown up"))],
+                                         params=("Arm up", "Hat off", "Blue", "Shine", "Purr", "Wink", "Red skin", "Patch", "Balloon", "Scales"))
+    files["Lively menu.asset"] = menu("Lively", *({"name": n, "type": 102, "parameter": n} for n in ("Arm up", "Hat off", "Blue", "Shine", "Purr", "Wink", "Red skin", "Patch", "Balloon", "Scales")),
                                       {"name": "Glow fully", "type": 102, "parameter": "Glow"},
                                       *({"name": n, "type": 203, "subParameters": [n]} for n in ("Arm size", "Ribbon", "Glow", "Fade")))
     files["Silk.mat"] = material("Silk", "cloth.png", {"_ShaderOptimizerEnabled": 0, "_Mode": 2, "_EnableEmission": 1, "_EmissionStrength": 1, "_MatcapEnable": 0, "_MatcapReplace": 1,
@@ -545,7 +549,8 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
              GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",
-             GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"})})
+             GUID["Jacket.fbx"]: meta("Jacket.fbx", {"Cloth": "Cloth.mat"}),
+             GUID["mask.png"]: f"fileFormatVersion: 2\nguid: {GUID['mask.png']}\nTextureImporter:\n  alphaUsage: 2\n  alphaIsTransparency: 1\n".encode()})
 
 
 # ----------------------------------------------------------------------------- a scene

@@ -13,6 +13,7 @@ MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory whil
 MOST_IN_ROOM = 40                # parts of a scene put together at once: a top object with more is put together a part at a time, between
                                  # looks at Esc and at how much memory is left (an avatar, or a model, is always put together whole)
 FEW = 80                         # pictures that come out with the models, rather than in a reading of their own
+_GREY = b"alphaUsage: 2"          # in a picture's settings: how see-through it is comes from how light it is (its alpha says nothing)
 _GUID = re.compile(rb"guid: ([0-9a-f]{32})")
 # What an avatar's switches are made of, by how it begins: an animator, an animation, a tree of them, or a script's settings
 _SWITCHES = re.compile(rb"%YAML[^\n]*\n(?:%TAG[^\n]*\n)?--- !u!(74|91|114|206|221|1101|1102|1107|1109) ")
@@ -34,6 +35,7 @@ class Package(prefabs.Files):
         self.packages = [where for where in held.looks if where]   # (every one of the product's, also those with nothing listed)
         self.texts: dict[str, bytes] = {}
         self.metas: dict[str, str] = {}
+        self.greys: set[str] = set()           # the pictures whose settings take how see-through they are from how light they are
         self.where: dict[contents.Item, Path] = {}
         self.materials: dict[str, unitymaterials.Material | None] = {}
 
@@ -51,6 +53,10 @@ class Package(prefabs.Files):
     def meta(self, guid: str) -> str:
         """A model's settings."""
         return self.metas.get(guid, "")
+
+    def grey(self, guid: str) -> bool:
+        """Does Unity take how see-through a picture is from how light it is?"""
+        return guid in self.greys
 
     def material(self, guid: str) -> unitymaterials.Material | None:
         """A material, read once."""
@@ -120,6 +126,10 @@ class InProject(Package):
                 self.metas[guid] = ""
         return self.metas[guid]
 
+    def grey(self, guid: str) -> bool:
+        """Does Unity take how see-through a picture is from how light it is?"""
+        return _GREY in self.meta(guid).encode()
+
     def material(self, guid: str) -> unitymaterials.Material | None:
         """A material, read once."""
         if guid not in self.materials:
@@ -158,7 +168,7 @@ def _find_lighting(lib, product, item, package: Package, tell, stop) -> None:
 
 
 def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> None:
-    """Every prefab, material and animator in one package, and its models' settings."""
+    """Every prefab, material and animator in one package, its models' settings, and which of its pictures are see-through by how light they are."""
     kinds = {g: i.kind for g, i in package.items.items() if i.archive == where}
     total = 0
 
@@ -166,6 +176,10 @@ def _read_texts(lib, product, where: tuple, package: Package, tell, stop) -> Non
         """The ones that are read."""
         nonlocal total
         which = kinds.get(guid)
+        if which == contents.IMAGE and part == "asset.meta" and size <= packagereader.MAX_CODE_META:
+            if _GREY in gz.read(size):
+                package.greys.add(guid)
+            return True
         text, other = part == "asset" and which in contents.TEXTS, part == "asset" and guid not in package.items
         if other and guid in package.texts:   # (one read from a package before this: the prefab's own comes first)
             return False

@@ -731,7 +731,7 @@ def bring_material(context, lib, product, item, held, onto: str = "", slot: int 
     folder = temporary()
     try:
         look, package = yield reading(lambda tell, stop: unpacking.material(lib, product, item, held, folder, tell, stop))
-        before, maker = _held(), materials.Maker(package.picture, how.matcaps, how.glow)
+        before, maker = _held(), materials.Maker(package.picture, how.matcaps, how.glow, package.grey)
         m = maker.make(look)
         made = _new(before)
         _pack(made["images"])
@@ -884,7 +884,7 @@ def _painters(u, how: preparing.Settings, plain: bool = False) -> tuple:
     """What makes a prefab's (or a scene's) materials, and two that ask it for one, by Unity's number for that: each is made once. The first gives
     a part's (None, and the model's own stays, when they aren't wanted), and the second a particle's (it's None when those aren't). plain: a part's
     are plain until loading.settle(), as a 3D View shows them meanwhile."""
-    maker, looks, painted = materials.Maker(u.package.picture, how.matcaps, how.glow), {}, {}
+    maker, looks, painted = materials.Maker(u.package.picture, how.matcaps, how.glow, u.package.grey), {}, {}
 
     def material(ref):
         """A Unity material as Blender's."""

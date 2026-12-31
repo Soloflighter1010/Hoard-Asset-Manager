@@ -15,6 +15,7 @@ import bpy
 import gpu
 
 from . import contents, memory, particles, session
+from .materials import pictured
 from .words import say
 
 HELD = "hoard_plain"             # on a material that's left plain: which of a node's sockets its look comes from, and that node ("0 Principled BSDF")
@@ -32,18 +33,13 @@ def weigh(image, path: str) -> None:
 
 def _new(those) -> set:
     """The pictures of materials that Blender hasn't looked at yet."""
-    return {i for m in those for i in _pictures(m) if WEIGHS in i and not i.has_data}
+    return {i for m in those for i in pictured(m) if WEIGHS in i and not i.has_data}
 
 
 def _weight(images) -> tuple[float, float]:
     """What pictures take together: megabytes (in Blender, on the graphics card)."""
     said = [tuple(i[WEIGHS]) for i in images if WEIGHS in i]
     return sum(s[0] for s in said), sum(s[1] for s in said)
-
-
-def _pictures(m) -> set:
-    """Those a material uses."""
-    return {n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image is not None} if m.node_tree is not None else set()
 
 
 @lru_cache(maxsize=1)
@@ -119,14 +115,14 @@ def _worn(objects) -> tuple[list, list]:
         if ob.type == "MESH" and not particles.either(ob):
             into = seen if ob.visible_get() else hidden
             for slot in ob.material_slots:
-                if slot.material is not None and any(WEIGHS in i for i in _pictures(slot.material)):
+                if slot.material is not None and any(WEIGHS in i for i in pictured(slot.material)):
                     into[slot.material] = True
     return list(seen), [m for m in hidden if m not in seen]
 
 
 def _shown_now(context, but=()) -> set:
     """The pictures of materials you can see in this scene, but for these materials'."""
-    return set().union(*(_pictures(m) for m in _worn(context.scene.objects)[0] if m not in but and not is_plain(m)))
+    return set().union(*(pictured(m) for m in _worn(context.scene.objects)[0] if m not in but and not is_plain(m)))
 
 
 def looked_at(context) -> bool:
@@ -139,7 +135,7 @@ def _fit(those: list, have: set, most: tuple) -> tuple[list, list]:
     """(those there's room for, and those there isn't), of materials, beside pictures that are there. have: gets those of the first."""
     fits, over = [], []
     for m in those:
-        both = have | _pictures(m)
+        both = have | pictured(m)
         if _within(both, most):
             have |= both
             fits.append(m)
@@ -153,14 +149,14 @@ def settle(context, objects, others=(), of: tuple = (0.9, 1.0)):
     at a time when a 3D View is about to show them. others: materials no part wears yet, for a toggle. Returns what to say of it. A
     generator, as importing.bring_models is; stopped, those it hasn't got to stay plain."""
     for m in dict.fromkeys((*(slot.material for ob in objects for slot in ob.material_slots), *others)):
-        if is_plain(m) and not any(WEIGHS in i for i in _pictures(m)):   # (nothing to wait for)
+        if is_plain(m) and not any(WEIGHS in i for i in pictured(m)):   # (nothing to wait for)
             give(m)
     shown, hidden = _worn(objects)
     of_particles = {slot.material for ob in objects if particles.either(ob) for slot in ob.material_slots}
-    hidden += [m for m in others if m not in of_particles and m not in shown and m not in hidden and any(WEIGHS in i for i in _pictures(m))]
+    hidden += [m for m in others if m not in of_particles and m not in shown and m not in hidden and any(WEIGHS in i for i in pictured(m))]
     there = _shown_now(context, shown)
     most, fits, over = room(there), shown, []
-    if not _within(there.union(*map(_pictures, (*shown, *hidden))), most):
+    if not _within(there.union(*map(pictured, (*shown, *hidden))), most):
         fits, over = _fit(shown, there, most)
         over += hidden
     for m in over:
@@ -198,7 +194,7 @@ def look(those: list, of: tuple = (0.0, 1.0), always: bool = False):
         free = memory.available()
         if free is not None and free < memory.FLOOR + _weight(_new([m]))[0] * (1 << 20):
             return False
-        for image in _pictures(m):
+        for image in pictured(m):
             image.size[0]   # (which has Blender read it)
         give(m)
     return True
