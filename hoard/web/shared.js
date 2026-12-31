@@ -58,8 +58,9 @@ const I18N = (() => {
     return fill(several, key, depth) ?? sentences(key, depth) ?? fill(single, key, depth);
   }
   // Several sentences, each with a translation of its own ("Checked 90 files. 2 are missing."): all of them, or null.
+  // (The mark between them stands in for a lookbehind, which older Safari can't read.)
   function sentences(key, depth) {
-    const each = depth ? [] : key.split(/(?<=[.!?]) (?=[A-Z0-9])/);
+    const each = depth ? [] : key.replace(/([.!?]) (?=[A-Z0-9])/g, "$1\u0001").split("\u0001");
     if (each.length < 2) return null;
     const said = each.map(one => lookup(one, 1));
     return said.includes(null) ? null : said.join(spaced ? " " : "");
@@ -141,7 +142,7 @@ const I18N = (() => {
   function already(key) {
     if (/[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(key)) return true;
     if (!commas) return false;
-    if (/[ãõçáéíóúâêôà]|(?<![\w.-])(?:de|da|dos|das|os|um|uma|para|em|na|nas|nos|que|seu|sua|e|ou|mais|por|ao)(?![\w.-])/i.test(key)) return true;
+    if (/[ãõçáéíóúâêôà]|(?:^|[^\w.-])(?:de|da|dos|das|os|um|uma|para|em|na|nas|nos|que|seu|sua|e|ou|mais|por|ao)(?![\w.-])/i.test(key)) return true;
     said ||= Object.values(catalog).filter(v => typeof v === "string").map(v => {
       let i = 0;   // (its elements numbered as they come, as sentenceKey() reads them)
       const as = v.replace(/<(\d+)>([\s\S]*?)<\/\1>/g, (_, n, words) => `<${i}>${words}</${i++}>`);
