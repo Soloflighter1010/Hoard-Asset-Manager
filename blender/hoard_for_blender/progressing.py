@@ -13,7 +13,7 @@ import numpy
 from gpu_extras.batch import batch_for_shader
 
 from . import mascot, session
-from .carrying import _measured, _rounded, shortened
+from .carrying import _edged, _measured, _rounded, shortened
 from .words import say
 
 WIDE, TALL, PAD, BUILT = 440, 138, 14, 122   # of its card, the room inside its edge, and the mascot's side, before Blender's own scale
@@ -86,7 +86,7 @@ class Bar:
         side = min(BUILT * big, wide - 2 * pad)
         x, y = round((region.width - wide) / 2), round(max(region.height * 0.08, pad))
         gpu.state.blend_set("ALPHA")
-        _rounded(x - big, y - big, wide + 2 * big, tall + 2 * big, 9 * big, (*GOLD, clear))
+        _edged(x, y, wide, tall, 8 * big, big, (*GOLD, clear))
         _rounded(x, y, wide, tall, 8 * big, (*CARD, clear))
         if self.lighter is None:
             self.lighter = _made_lighter(x + wide / 2, y + tall / 2)

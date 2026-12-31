@@ -225,13 +225,30 @@ def _coloured(name: str, colour: tuple, batch, **more) -> None:
     batch.draw(shader)
 
 
-def _rounded(x: float, y: float, wide: float, tall: float, corner: float, colour: tuple) -> None:
-    """A rectangle with round corners."""
+def _around(x: float, y: float, wide: float, tall: float, corner: float) -> list:
+    """The points round a rectangle with round corners."""
     corner = min(corner, wide / 2, tall / 2)
     turn = numpy.linspace(0, numpy.pi / 2, 9)
-    edge = [(cx + corner * numpy.cos(a + q * numpy.pi / 2), cy + corner * numpy.sin(a + q * numpy.pi / 2))
+    return [(float(cx + corner * numpy.cos(a + q * numpy.pi / 2)), float(cy + corner * numpy.sin(a + q * numpy.pi / 2)))
             for q, (cx, cy) in enumerate(((x + wide - corner, y + tall - corner), (x + corner, y + tall - corner), (x + corner, y + corner), (x + wide - corner, y + corner)))
             for a in turn]
-    points = [(x + wide / 2, y + tall / 2), *((float(a), float(b)) for a, b in edge)]
-    _coloured("UNIFORM_COLOR", colour, batch_for_shader(gpu.shader.from_builtin("UNIFORM_COLOR"), "TRIS", {"pos": points},
+
+
+def _rounded(x: float, y: float, wide: float, tall: float, corner: float, colour: tuple) -> None:
+    """A rectangle with round corners."""
+    edge = _around(x, y, wide, tall, corner)
+    _coloured("UNIFORM_COLOR", colour, batch_for_shader(gpu.shader.from_builtin("UNIFORM_COLOR"), "TRIS", {"pos": [(x + wide / 2, y + tall / 2), *edge]},
                                                         indices=[(0, n + 1, (n + 1) % len(edge) + 1) for n in range(len(edge))]))
+
+
+def _edging(x: float, y: float, wide: float, tall: float, corner: float, thick: float) -> tuple:
+    """(the points, the triangles) of an edge that thick round such a rectangle, with nothing of it under that: it would show through one that fades."""
+    inside, outside = _around(x, y, wide, tall, corner), _around(x - thick, y - thick, wide + 2 * thick, tall + 2 * thick, corner + thick)
+    many = len(inside)
+    return [*inside, *outside], [t for n in range(many) for k in ((n + 1) % many,) for t in ((n, many + n, many + k), (n, many + k, k))]
+
+
+def _edged(x: float, y: float, wide: float, tall: float, corner: float, thick: float, colour: tuple) -> None:
+    """An edge round a rectangle with round corners."""
+    points, triangles = _edging(x, y, wide, tall, corner, thick)
+    _coloured("UNIFORM_COLOR", colour, batch_for_shader(gpu.shader.from_builtin("UNIFORM_COLOR"), "TRIS", {"pos": points}, indices=triangles))

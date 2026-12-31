@@ -3809,6 +3809,11 @@ def a_mascot_is_built_and_comes_to_life():
     hand = [mascot._wave(t)[1] for t in (-1.0, 0.0, 1.0, mascot.LASTS)]
     assert abs(hand[0] - 15) < 0.1 and abs(hand[1] - 15) < 0.1 and hand[2] < 0 and abs(hand[3] - 15) < 0.1, hand
     assert (mascot.picture(0.0, side, None, (0.2, 0.2, 0.2))[..., 3] > 0.999).all(), "on a card"
+    # its card's gold edge is only that: what's under the card would show through as it goes
+    size = lambda points, those: sum(abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2 for a, b, c in ([points[i] for i in t] for t in those))   # noqa: E731
+    whole = lambda points: size([(100.0, 60.0), *points], [(0, n + 1, (n + 1) % len(points) + 1) for n in range(len(points))])   # noqa: E731
+    carrying = importlib.import_module(f"{NAME}.carrying")
+    near(size(*carrying._edging(0, 0, 200, 120, 8, 2)), whole(carrying._around(-2, -2, 204, 124, 10)) - whole(carrying._around(0, 0, 200, 120, 8)))
     # with no window, or when it's stopped, it's gone at once; and another import doesn't wait for the last one's to go
     bar = progressing.Bar("Kitsu.prefab")
     bar.over(True)
