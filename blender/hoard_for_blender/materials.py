@@ -223,11 +223,12 @@ class Maker:
                                                                                 self.maths(tree, "MULTIPLY", b, part, x + 450, y - 350), x + 600, y - 200)
 
     def aged(self, tree, how: dict, uv: str) -> tuple:
-        """(a particle's colour, how much of it there is, where on its picture it is), at its age. how: what particles.over() says changes with it."""
+        """(a particle's colour, how much of it there is, where on its picture it is, what's within how wide it is by now or None), at its age. how:
+        what particles.over() says changes with it."""
         age, where = _node(tree, "ShaderNodeGroup", -2300, 0), _node(tree, "ShaderNodeUVMap", -2300, 400)
         age.node_tree, where.uv_map = self.ages(), uv
         said, at = age.outputs, where.outputs[0]
-        rgb, much = said["Color"], said["Alpha"]
+        rgb, much, inside = said["Color"], said["Alpha"], None
 
         def tinted(held: dict | None, when, y: float) -> None:
             """Its colour, times a run of them."""
@@ -237,13 +238,11 @@ class Maker:
                 rgb = self.times(tree, rgb, more, -1350, y) if hasattr(more, "links") or any(abs(c - 1) > 1e-3 for c in more) else rgb
                 much = self.maths(tree, "MULTIPLY", much, clear, -1350, y - 200) if hasattr(clear, "links") or clear < 0.999 else much
         tinted(how["tints"], said["Age"], 0)
-        if how["along"]:   # (a trail: from the particle back, and only as far as it has come)
+        if how["along"]:   # (a trail: from the particle back)
             split = _node(tree, "ShaderNodeSeparateXYZ", -2300, -500)
             tree.links.new(at, split.inputs[0])
             behind = self.maths(tree, "SUBTRACT", 1.0, split.outputs[0], -2150, -500)
             tinted(how["along"], behind, -600)
-            come = self.maths(tree, "LESS_THAN", self.maths(tree, "MULTIPLY", behind, how["lasts"], -2000, -1700), said["Age"], -1850, -1700)
-            much = self.maths(tree, "MULTIPLY", much, come, -1200, -500)
         for n, held in enumerate(how["over"]):
             tinted(held, said["Age"], -1200 - 600 * n)
         if how["narrow"] or how["over"] and not how["along"]:
@@ -260,7 +259,7 @@ class Maker:
                 across, much = self.maths(tree, "ADD", off, 0.5, -1550, -2100), self.maths(tree, "MULTIPLY", much, inside, -1100, -700)
             tree.links.new(across, both.inputs[1])
             at = both.outputs[0]
-        return rgb, much, self.shown(tree, how["sheet"], said, at) if how["sheet"] else at
+        return rgb, much, self.shown(tree, how["sheet"], said, at) if how["sheet"] else at, inside
 
     def shown(self, tree, s: dict, said, at):
         """Where on a sheet of pictures the one is that a particle shows at its age."""
@@ -298,10 +297,11 @@ class Maker:
     def particle(self, said: dict, look: dict | None, how: dict):
         """A particle's material. said: what shared/particles.painted() says of it. look: as make()'s, for one that's lit as the rest of the scene
         is. how: what changes over a particle's life (particles.over())."""
-        if said["lit"] and look:
+        lost = bool(how.get("flat") and said["main"] and self.image(said["main"]["guid"]) is None)   # (its picture isn't here: a dot is nearer to it than a square)
+        if said["lit"] and look and not lost:
             m = self.make(look)
             tree = m.node_tree
-            shader, (rgb, much, where) = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), self.aged(tree, how, particles.UV)
+            shader, (rgb, much, where, inside) = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), self.aged(tree, how, particles.UV)
             for picture in [n for n in tree.nodes if n.type == "TEX_IMAGE" and self.by_its_mesh(n)] if how["sheet"] else ():
                 self.placed(tree, where, picture)
             for name, out in (("Base Color", rgb), ("Alpha", much)):
@@ -311,19 +311,31 @@ class Maker:
                     tree.links.new(self.times(tree, out, under or tuple(socket.default_value), -100, 500), socket)
                 elif look["alpha"] != "SOLID":
                     tree.links.new(self.maths(tree, "MULTIPLY", under or socket.default_value, out, -100, 150), socket)
+                elif inside is not None:
+                    tree.links.new(inside, socket)
+                    if bpy.app.version >= (4, 2, 0):
+                        m.surface_render_method = "DITHERED"
+                    else:
+                        m.blend_method = "CLIP"
             m.use_backface_culling = False
+            m[particles.SOLID] = look["alpha"] == "SOLID"
             return m
         m = bpy.data.materials.new(said["name"][:60] or "Particles")
         m.use_nodes = True
         tree = m.node_tree
         tree.nodes.clear()
         end = _node(tree, "ShaderNodeOutputMaterial", 700, 0)
-        rgb, much, where = self.aged(tree, how, particles.UV)
+        rgb, much, where, inside = self.aged(tree, how, particles.UV)
+        how_so = "over" if lost and said["how"] in ("cut", "solid") else "cut" if said["how"] == "solid" and inside is not None else said["how"]
         main = self.picture(tree, said["main"], -900, 200)
         if main:
             self.placed(tree, where, main)
             rgb, much = self.times(tree, main.outputs["Color"], rgb, -400, 200), self.maths(tree, "MULTIPLY", main.outputs["Alpha"], much, -400, -100)
-        elif said["main"] or said["dot"]:   # (Unity's own soft dot; or its picture isn't here, and a dot is nearer to it than a square)
+        elif lost or said["dot"]:   # (Unity's own soft dot, or what's shown instead: there's only the one, on a sheet too)
+            if how["sheet"]:
+                where = _node(tree, "ShaderNodeUVMap", -1200, 200)
+                where.uv_map = particles.UV
+                where = where.outputs[0]
             middle, away = _node(tree, "ShaderNodeVectorMath", -1000, 200), _node(tree, "ShaderNodeVectorMath", -800, 200)
             middle.operation, away.operation = "SUBTRACT", "LENGTH"
             middle.inputs[1].default_value = (0.5, 0.5, 0.0)
@@ -346,9 +358,9 @@ class Maker:
         clear, light = _node(tree, "ShaderNodeBsdfTransparent", 200, 100), _node(tree, "ShaderNodeEmission", 200, 0)
         light.inputs["Strength"].default_value = bright
         tree.links.new(rgb, light.inputs["Color"])
-        how, out = said["how"], light.outputs[0]
+        how, out = how_so, light.outputs[0]
         if how == "cut":
-            much = self.maths(tree, "GREATER_THAN", much, said["cutoff"], 200, -200)
+            much = inside if said["how"] == "solid" else self.maths(tree, "GREATER_THAN", much, said["cutoff"], 200, -200)
         if how == "add":
             both = _node(tree, "ShaderNodeAddShader", 450, 0)
             tree.links.new(much if bright == 1.0 else self.maths(tree, "MULTIPLY", much, bright, 100, -250), light.inputs["Strength"])
@@ -370,6 +382,7 @@ class Maker:
             m.surface_render_method = "DITHERED" if how in ("cut", "solid") else "BLENDED"
         else:
             m.blend_method, m.shadow_method = {"cut": "CLIP", "solid": "OPAQUE"}.get(how, "BLEND"), "NONE"
+        m[particles.SOLID] = said["how"] == "solid" and not lost
         return m
 
     def layers(self, tree, shader, under, look: dict) -> tuple:

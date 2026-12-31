@@ -35,6 +35,8 @@ GIVEN = {"look": "hoard_look", "behind": "hoard_trail_look", "mesh": "hoard_mesh
 FITS = "hoard_fits"              # the scene it was worked out for: its first and last frame, and how many there are in a second
 START = "hoard_start"            # on the nodes of a system from before Hoard for Blender 0.12: which of their inputs says when it began
 FACES = "Hoard: what particles face"
+HOLDS = "hoard_held_by"          # on what's held so, or turned as something else is: what it's held by. (Blender only saves what's used, and that a thing is in it isn't a use.)
+SOLID = "hoard_solid"            # on a material of theirs that you can't see through
 WHEN, TINT, SHEET, ROUND = "hoard_when", "hoard_tint", "hoard_sheet", "hoard_round"   # what a picture says of its particles: materials.py reads them
 MANY = 5000                      # particles of one system at once, at most
 AGAIN = 4 * MANY                 # and of one that comes again and again, in a round of it
@@ -43,13 +45,16 @@ EXACT = 1000                     # particles that Blender gives each its own fac
 SHOWN = 32                       # different pictures of one system, at most
 FINER = 6                        # as many times more, for those that are slowed down
 STEPS = 24                       # how many steps a particle's way is worked out in
-BITS = 12                        # how many pieces a trail is made of
+BITS = 12                        # how many steps a trail's shape is drawn in
+PIECES = 5                       # how many pieces of its own a trail that bends is made of, at most: each follows the particle, that much later
 DOWN = 9.81
 UV = "UVMap"
 STAYS = 60.0                     # seconds of a system that has been going since before the scene began, at most
 STILL = 5e-4                     # metres a second: slower than this, Blender can't say which way something goes
 SPECK = 1e-3                     # metres: how big an emitter's faces are
 BEGAN = re.compile(r"frame([+-][\d.]+)")   # in what turns a picture as it goes: the frame it began at
+OWN = "Hoard: working particles out"   # the scene they're worked out in, while they are
+LONG, WORK, HELD = 3000, 10_000_000, 300_000_000   # the most frames they're worked out for ahead, of how many particles in all of those, and the most memory for that
 WANDERS = 0.3                    # how much of what the air stirs a particle by is left to chance on its way
 UNITYS = np.array(((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))   # Unity's x, y and z, in Blender
 
@@ -348,6 +353,45 @@ def faces(upright: bool, camera: bool):
             goes = ob.constraints.new("COPY_ROTATION")
             goes.target, goes.use_x, goes.use_y = faces(False, camera) if upright else bpy.context.scene.camera, not upright, not upright
             ob.rotation_euler = (0 if upright else math.pi / 2, 0, 0)
+    if upright:
+        ob[HOLDS] = faces(False, camera)
+    return ob
+
+
+def _hold(ob, by) -> None:
+    """Put a picture in what it's held by, which is kept with it."""
+    ob.parent = by
+    if by is not None:
+        ob[HOLDS] = by
+
+
+@bpy.app.handlers.persistent
+def mend(*_args) -> None:
+    """Have what lost what it was held by held again: Hoard for Blender 0.12 and 0.13 made it so that Blender left that out of what it saved. And have what
+    those made while this file is open kept."""
+    for ob in [ob for ob in bpy.data.objects if MARK in ob and SAID in ob and ob.library is None]:
+        said = json.loads(ob[SAID])
+        drawn, beside = said["drawn"], None
+        for n, system in enumerate(ob.particle_systems):
+            pictures = system.settings.instance_collection
+            own = n == 0 and drawn["faces"] == "own" and (drawn["as"] == "picture" or drawn["as"] == "mesh" and ob.get(GIVEN["mesh"]) is not None) and not said["from"].get("facing")
+            for picture in pictures.objects if pictures is not None and pictures.library is None else ():
+                if WHEN not in picture or HOLDS in picture or picture.library is not None:
+                    continue
+                if picture.parent is not None:
+                    _hold(picture, picture.parent)
+                elif picture.hide_render != picture.hide_viewport:   # (one for you, and one for the camera)
+                    _hold(picture, faces(drawn["as"] == "upright", picture.hide_viewport))
+                elif own:
+                    beside = beside or _beside(ob.name, ob)
+                    _hold(picture, beside)
+
+
+def _beside(name: str, holder):
+    """What holds the pictures of a system whose particles are turned as it is."""
+    ob = bpy.data.objects.new(name[:50] + " " + say("(turned as it is)"), None)
+    goes = ob.constraints.new("COPY_ROTATION")
+    goes.target = holder
     return ob
 
 
@@ -425,6 +469,8 @@ def follow() -> float:
 @bpy.app.handlers.persistent
 def _framed(scene, *_) -> None:
     """Another frame: its camera may be another too."""
+    if scene.name.startswith(OWN):
+        return
     for holder in _holding(", in renders"):
         for goes in holder.constraints:
             if goes.type == "COPY_ROTATION" and goes.target != scene.camera:
@@ -435,8 +481,11 @@ def start() -> None:
     """The add-on is switched on."""
     for when in (bpy.app.handlers.frame_change_pre, bpy.app.handlers.render_init):
         when.append(_framed)
+    bpy.app.handlers.load_post.append(mend)
     if not bpy.app.background:
+        bpy.app.timers.register(mend, first_interval=0.5)
         bpy.app.timers.register(follow, first_interval=1.0, persistent=True)
+        bpy.app.timers.register(keep, first_interval=1.0, persistent=True)
 
 
 def stop() -> None:
@@ -444,18 +493,22 @@ def stop() -> None:
     for when in (bpy.app.handlers.frame_change_pre, bpy.app.handlers.render_init):
         if _framed in when:
             when.remove(_framed)
-    if bpy.app.timers.is_registered(follow):
-        bpy.app.timers.unregister(follow)
+    if mend in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(mend)
+    for one in (follow, keep, mend):
+        if bpy.app.timers.is_registered(one):
+            bpy.app.timers.unregister(one)
 
 
 # ----------------------------------------------------------------------------- their pictures
 
 def over(said: dict) -> tuple:
     """(what a system's own material does over a particle's life, and what its trails' does), as materials.py takes them. None: it has none of those."""
-    aged = {"tints": said["tints"], "sheet": {**said["sheet"], "fps": said["sheet"]["fps"] * max(said["speed"], 1e-3)} if said["sheet"] else None, "along": None, "over": [], "narrow": None, "lasts": 0.0}
+    aged = {"tints": said["tints"], "sheet": {**said["sheet"], "fps": said["sheet"]["fps"] * max(said["speed"], 1e-3)} if said["sheet"] else None, "along": None, "over": [], "narrow": None,
+            "flat": said["drawn"]["as"] != "mesh"}
     t = said["trail"]
     behind = {"tints": said["tints"] if t["tinted"] else None, "sheet": None, "along": None if t["joined"] else t["colour"], "over": [t["colour"], t["over"]] if t["joined"] else [t["over"]],
-              "narrow": narrows(said)[0], "lasts": 0.0 if t["joined"] else min(max(_middle(t["life"]), 1e-3), 1e3)} if t else None   # (a ribbon goes from the youngest to the oldest)
+              "narrow": narrows(said)[0], "flat": True} if t else None   # (a ribbon goes from the youngest to the oldest)
     return aged if said["drawn"]["as"] != "nothing" else None, behind
 
 
@@ -506,19 +559,19 @@ def _mesh(corners: list, sides: list, to=None) -> object:
     return mesh
 
 
-def _streak(long: float, wide=None) -> object:
-    """What goes the way its particle does, and is seen from everywhere: two pictures, one across the other, behind where it is. wide: how wide
-    that is, as an amount from there back; as wide as one, without."""
-    corners, sides, bits = [], [], BITS if any(isinstance(end, list) for end in wide or ()) else 1
-    for across in ((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+def _streak(long: float, wide=None, part: tuple = (0.0, 1.0), solid: bool = False, ahead: float = 0.0) -> object:
+    """What goes the way its particle does, and is seen from everywhere: two pictures, one across the other, behind where it is; or a tube, for one
+    you can't see through. wide: how wide that is, as an amount from there back; as wide as one, without. part: only from there to there of it.
+    ahead: how much of that is ahead of where it is."""
+    corners, sides, bits = [], [], max(math.ceil(BITS * (part[1] - part[0])), 2) if any(isinstance(end, list) for end in wide or ()) else 1
+    round_ = [(math.cos(n * math.tau / 8), math.sin(n * math.tau / 8), abs(1 - n / 4)) for n in range(9)]
+    for strip in [round_] if solid else [((-1.0, 0.0, 0.0), (1.0, 0.0, 1.0)), ((0.0, -1.0, 0.0), (0.0, 1.0, 1.0))]:
         for n in range(bits + 1):
-            back = n / bits
+            back = part[0] + (part[1] - part[0]) * n / bits
             half = (sum(particles.at(end, back) for end in wide) / len(wide) if wide is not None else 1.0) / 2
-            for side in (-1, 1):
-                corners.append(((-back * long, side * half * across[1], side * half * across[2]), (1 - back, (side + 1) / 2)))
-            if n:
-                k = len(corners)
-                sides.append((k - 4, k - 2, k - 1, k - 3))
+            corners += [(((ahead - n / bits) * long, half * y, half * z), (1 - back, up)) for y, z, up in strip]
+            for k in range(len(corners) - len(strip), len(corners) - 1) if n else ():
+                sides.append((k - len(strip), k, k + 1, k + 1 - len(strip)))
     return _mesh(corners, sides)
 
 
@@ -557,24 +610,28 @@ class Pictures:
             for one, first, r in zip(self.says, each.amount(s["first"], 0.0, "sheet first"), row):
                 one[SHEET] = (float(first), float(r), 0.0)
 
-    def put(self, mesh, look, facing: str, holder=None, wide=(1.0, 1.0, 1.0), turns: tuple | None = None, grows=None):
+    def put(self, mesh, look, facing: str, holder=None, wide=(1.0, 1.0, 1.0), turns: tuple | None = None, grows=None, longer=None, says: list | None = None):
         """All of them as objects. holder: what they're held by (None: by nothing, or by what faces you). turns: (the frame each begins at, how many frames
         until it begins again, frames in a second, how many the longest lasts): turned as they begin, and as they go, when that's given. grows: how
-        they grow each way, when that isn't the same."""
+        they grow each way, when that isn't the same. longer: of what goes the way its particle does, how long each is over its life: [(when, much)] each.
+        says: what each says of its particles, when that isn't what they all do."""
         pictures = bpy.data.collections.new(say("Particles") + ": " + self.name[:40])
         both = facing in ("you", "upright")
         for camera in (False, True) if both else (None,):
             held = faces(facing == "upright", camera) if both else holder
             for n in range(self.each.many):
                 ob = bpy.data.objects.new(f"{self.name[:40]} {n + 1:02}", mesh)
-                ob.parent = held
+                _hold(ob, held)
                 ob.material_slots[0].link = "OBJECT"
                 ob.material_slots[0].material = look
                 ob.visible_shadow = False
                 ob.hide_render, ob.hide_viewport = camera is False, camera is True
-                for key, value in self.says[n].items():
+                for key, value in (says or self.says)[n].items():
                     ob[key] = value
-                if turns is not None:
+                if longer is not None:
+                    ob.scale = wide
+                    self._over_life(ob, 0, n, turns, longer[n])
+                elif turns is not None:
                     self._turned(ob, n, facing, wide, turns, grows)
                 pictures.objects.link(ob)
         return pictures
@@ -586,18 +643,10 @@ class Pictures:
             scale[to] = much * flip
         ob.scale = scale
         ob.rotation_mode = "".join("XYZ"[axes[k][0]] for k in (2, 0, 1))   # (the order Unity turns things in)
-        begins, again, second, longest = turns
-        since = f"(frame-{begins[n]:.4f})" if math.isinf(again) else f"fmod(frame-{begins[n]:.4f},{again:.4f})"
-        for (to, _, _), run in zip(axes, grows or ()):   # (a driver's curve says how big it is at each age)
-            goes = ob.driver_add("scale", to)
-            for m in list(goes.modifiers):
-                goes.modifiers.remove(m)
-            goes.keyframe_points.clear()
-            goes.driver.type, goes.driver.expression = "SCRIPTED", f"{since}/{max(longest * self.says[n][WHEN][1], 1e-3):.4f}".replace("--", "+")
+        second = turns[2]
+        for (to, _, _), run in zip(axes, grows or ()):
             times = sorted({when for end in run if isinstance(end, list) for when, _ in end} | {0.0, 1.0})
-            for when in times:
-                key = goes.keyframe_points.insert(when, scale[to] * sum(particles.at(end, when) for end in run) / len(run))
-                key.interpolation = "LINEAR"
+            self._over_life(ob, to, n, turns, [(when, scale[to] * sum(particles.at(end, when) for end in run) / len(run)) for when in times])
         flat = self.said["drawn"]["as"] != "mesh"
         for k, (to, _, sign) in enumerate(axes):
             sign = -sign if flat and k == 2 else sign   # (a picture is turned clockwise, as whoever is looking sees it)
@@ -606,7 +655,23 @@ class Pictures:
             if abs(more) > 1e-7:
                 goes = ob.driver_add("rotation_euler", to).driver
                 goes.type = "SCRIPTED"
-                goes.expression = f"{first:.5f}+{more:.7f}*{since}".replace("--", "+").replace("+-", "-")
+                goes.expression = f"{first:.5f}+{more:.7f}*{_since(turns, n)}".replace("--", "+").replace("+-", "-")
+
+    def _over_life(self, ob, to: int, n: int, turns: tuple, run: list) -> None:
+        """How big one is one way over its life: [(when, how big)]. (A driver's curve says it, at each age.)"""
+        goes = ob.driver_add("scale", to)
+        for m in list(goes.modifiers):
+            goes.modifiers.remove(m)
+        goes.keyframe_points.clear()
+        goes.driver.type, goes.driver.expression = "SCRIPTED", f"{_since(turns, n)}/{max(turns[3] * self.says[n][WHEN][1], 1e-3):.4f}".replace("--", "+")
+        for when, much in run:
+            goes.keyframe_points.insert(when, much).interpolation = "LINEAR"
+
+
+def _since(turns: tuple, n: int) -> str:
+    """How many frames ago the particles that have a picture came, as a driver says it (Pictures.put()'s turns)."""
+    begins, again, *_ = turns
+    return f"(frame-{begins[n]:.4f})" if math.isinf(again) else f"fmod(frame-{begins[n]:.4f},{again:.4f})"
 
 
 # ----------------------------------------------------------------------------- systems as objects
@@ -642,18 +707,120 @@ def fill(context, objects) -> None:
 
 
 def woken(context, objects) -> None:
-    """Have some begin where they begin, those that show: Blender only knows when each particle comes, and where those that are on their way already
-    are, once the scene has been at that frame, and it keeps what it saw at another before that. (It never begins one before the first.)"""
-    scene = context.scene
-    those = [ob for ob in objects if ob.name in context.view_layer.objects and not ob.hide_get()]
-    begin = sorted({max(int(held.settings.frame_start), 1) for ob in those for held in ob.particle_systems})
-    if begin and begin[0] < scene.frame_current:
-        with animated.staying(context):
-            for frame in [frame for frame in begin if frame < scene.frame_current]:
-                scene.frame_set(frame)
-        for held in {held.settings for ob in those for held in ob.particle_systems if held.settings.library is None}:
-            held.subframes = held.subframes   # (so that Blender has it all anew once it's at the first again, and doesn't go by what it kept of this frame)
+    """Have some, those that show, be where they should at every frame of the scene. (What takes longer than a moment is done bit by bit: keep().)"""
+    those = _to_work_out(context.view_layer, objects)
+    if those:
+        _Kept.going = None
+        _work_out(context, those, math.inf if bpy.app.background else 1.0)
     context.view_layer.update()
+
+
+# ----------------------------------------------------------------------------- where they are at every frame
+
+class _Kept:
+    """What keep() knows: {a system: what it was like once it was worked out}, the same when it last looked, and what's being worked out:
+    (the systems, what they were like, the frame that's next)."""
+    done: dict = {}
+    last: dict = {}
+    going = None
+
+
+def _to_work_out(layer, objects) -> list:
+    """Those that show, and that this file can change; with those that have the same settings, as Blender forgets what it knew of them all at once."""
+    can = lambda ob: ob.name in layer.objects and ob.library is None and ob.particle_systems and not ob.hide_viewport and not ob.hide_get(view_layer=layer) and \
+        all(held.settings.library is None and not held.point_cache.is_baked for held in ob.particle_systems)   # noqa: E731
+    those = [ob for ob in objects if can(ob)]
+    theirs = {held.settings for ob in those for held in ob.particle_systems}
+    return those + [ob for ob in layer.objects if MARK in ob and ob not in those and any(held.settings in theirs for held in ob.particle_systems) and can(ob)] if theirs else []
+
+
+def _like(ob) -> tuple:
+    """What a system is like: where it is, and what Blender says of how much it knows of its particles: at how many frames, and whether that still holds."""
+    return tuple(round(v, 4) for row in ob.matrix_world for v in row), tuple(held.point_cache.info for held in ob.particle_systems)
+
+
+def _frames(scene, those: list) -> tuple:
+    """The first frame that some systems are worked out for, and the last."""
+    every = [held.settings for ob in those for held in ob.particle_systems]
+    first = max(min(int(p.frame_start) for p in every), 1)
+    last = min(max(int(p.frame_end + p.lifetime + 1) for p in every), max(scene.frame_end, scene.frame_current))
+    there = sum(p.count * min(p.lifetime / max(p.frame_end - p.frame_start, 1.0), 1.0) for p in every)   # (of each, at once)
+    return first, min(last, first + int(min(LONG, WORK / max(sum(p.count for p in every), 1), HELD / 60 / max(there, 1.0))))
+
+
+def _work_out(context, those: list, time_: float) -> None:
+    """Have Blender go through the scene's frames one at a time for some systems, so that their particles are right at each, whichever you go to: it has
+    those of a frame it hasn't been near fly on from where they were, as if nothing pulled at them or held them back. It's done in a scene with nothing
+    else in it, so it's quick. time_: the most seconds to go on for: keep() does the rest."""
+    scene, began = context.scene, time.perf_counter()
+    first, last = _frames(scene, those)
+    if _Kept.going is None and scene.frame_current <= first:   # (Blender goes by what it made of the first by itself, when that's the frame you're on)
+        with animated.staying(context):
+            scene.frame_set(first + 1)
+            _go_through(context, those, first, last, began + time_)
+    else:
+        _go_through(context, those, first, last, began + time_)
+    if _Kept.going is None:
+        with animated.staying(context):
+            scene.frame_set(scene.frame_current, subframe=scene.frame_subframe)
+    context.view_layer.update()
+    for ob in those:
+        _Kept.done[ob.name] = _like(ob)
+    if _Kept.going is not None:
+        _Kept.going = (those, {ob.name: _Kept.done[ob.name] for ob in those}, _Kept.going[2])
+
+
+def _go_through(context, those: list, first: int, last: int, until: float) -> None:
+    """Go through the frames from the first to the last, or from where that was left off, in a scene with only those systems in it, until a time."""
+    scene, going, own = context.scene, _Kept.going, bpy.data.scenes.new(OWN)
+    try:
+        own.render.fps, own.render.fps_base, own.frame_start, own.frame_end = scene.render.fps, scene.render.fps_base, scene.frame_start, scene.frame_end
+        own.gravity, own.use_gravity = scene.gravity, scene.use_gravity
+        for ob in those:
+            own.collection.objects.link(ob)
+        frame = going[2] if going else first
+        own.frame_set(frame - 1)
+        if not going:
+            for p in {held.settings for ob in those for held in ob.particle_systems}:
+                p.subframes = p.subframes   # (so that Blender forgets what it knew)
+            for ob in those:
+                ob.update_tag()             # (and, as this one begins, what it now makes of the frame you're on)
+            context.view_layer.update()     # (it forgets it now, not once this is done)
+        while frame <= last and time.perf_counter() < until:
+            own.frame_set(frame)
+            frame += 1
+    finally:
+        bpy.data.scenes.remove(own)
+    _Kept.going = (those, None, frame) if frame <= last else None
+
+
+def keep() -> float:
+    """When what some particles are on has been moved or posed, or a setting of theirs changed, have them be right at every frame again, once it's been
+    left alone for a moment. Called again and again while Blender is open. Returns how soon it wants to be."""
+    window = next(iter(bpy.context.window_manager.windows), None)
+    if window is None or not bpy.data.particles or bpy.app.is_job_running("RENDER") or any(w.screen.is_animation_playing for w in bpy.context.window_manager.windows):
+        return 0.5
+    scene, layer = window.scene, window.view_layer
+    those = _to_work_out(layer, [ob for ob in layer.objects if MARK in ob])
+    if not those or scene.frame_current > _frames(scene, those)[1]:
+        return 0.5
+    like = {ob.name: _like(ob) for ob in those}
+    was, _Kept.last = _Kept.last, {"": scene.frame_current, **like}
+    try:
+        if _Kept.going is not None:
+            if any(like.get(name) != one for name, one in _Kept.going[1].items()):   # (something has changed meanwhile: all over again, once it's still)
+                _Kept.going = None
+                return 0.25
+        elif was != _Kept.last or not any(_Kept.done.get(name) != one for name, one in like.items()):
+            if was.get("") != scene.frame_current:   # (at another frame, what moves is elsewhere)
+                _Kept.done.update({name: one for name, one in like.items() if name in _Kept.done and one[1] == _Kept.done[name][1]})
+            return 0.25
+        with bpy.context.temp_override(window=window, scene=scene, view_layer=layer):
+            _work_out(bpy.context, _Kept.going[0] if _Kept.going else _to_work_out(layer, [ob for ob in those if _Kept.done.get(ob.name) != like[ob.name]]), 0.1)
+        return 0.02 if _Kept.going else 0.25
+    except (ReferenceError, RuntimeError):   # (one of them is gone)
+        _Kept.going = None
+        return 0.5
 
 
 def _emptied(ob) -> None:
@@ -785,10 +952,33 @@ class System:
             fast = np.full(self.many, self.fastest)
             self.still = not self.pull
             self.drag = 1.0 if self.still else self.drag
-        self.mean = float(np.linalg.norm(np.diff(way[:, there], axis=0), axis=-1).sum(0).mean() / life[there].mean()) * self.fast if len(there) else 0.0
+        come = np.zeros((STEPS + 1, len(there)))             # (how far each has come by each step of its life)
+        come[1:] = np.linalg.norm(np.diff(way[:, there], axis=0), axis=-1).cumsum(0)
+        self.mean = float(come[-1].mean() / life[there].mean()) * self.fast if len(there) else 0.0
+        held = np.stack([np.bincount(self.picture[there], step, len(self.begins)) for step in come]) if len(there) else np.zeros((STEPS + 1, len(self.begins)))
+        those = np.bincount(self.picture[there], minlength=len(self.begins))
+        self.come = np.where(those > 0, held / np.maximum(those, 1), come.mean(1, keepdims=True) if len(there) else 0.0)   # (and those that have each picture, all in all)
+        self.pieces = self.bent(way[:, there], come) if said["trail"] and len(there) else 1
         size = np.abs(self.sizes[self.main_axis()])
         self.largest = max(float(size.max()), 1e-9)
         self.table(spot @ UNITYS.T + out @ np.linalg.inv(whole[:3, :3]).T, unit(aim @ whole[:3, :3]), fast / max(self.fastest, STILL), size / self.largest)
+
+    def bent(self, way, come) -> int:
+        """How many pieces a trail needs, to go where its particle has been: one, when that's straight on."""
+        t = self.said["trail"]
+        steps = min(max(round(min(_middle(t["life"]), 1.0) * STEPS), 1), STEPS) if not t["joined"] else 0
+        if not steps:
+            return 1
+        straight = way[steps:] - unit(way[steps:] - way[steps - 1:-1]) * (come[steps:] - come[:-steps])[..., None]
+        off = float(np.linalg.norm(straight - way[:-steps], axis=-1).mean()) / max(float((come[steps:] - come[:-steps]).mean()), 1e-9)
+        return 1 if off < 0.03 else min(max(math.ceil(math.sqrt(off / 0.04)), 2), PIECES, max(4 * MANY // self.many, 1))
+
+    def longer(self, back: float, ahead: float) -> list:
+        """How long what goes with each picture's particles is, over their life: as far as they've come in that much of it before, and come in that
+        much after. [[(when, how far)]]"""
+        at = np.linspace(0, 1, STEPS + 1)
+        when = np.unique(np.concatenate((at, [min(max(back, 1e-4), 1.0)])))
+        return [list(zip(when.tolist(), (np.interp(np.minimum(when + ahead, 1), at, run) - np.interp(np.maximum(when - back, 0), at, run)).tolist())) for run in self.come.T]
 
     def main_axis(self) -> int:
         """Which of its sizes is the most, when it has three."""
@@ -819,7 +1009,7 @@ class System:
         quick = max(self.fastest / 1000, 1.0)   # (Blender has none that are faster: time goes faster for them instead)
         p.physics_type, p.time_tweak = "NEWTON", 25 / self.second * quick   # (so that speeds are in metres a second, whatever the scene's is)
         p.normal_factor, p.effector_weights.gravity, p.damping = self.fastest / quick, self.pull / quick ** 2, self.drag / quick
-        if self.said["stirred"]:
+        if self.said["stirred"] and not (self.said["trail"] and not self.said["trail"]["joined"]):   # (what's behind one couldn't wander as it does)
             strong = max(particles.most_of(b) for b in self.said["stirred"]["by"]) * float(self.wide.max()) * self.fast
             p.brownian_factor = min(WANDERS * 3 * strong * math.sqrt(self.second / max(self.longest / self.fast, 0.1)), 200.0)
         p.display_method, p[ROUND] = "RENDER", self.round
@@ -873,28 +1063,52 @@ class System:
             shape = means / max(means[main], 1e-9) * less
             if what == "stretched":
                 size = max(float(self.largest * np.mean(self.tables["How"][1][self.there]) * wide[0]), 1e-6)
-                mesh, shape = _streak(max(how["longer"] + how["faster"] * self.mean / size, 0.01)), np.full(3, less)
-                held = self.pictures.put(mesh, given["look"], "way", wide=shape)
-                for ob in held.objects:
-                    ob.scale = (less,) * 3
+                held = self.stretched(given["look"], turns, how["longer"], how["faster"] / size, less)
             else:
                 mesh = _solid(self.share, given["mesh"], facing, how["off"]) if what == "mesh" else _quad(self.share, facing, how["off"])
-                held = self.pictures.put(mesh, given["look"], facing, self.beside() if facing == "own" else None, shape, turns, self.uneven)
+                held = self.pictures.put(mesh, given["look"], facing, _beside(self.name, self.holder) if facing == "own" else None, shape, turns, self.uneven)
             self.show(p, held, facing == "way", moving=what == "stretched" or how["faces"] == "way")
         t = said["trail"]
-        # what each leaves behind it; or, of a ribbon, what goes from each to the one that came before it
         if t and given["behind"] is not None and (self.apart or not t["joined"]):
-            p = self.particles(self.name + " " + say("(trails)"))
-            long = max(self.mean * (self.apart if t["joined"] else min(_middle(t["life"]), 1e3) * float(self.life[self.there].mean())) / self.fast, 1e-3)
-            wide = float(self.wide[0]) * narrows(said)[1] * (float(np.abs(self.sizes[0][self.there]).mean()) if t["sized"] else 1.0)
-            mesh = _streak(long, [wide] if t["joined"] else [particles.product([end], [wide])[0] for end in t["wide"]])
-            p.particle_size = 1.0
-            for n, slot in enumerate(p.texture_slots):
-                if slot is not None and slot.use_map_size:
-                    p.texture_slots.clear(n)
-            if not self.tables["Trails"][1].all():
-                self.slot(p, _gradient(1), "size", "UV").uv_layer = "Trails"
-            self.show(p, self.pictures.put(mesh, given["behind"], "way"), True, moving=True)
+            for n in range(self.pieces):
+                self.trail(n, turns)
+
+    def stretched(self, look, turns: tuple, longer: float, faster: float, less: float):
+        """Pictures as long as Unity stretches them: so many times as long as they're wide, and more the faster they go."""
+        pace = np.gradient(self.come, axis=0) * STEPS / max(float(self.life[self.there].mean()), 1e-6) * self.fast if self.there.any() else self.come
+        runs = np.maximum(longer + faster * pace, 0.01)
+        long, at = float(runs.max()), np.linspace(0, 1, STEPS + 1).tolist()
+        even = np.ptp(runs) < 0.1 * long
+        return self.pictures.put(_streak(float(runs.mean()) if even else long), look, "way", wide=(less,) * 3, turns=None if even else turns,
+                                 longer=None if even else [list(zip(at, (run / long * less).tolist())) for run in runs.T])
+
+    def trail(self, piece: int, turns: tuple) -> None:
+        """What each leaves behind it, or a piece of that: what gives it off is the same all over again, that much later, so that it goes where they
+        went; or, of a ribbon, what goes from each to the one that came before it."""
+        t, said = self.said["trail"], self.said
+        lives = float(self.life[self.there].mean())
+        back = min(self.apart / lives if t["joined"] else min(_middle(t["life"]), 1.0) / self.pieces, 1.0)   # (as much of a particle's life)
+        ahead = 0.5 if self.pieces > 1 else 0.0              # (halfway along a piece is where it goes the way it's turned)
+        later = (piece + ahead) * back * lives / self.fast * self.second
+        p = self.particles(" ".join((self.name, say("(trails)"), *([str(piece + 1)] if self.pieces > 1 else []))))
+        whole, lasts, says = p.frame_end - p.frame_start, p.lifetime, self.pictures.says
+        p.frame_end, p.frame_start = p.frame_end + later, p.frame_start + later
+        if later and t["dies"]:   # (it goes when its particle does, and is as old as that)
+            p.lifetime = max(lasts - later, 1.0)
+            says = [{**one, WHEN: (one[WHEN][0] - later / whole, one[WHEN][1] * lasts / p.lifetime, *one[WHEN][2:])} for one in says]
+        runs = self.longer(back * (1 - ahead), back * ahead)
+        long = max(max(much for run in runs for _, much in run), 1e-3)
+        wide = float(self.wide[0]) * narrows(said)[1] * (float(np.abs(self.sizes[0][self.there]).mean()) if t["sized"] else 1.0)
+        mesh = _streak(long, [wide] if t["joined"] else [particles.product([end], [wide])[0] for end in t["wide"]], (piece / self.pieces, (piece + 1) / self.pieces),
+                       bool(self.given["behind"].get(SOLID)), ahead)
+        p.particle_size = 1.0
+        for n, slot in enumerate(p.texture_slots):
+            if slot is not None and slot.use_map_size:
+                p.texture_slots.clear(n)
+        if not self.tables["Trails"][1].all():
+            self.slot(p, _gradient(1), "size", "UV").uv_layer = "Trails"
+        begins = ([when + later for when in turns[0]], *turns[1:])
+        self.show(p, self.pictures.put(mesh, self.given["behind"], "way", turns=begins, longer=[[(when, much / long) for when, much in run] for run in runs], says=says), True, moving=True)
 
     def show(self, p, pictures, turns: bool, moving: bool) -> None:
         """Show some of its particles as those pictures. turns: each is turned the way it goes: as it begins, or, moving, all the way."""
@@ -903,15 +1117,8 @@ class System:
         if turns:
             p.use_rotations, p.rotation_mode, p.rotation_factor_random = True, "VEL", 0.0
             moving = moving and not self.still
-            p.use_dynamic_rotation, p.angular_velocity_mode, p.angular_velocity_factor = moving, "VELOCITY" if moving else "NONE", 0.0
+            p.use_dynamic_rotation, p.angular_velocity_mode, p.angular_velocity_factor = moving, "VELOCITY" if moving else "NONE", 1e-5 if moving else 0.0   # (without any, it isn't turned in its first step)
         self.settings.append(p)
-
-    def beside(self):
-        """What holds the pictures of a system whose particles are turned as it is."""
-        ob = bpy.data.objects.new(self.name[:50] + " " + say("(turned as it is)"), None)
-        goes = ob.constraints.new("COPY_ROTATION")
-        goes.target = self.holder
-        return ob
 
 
 def _gradient(way: int):
@@ -993,16 +1200,18 @@ def _later(p, by: float) -> None:
 def play(context, ob) -> None:
     """Begin a system again, from the frame you're on."""
     now = context.scene.frame_current
+    first = min((held.settings.frame_start for held in ob.particle_systems), default=now)
     for held in ob.particle_systems:
         if held.point_cache.is_baked:   # (or they'd stay where they were)
             with context.temp_override(point_cache=held.point_cache):
                 bpy.ops.ptcache.free_bake()
         if held.settings.users > 1:   # (not those of another that's like it)
             held.settings = held.settings.copy()
-        p = held.settings
-        _later(p, now - p.frame_start)
-        p.frame_end = now + p.frame_end - p.frame_start   # (Blender keeps the end after the beginning)
-        p.frame_start, p.frame_end = now, max(now + 1e-3, p.frame_end)
+        p, by = held.settings, now - first   # (a trail's pieces come after its particles)
+        _later(p, by)
+        begins, ends = p.frame_start + by, p.frame_end + by
+        p.frame_end = max(ends, begins, p.frame_start)   # (Blender keeps the end after the beginning)
+        p.frame_start, p.frame_end = begins, max(begins + 1e-3, ends)
     nodes = next((m for m in ob.modifiers if m.type == "NODES" and m.node_group), None)   # (from before Hoard for Blender 0.12)
     if nodes is not None and START in nodes.node_group:
         called, begins = nodes.node_group[START], now / fps(context.scene)

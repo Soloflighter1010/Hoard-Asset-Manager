@@ -3567,7 +3567,7 @@ def a_prefabs_particle_systems():
     long = pieces(made["Streaks"], 30, 8)[:, :4]   # (one of the two pictures across each other)
     near(np.sort(np.linalg.norm(long - long[:, :1], axis=2), axis=1)[:, 1:3], [[0.1, 0.4]] * 10, "twice as long as it's wide, and a tenth of its speed")
     behind = pieces(made["Ribbons"], 30, 8)
-    near(np.ptp(behind, axis=1).max(axis=1), [1.0] * 2, "what's behind each: as far as it goes in half its life")
+    near(np.ptp(behind, axis=1).max(axis=1), [1.0, 0.1167], "what's behind each: as far as it goes in half its life, or as it has come")
     # one that plays once can be begun again from here; and they're shown and hidden
     scene.frame_set(100)
     bpy.context.view_layer.objects.active = made["Jet"]
@@ -3712,10 +3712,11 @@ def particles_joined_by_a_ribbon():
     particles.fill(bpy.context, [ob])
     same(len(ob.particle_systems), 1)
     each = pieces(ob, 30, 8)
-    near(np.ptp(each, axis=1).max(axis=1), [0.3] * len(each), "ten a second, at three metres a second")
-    near(np.sort(np.ptp(each, axis=1), axis=1)[:, :2], [[0.1, 0.1]] * len(each), "half as wide as a particle")
+    near(np.sort(np.ptp(each, axis=1).max(axis=1))[1:], [0.3] * (len(each) - 1), "ten a second, at three metres a second; and behind the last, only as far as it has come")
+    sizes = np.ptp(each, axis=1)
+    near(np.sort(np.delete(sizes, sizes[:, 1].argmin(), axis=0), axis=1)[:, :2], [[0.1, 0.1]] * (len(each) - 1), "half as wide as a particle")
     ends = np.sort(np.stack((each[:, :, 1].min(axis=1), each[:, :, 1].max(axis=1)), 1) * -1, axis=None)   # (they go one way)
-    assert len(each) >= 19 and abs(np.diff(ends)[1::2]).max() < 0.01, "with nothing between them"
+    assert len(each) >= 19 and abs(np.diff(ends)[1::2]).max() < 0.01 and abs(ends[0]) < 0.01, "with nothing between them, from where they begin"
     said["EmissionModule"] = {"enabled": "1", "m_Bursts": [{"time": "0", "countCurve": "8", "cycleCount": "1", "repeatInterval": "1", "probability": "0"}]}
     ob, _ = emitted({**said, "looping": "0"}, {"m_RenderMode": "0"})
     same(len(pieces(ob, 5)), 8, "one that hardly ever comes does this time")
@@ -3757,7 +3758,8 @@ def particles_are_as_old_as_they_look():
     scene.render.resolution_x, scene.render.resolution_y, scene.view_settings.view_transform, scene.render.film_transparent = 110, 220, "Raw", True
     scene.render.image_settings.file_format, scene.render.image_settings.color_depth = "OPEN_EXR", "32"
     scene.render.filepath = str(folder / "seen.exr")
-    played(40)
+    particles.woken(bpy.context, [ob for ob, _ in those])   # (Blender has forgotten them, as there's more in the scene now: keep() does this while it's open)
+    scene.frame_set(40)
     spots = [[tuple(p.location) for p in ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).particle_systems[0].particles if p.alive_state == "ALIVE"] for ob, _ in those]
     bpy.ops.render.render(write_still=True)
     image = bpy.data.images.load(scene.render.filepath)
@@ -3945,6 +3947,186 @@ def particles_whichever_frame_youre_on():
         scene.frame_set(101)
         same([len(pieces(ob, frame)) for frame in (101, 113, 125, 160, 161)], [1, 6, 10, 10, 10], "one after another, from its first frame")
         near(np.diff(middles(ob, 170)[:, 2]), [0.2] * 9)
+
+
+def particles_are_right_at_any_frame():
+    """Whichever frame you go to, without playing there: as they'd be by then, by the sums; wherever they were worked out from, all at once or bit by
+    bit; and again once what they're on has been moved, or a setting changed."""
+    particles, scene = importlib.import_module(f"{NAME}.particles"), bpy.context.scene
+    scene.render.fps, scene.render.fps_base, scene.frame_end = 24, 1.0, 120
+    thrown = {"InitialModule": {"startLifetime": "2", "startSpeed": "1", "gravityModifier": "0.5"}, "EmissionModule": {"enabled": "1", "rateOverTime": "5"}}
+    on = bpy.data.objects.new("On", None)
+    scene.collection.objects.link(on)
+    ob, _ = emitted(thrown)
+    ob.parent = on
+
+    def there(frame):
+        """Where they are at a frame, gone to as you would: the oldest first."""
+        scene.frame_set(frame)
+        those = [p.location[:] for p in ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).particle_systems[0].particles if p.alive_state == "ALIVE"]
+        return np.array(sorted(those, key=lambda at: at[1]))
+
+    def right(what, at=0.0, falls=0.5):
+        """Is each where it should be, at frames here and there?"""
+        for frame in (100, 1, 37, 2, 119, 60):
+            got = there(frame)
+            ages = -got[:, 1]   # (a metre a second)
+            assert 9 <= len(got) <= 11 and abs(np.diff(ages) + 0.2).max() < 2e-3, (what, frame, ages)
+            near(got[:, 2], -9.81 * falls * ages ** 2 / 2, f"{what}: how far they've fallen at {frame}")
+            near(got[:, 0], [at] * len(got), f"{what}: at {frame}")
+    particles.woken(bpy.context, [ob])   # (it was put in something since)
+    right("as it came in")
+    for now in (1, 2, 60, 120):
+        scene.frame_set(now)
+        particles.woken(bpy.context, [ob])
+        same(scene.frame_current, now)
+        right(f"worked out at {now}")
+    held = particles._Kept
+    particles._work_out(bpy.context, [ob], 0.0)
+    assert held.going is not None, "there was no time for all of it"
+    while held.going is not None:
+        particles._work_out(bpy.context, held.going[0], 0.01)
+    right("bit by bit")
+
+    def kept(what, least=1):
+        """Leave it alone, and have it put right: how often it was worked out."""
+        real, often = particles._work_out, []
+        particles._work_out = lambda *a: (often.append(1), real(*a))
+        try:
+            for _ in range(60):
+                particles.keep()
+        finally:
+            particles._work_out = real
+        assert held.going is None and least <= len(often) < 25, (what, len(often))
+        for _ in range(5):
+            assert particles.keep() >= 0.25, f"{what}: and then no more"
+    scene.frame_set(40)
+    kept("as it is", 0)
+    on.location.x = 3.0
+    bpy.context.view_layer.update()
+    kept("moved")
+    right("moved", 3.0)
+    ob.particle_systems[0].settings.effector_weights.gravity *= 0.5
+    bpy.context.view_layer.update()
+    kept("a setting")
+    right("a setting", 3.0, 0.25)
+    same([s.name for s in bpy.data.scenes], [scene.name], "the scene they're worked out in is gone")
+
+
+def trails_go_where_their_particles_went():
+    """What's behind one that's thrown bends as its way did, begins where it did, and goes with it, or catches up with where it ended."""
+    particles, reader = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles"))
+    scene = bpy.context.scene
+    scene.render.fps, scene.render.fps_base = 24, 1.0
+
+    def thrown(dies):
+        """One particle, thrown along and pulled down, with a trail that's half its life long."""
+        said = {"looping": "0", "lengthInSec": "1", "InitialModule": {"startLifetime": "1", "startSpeed": "4", "startSize": "0.02", "gravityModifier": "1"},
+                "EmissionModule": {"enabled": "1", "m_Bursts": [{"time": "0", "countCurve": "1", "cycleCount": "1", "repeatInterval": "1", "probability": "1"}]},
+                "TrailModule": {"enabled": "1", "mode": "0", "lifetime": {"minMaxState": "0", "scalar": "0.5"}, "dieWithParticles": dies}}
+        ob = particles.make("Thrown", reader.read(said, {"m_RenderMode": "5"}), None, bpy.data.materials.new("Tail"))
+        scene.collection.objects.link(ob)
+        particles.fill(bpy.context, [ob])
+        return ob
+    ob = thrown("1")
+    assert 3 <= len(ob.particle_systems) <= particles.PIECES, len(ob.particle_systems)
+    for frame, since, until in ((4, 0.0, 3 / 24), (19, 0.25, 0.75), (24, 11 / 24, 23 / 24)):
+        scene.frame_set(frame)
+        spots = pieces(ob, frame, 8).reshape(-1, 3)
+        spots = spots[np.abs(spots[:, 1]).argsort()]
+        along = -spots[:, 1] / 4   # (when it was there)
+        assert np.abs(spots[:, 2] + 9.81 * along ** 2 / 2).max() < 0.06, (frame, spots.round(3).tolist(), "it bends as the way does")
+        assert abs(along.min() - since) < 0.06 and abs(along.max() - until) < 0.06, (frame, along.min(), along.max())
+    same(len(pieces(ob, 27, 8)), 0, "it's gone when its particle is")
+    ob = thrown("0")
+    scene.frame_set(31)
+    left = pieces(ob, 31, 8).reshape(-1, 3)
+    assert len(left) and -left[:, 1].min() / 4 > 0.7, "this one's is still there, and catches up"
+    # straight on, one piece will do; and Hoard's button has them all begin again, each as much later as it was
+    ob = particles.make("Straight", reader.read({"InitialModule": {"startLifetime": "1", "startSpeed": "2"}, "EmissionModule": {"enabled": "1", "rateOverTime": "5"},
+                                                 "TrailModule": {"enabled": "1", "mode": "0"}}, {"m_RenderMode": "5"}), None, bpy.data.materials.new("Tail"))
+    scene.collection.objects.link(ob)
+    particles.fill(bpy.context, [ob])
+    same(len(ob.particle_systems), 1)
+    ob = thrown("1")
+    apart = np.diff([s.settings.frame_start for s in ob.particle_systems])
+    scene.frame_set(50)
+    particles.play(bpy.context, ob)
+    particles.woken(bpy.context, [ob])
+    near(np.diff([s.settings.frame_start for s in ob.particle_systems]), apart, "each as much later")
+    spots = pieces(ob, 50 + 18, 8).reshape(-1, 3)
+    assert np.abs(spots[:, 2] + 9.81 * (spots[:, 1] / 4) ** 2 / 2).max() < 0.06 and spots[:, 1].min() < -2.8, spots.round(3).tolist()
+
+
+def what_plays_once_plays_when_switched_on():
+    """An effect that's over in a moment begins when its toggle switches it on, as it does in Unity, and not at the scene's first frame."""
+    particles, scene = importlib.import_module(f"{NAME}.particles"), bpy.context.scene
+    _, made = put_together("Assets/Kitsu/More/Breath.prefab")
+    breath, rig = next(o for o in made.values() if particles.MARK in o), next(o for o in made.values() if o.type == "ARMATURE" and "Hips" in o.data.bones)
+    said = {**json.loads(breath[particles.SAID]), "loops": False, "rate": [0.0], "bursts": [[0.0, 6, 6, 1.0, 1, 1.0]], "life": [0.5]}
+    breath[particles.SAID], breath[particles.MARK] = json.dumps(said), "once"
+    particles.fill(bpy.context, [breath])
+    [toggle] = switching.listed(rig[switching.HELD])
+    bpy.context.view_layer.objects.active = rig
+    scene.frame_set(80)
+    same(bpy.ops.hoard.toggle(prefab=toggle[0], toggle=toggle[1], on=True), {"FINISHED"})
+    same([len(pieces(breath, frame)) for frame in (84, 90, 95)], [6, 0, 0] if scene.render.fps == 12 else [6, 6, 0], "all at once, for half a second")
+
+
+def a_particle_whose_picture_isnt_here():
+    """A soft dot, whichever way its material is drawn, and the whole of one where there'd be a sheet of pictures; a mesh is just its colour."""
+    particles, reader, materials = (importlib.import_module(f"{NAME}.{n}") for n in ("particles", "shared.particles", "materials"))
+    maker = materials.Maker(lambda guid: None)
+    sheet = {"UVModule": {"enabled": "1", "tilesX": "2", "tilesY": "2"}, "InitialModule": {}, "EmissionModule": {"enabled": "1", "rateOverTime": "5"}}
+    main = {"guid": "x", "scale": [1.0, 1.0], "offset": [0.0, 0.0]}
+    for how in ("cut", "solid", "over", "add"):
+        look = maker.particle({**reader.dotted(), "dot": False, "main": main, "how": how}, None, particles.over(reader.read(sheet, {}))[0])
+        away = next(n for n in look.node_tree.nodes if n.type == "VECT_MATH" and n.operation == "LENGTH")
+        near_it = away.inputs[0].links[0].from_node.inputs[0].links[0].from_node
+        same((near_it.type, any(n.type == "MATH" and n.operation == "GREATER_THAN" for n in look.node_tree.nodes)), ("UVMAP", False), how)
+        assert look.surface_render_method == "BLENDED" if bpy.app.version >= (4, 2, 0) else look.blend_method == "BLEND", how
+    cube = maker.particle({**reader.dotted(), "dot": False, "main": main, "how": "solid"}, None, particles.over(reader.read({}, {"m_RenderMode": "4"}))[0])
+    assert not any(n.type == "VECT_MATH" for n in cube.node_tree.nodes), "a dot would be nothing on a mesh"
+
+
+def saved_particles_still_face_you():
+    """What turns their pictures to whoever is looking is saved with them; and what an earlier Hoard for Blender's file came without is there again."""
+    particles, scene = importlib.import_module(f"{NAME}.particles"), bpy.context.scene
+    given = {"InitialModule": {"startLifetime": "1", "startSpeed": "1"}, "EmissionModule": {"enabled": "1", "rateOverTime": "10"}}
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    scene.collection.objects.link(camera)
+    scene.camera, camera.rotation_euler = camera, (1.2, 0.0, 0.7)
+    names = {"You": {}, "Upright": {"m_RenderMode": "3"}, "Own": {"m_RenderAlignment": "2"}, "Way": {"m_RenderAlignment": "4"}}
+    for name, drawn in names.items():
+        emitted(given, drawn, Matrix.Rotation(0.5, 4, "X"), name=name)
+
+    def held():
+        """What each one's pictures are held by, and how a picture is turned in a render."""
+        bpy.context.view_layer.update()
+        out = {}
+        for name in names:
+            pictures = [p for s in bpy.data.objects[name].particle_systems for p in s.settings.instance_collection.objects]
+            out[name] = sorted((p.hide_render, p.hide_viewport, p.parent.name if p.parent else "", [round(v, 3) for row in p.evaluated_get(bpy.context.evaluated_depsgraph_get()).matrix_world for v in row]
+                                if p.hide_viewport else []) for p in pictures)
+        return out
+    before = held()
+    assert all(one[2] for name in ("You", "Upright", "Own") for one in before[name]) and not any(one[2] for one in before["Way"]), before
+    with tempfile.TemporaryDirectory() as at_:
+        path = os.path.join(at_, "a.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+        bpy.ops.wm.open_mainfile(filepath=path)
+        same(held(), before, "as it was saved")
+        for ob in bpy.data.objects:   # (as they were in 0.12 and 0.13)
+            if particles.HOLDS in ob:
+                del ob[particles.HOLDS]
+        real, bpy.app.handlers.load_post[:] = list(bpy.app.handlers.load_post), []
+        bpy.ops.wm.save_as_mainfile(filepath=path)
+        bpy.ops.wm.open_mainfile(filepath=path)
+        bpy.app.handlers.load_post[:] = real
+        assert not any(one[2] for name in names for one in held()[name]), "Blender leaves out what nothing uses"
+        bpy.ops.wm.open_mainfile(filepath=path)
+        same({name: [one[:2] for one in those] for name, those in held().items()}, {name: [one[:2] for one in those] for name, those in before.items()})
+        same(held(), before, "it's put right as it's opened")
 
 
 def many_particles_in_a_long_scene():
@@ -4451,7 +4633,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_menu_leaves_whats_yours, every_kind_of_toggle, an_avatars_menus_open_and_close, a_toggled_material_goes_to_unity_by_its_name, a_props_own_menu, a_menu_too_big_to_keep, a_back_of_one_bone, a_held_bone_goes_as_far_as_what_holds_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, pictures_there_is_no_room_for, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,

@@ -461,7 +461,10 @@ def _show(ob, shown: bool) -> bool:
 
 
 def _woken(systems: list) -> None:
-    """Have the particles of systems that now show be where they should be."""
+    """Have the particles of systems that now show be where they should be: those that play once do so now, as they do in Unity when they're switched on."""
+    for ob in systems:
+        if ob[particles.MARK] == "once":
+            particles.play(bpy.context, ob)
     if systems:
         particles.woken(bpy.context, systems)
 
