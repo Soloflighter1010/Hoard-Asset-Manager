@@ -337,9 +337,11 @@ body.selecting .ondisk-mark, .slot:focus-visible .ondisk-mark { right: 38px; }
 .cr { font-size: 13px; color: var(--dust); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -5px; }
 .empty { max-width: 46ch; margin: 56px auto; text-align: center; color: var(--dust); }
 .empty svg { width: 96px; height: 96px; margin-bottom: 10px; }
-.empty h2 { font: 400 26px/1.2 var(--display); color: var(--bone); margin: 0 0 10px; }
+.empty h2 { font: 400 26px/1.2 var(--display); color: var(--bone); margin: 0 0 10px; text-wrap: balance; }
 .empty code { background: var(--ledge); padding: 1px 6px; border-radius: 5px; color: var(--bone); }
 .empty .primary { margin-top: 6px; }
+.empty .empty-do { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+.empty .empty-do button { margin-top: 0; }
 
 /* details */
 .scrim { position: fixed; inset: 0; background: rgb(20 16 12 / .5); z-index: 19; }
@@ -1353,7 +1355,7 @@ body.less-motion .tour-try::before { animation: none; }
 <div class="shelf">
   <div class="seg" role="radiogroup" aria-label="Store" id="storeSeg"></div>
   <div class="shelf-tools">
-    <button id="localAdd" data-feature="local" class="ghost sm" aria-expanded="false" aria-controls="localPanel" title="Add your own packages, textures or materials" data-app-view="downloads">Add your own</button>
+    <button id="localAdd" data-local-do="add" data-feature="local" class="ghost sm" title="Add folders and files you already have to Local" data-app-view="downloads">Add your own</button>
 <button id="job" class="job" aria-live="polite" title="See it in Tasks" hidden></button>
     <label>Sort
       <select id="sort">
@@ -1510,7 +1512,8 @@ body.less-motion .tour-try::before { animation: none; }
       placeholder="A folder on this computer, as a full path">
     <button class="ghost sm" id="syncBrowse" data-browse hidden>Browse…</button>
     <button class="ghost sm" id="syncUse">Use it</button>
-    <button class="ghost sm" id="syncOff" hidden>Turn off</button></div>
+    <button class="ghost sm" id="syncOff" hidden>Turn off</button>
+    <button class="ghost sm" id="syncMake">Set one up…</button></div>
   <div id="syncExplorerRow" hidden>
     <label class="check"><input type="checkbox" id="syncExplorer">
       <span data-fm="explorer">Show it in File Explorer: Hoard's icon on the folder, and Add to Hoard when you right-click

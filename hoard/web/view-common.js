@@ -197,7 +197,6 @@ function wireApp() {
   wireSupportReport();
   wireBackup();
   wireThemes();   // (your own themes: Settings, Appearance)
-  wireLocal();
   wireInside();
   wireSettingsFrame();   // (before Settings is a window: its parts and Find a setting are drawn into it)
   for (const id of ["tagPanel", "stores", "settingsPanel"]) makeWindow($("#" + id));

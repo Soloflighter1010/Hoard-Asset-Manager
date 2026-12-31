@@ -204,8 +204,17 @@ def downloads(d: Docs) -> None:
     d.snap("look-inside", ["#insideWin input[type=search]", "#insideWin li input[type=checkbox]", "#insideWin .primary", "#insideWin .ghost.sm"], ["#insideWin"], room=10)
     d.page.keyboard.press("Escape")
     d.page.keyboard.press("Escape")
-    d.click("#localAdd", "#localPanel")
-    d.snap("local-add", ["#localPath", "#localDepth", ["#localName", "#localCreator"], ["label:has(#localCopy)", "label:has(#localLink)"]], ["#localPanel"], room=10)
+    import screenshots
+    screenshots.list_folders(d.srv.cfg, True)   # (folders of your own, listed where they are, for this one picture)
+    d.go("downloads#store=Local", size=(1280, 1000))
+    d.snap("local", ["#viewBar [data-local-do=add]", "#viewBar [data-local-do=sync]", ".lf-tile"])
+    screenshots.list_folders(d.srv.cfg, False)
+    d.click("#viewBar [data-local-do=add]", "dialog.localadd[open]")
+    d.click("[data-la=folder]", "#localPreview li")
+    d.snap("local-add", ["[data-la=other]", ".la-set:not(.two)", ".la-set.two", ".la-more summary", "[data-localadd=go]"], ["dialog.localadd"], room=10)
+    d.page.keyboard.press("Escape")
+    d.click("#viewBar [data-local-do=sync]", "dialog.localsync[open]")
+    d.snap("local-sync", ["label:has([data-ls=menu])", ".ls-row", "label:has([data-ls=open])", "[data-localsync=go]"], ["dialog.localsync"], room=10)
     d.page.keyboard.press("Escape")
 
 

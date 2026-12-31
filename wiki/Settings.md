@@ -47,11 +47,13 @@ the field. The title bar says **Saved**.
   - **New projects, Project backups:** the same as Projects' **Unity and folders**.
   A network drive is refused for Hoard's own folder, its logs and its sign-ins, and warned about for the others.
 - **Local sync folder** (5.2.0): a folder on this computer whose contents are added to Local by themselves, each as
-  a tile of its own: a folder in it is listed where it is, a file in it is copied in. A file over 800 MB, or a
+  a tile of its own: a folder in it is listed where it is, a file in it is copied in. **Set one up…** explains it and
+  can make one, as **Set up a sync folder** in Local does. A file over 800 MB, or a
   folder or compressed file (an archive, such as a .zip, or a .unitypackage) over 8 GB, isn't added (5.3.3; before,
   100 MB and 1 GB); what wasn't, and why, is listed here. A file over 100 MB is copied in as a task of its own, shown
   in Tasks, and something still being copied into the folder waits until it's done. It's off until you choose one, and a network
-  drive or NAS can't be one. Hoard looks at it as it starts and every couple of minutes, reading only what's new.
+  drive or NAS can't be one. Hoard looks at it as it starts and every couple of minutes, reading only what's new, and right away when you choose
+  **Refresh sync folder** in Local.
   Something taken out of it is marked **Not in the sync folder any more**, and stays in Local (with its tags and
   its places in sets) until you **Remove from Local**. See [Your own packages](Your-Own-Packages).
   - **Show it in File Explorer** (5.2.0, Windows, on unless you turn it off): Hoard's icon on the sync folder, and
@@ -360,7 +362,7 @@ and keep it valid JSON.
 | `beta_updates` | `false` | Count betas (pre-releases tagged `v<version>-beta.<n>`) as updates too (**Get beta updates** in Settings) |
 | `share_counts` | `false` | Send Hoard's counter three numbers once a day for the website's **Hoard in numbers** page: the version, the month Hoard was installed, and how many assets it looks after, rounded to 10, with no ID (**Share anonymous counts**, under **Anonymous counts** in Settings). Only Hoard's own builds send them. See the [privacy policy](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/PRIVACY.md#anonymous-counts) |
 | `close_to_taskbar` | `true` | Closing Hoard's window minimizes it to the taskbar, and Hoard carries on (**Closing the window minimizes Hoard to the taskbar** in Settings) |
-| `local_copy` | `true` | Whether **Add your own** offers to copy into Hoard (`true`) or to list where it is (`false`). Set by your last choice |
+| `local_copy` | `false` | Whether **Add your own** offers to leave files where they are (`false`) or to copy them into Hoard (`true`). Set by your last choice |
 | `edits_root` | `""` | Where **Make an editable copy** puts copies; empty means **Hoard Edits** beside your downloads folder. Never inside the downloads folder. See [Changing a download](Downloads#changing-a-download-make-an-editable-copy) |
 | `request_delay` | `1.0` | Seconds between page loads on a store |
 | `new_days` | `7` | Days something new in your library is marked **New**: `0` (never), `1`, `3`, `7`, `14` or `30` (**New in your library** in Settings) |

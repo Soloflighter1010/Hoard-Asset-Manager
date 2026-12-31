@@ -133,7 +133,7 @@ from its folder in your downloads; one you never downloaded shows its initials.
 To add something new from Jinxxy:
 
 1. Download it on [jinxxy.com](https://jinxxy.com/my/inventory) in your usual browser.
-2. Add its files to **Local** (**Add to Local**, or drop them in the Local sync folder: see
+2. Add its files to **Local** (**Add your own**, or drop them in the Local sync folder: see
    [Your own packages](Your-Own-Packages)).
 
 Hoard then keeps it with everything else, in your projects too. It doesn't check Jinxxy for updates: download a newer

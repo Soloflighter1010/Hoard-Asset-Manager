@@ -611,10 +611,18 @@ class TryHoard(IsolatedTestCase):
                 "schema_version": 1, "asset_id": "kitsu.fox-jacket", "name": "Fox Jacket", "creator": "Kitsu", "version": "1.0",
                 "files": ["Fox.unitypackage", "Missing.txt"]}))
         self.in_local()
-        self.page.locator("#localAdd").click()
+        # (the sync folder's button says what one is here too; making one needs Hoard)
+        self.page.locator('#viewBar [data-local-do="sync"]').click()
+        sync = self.page.locator("dialog.localsync")
+        sync.get_by_text("It isn't there yet, so Hoard makes it.").wait_for(timeout=5000)
+        sync.locator("[data-localsync=go]").click()
+        sync.locator("[role=alert]").wait_for(timeout=5000)
+        self.page.keyboard.press("Escape")
+        add = self.page.locator('#viewBar [data-local-do="add"]')
+        add.click()
         box = self.page.locator("dialog.demo-try")
         box.wait_for(timeout=5000)
-        self.assertEqual(self.page.locator("#localPanel:not([hidden])").count(), 0, "not the window that needs Hoard")
+        self.assertEqual(self.page.locator("dialog.localadd").count(), 0, "not the window that needs Hoard")
         box.locator("input[accept]").set_input_files(str(zipped))
         self.page.locator("#detail .d-ready .ready-chip").wait_for(timeout=15000)
         self.assertFalse(box.is_visible())
@@ -624,7 +632,7 @@ class TryHoard(IsolatedTestCase):
         self.assertEqual(sorted(f["path"] for f in tried[0]["files"]),
                          ["HoardMascotSticker.unitypackage", "README.txt", "asset-manifest.json", "preview.png"])
         self.assertTrue(all(f["size"] > 0 for f in tried[0]["files"]), "each file's size, from the zip")
-        self.page.locator("#localAdd").click()
+        add.click()
         # dropped on the window, as a zip is from a file manager
         self.evaluate("""([b64, name]) => {
             const dt = new DataTransfer();
@@ -633,7 +641,7 @@ class TryHoard(IsolatedTestCase):
         }""", [base64.b64encode(zipped.read_bytes()).decode(), zipped.name])
         box.wait_for(state="hidden", timeout=15000)
         self.assertEqual([a["name"] for a in self.tried()], ["Hoard Mascot Sticker"] * 2, "the dropped zip, in Local")
-        self.page.locator("#localAdd").click()
+        add.click()
         box.locator("input[accept]").set_input_files(str(broken))
         box.locator(".demo-try-said li").first.wait_for(timeout=5000)
         self.assertEqual(box.locator(".demo-try-said li").inner_text(), "files: not in the asset: Missing.txt.")

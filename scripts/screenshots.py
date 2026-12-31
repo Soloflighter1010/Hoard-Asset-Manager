@@ -72,6 +72,12 @@ PICTURE_HOST = {"booth": "https://booth.pximg.net/screens/", "gumroad": "https:/
 SETS = (("Photo studio", ("撮影スタジオ", "Mobile Studio", "VRChat Studio Lights", "PIXON400")),   # (name, products: words in their names)
         ("Night world", ("The Deep Dusk", "Moonlit Perch", "ClockCounter", "EDJ")),
         ("Rave look", ("AVIA X2", "Round Glasses", "Plumbob", "Flatcap")))
+# Folders of your own, listed in Local where they are (local-folders, and what Add your own is shown with): (folder, products: words in their names)
+OWN_FOLDERS = (("Avatars", ("Velle", "Nardoragon (VRChat", "オリジナル3Dモデル")),
+               ("Outfits", ("Dino Hoodie", "Hoodie / まめひなた", "Duffle Coat", "Sweater clothes", "Y2K Set", "Stylish Suit", "Streetshade", "Casual Clothes")),
+               ("Cameras and studios", ("PIXON400", "撮影スタジオ", "Mobile Studio", "VRChat Studio Lights", "pixOcam")),
+               ("Worlds", ("The Deep Dusk", "Moonlit Perch", "Luminous Oasis", "ClockCounter")),
+               ("Accessories", ("AVIA X2", "Round Glasses", "Flatcap", "Santa Hat", "Fluffy Tail")))
 
 
 def products(folder: Path) -> list[dict]:
@@ -195,6 +201,38 @@ def unity_projects(now: datetime) -> dict:
     return made
 
 
+OWN: list[tuple[Path, str, str]] = []   # (what own_folders made: each product's folder, the folder it's in, and who made it)
+
+
+def own_folders(items: list[dict]) -> None:
+    """A folder of your own: OWN_FOLDERS in it, each with a folder per product (its picture, and a package)."""
+    top, used = WORK / "VRChat assets", set()
+    for folder, words in OWN_FOLDERS:
+        (top / folder).mkdir(parents=True, exist_ok=True)
+        for w in words:
+            p = next((p for p in items if w in p["name"] and p["id"] not in used), None)
+            if p is None:
+                continue
+            used.add(p["id"])
+            at = top / folder / safe_name(p["name"])
+            at.mkdir()
+            OWN.append((at, folder, p["creator"]))
+            shutil.copy(p["picture"], at / f"preview{p['picture'].suffix.lower()}")
+            with open(at / f"{safe_name(p['name'])}.unitypackage", "wb") as fh:
+                fh.truncate(31_000_000 + len(used) * 4_700_000)   # sparse: the size shows, nothing is written
+
+
+def list_folders(cfg: dict, show: bool) -> None:
+    """List what's in your own folders (own_folders) in Local, in folders there of the same names; or take it out again."""
+    from hoard import local
+    root = config.root_dir(cfg)
+    if show:
+        for at, folder, creator in OWN:
+            local.link(cfg, root, str(at), 0, "" if folder == "Accessories" else folder, creator)   # (some in no folder, as tiles of their own)
+    elif keys := local.linked_inside(root, WORK / "VRChat assets"):
+        local.remove_some(cfg, root, keys)
+
+
 def build(items: list[dict]) -> tuple[Path, dict]:
     """The made-up data folder and downloads folder, with these products in them."""
     root = WORK / "Hoard"
@@ -245,6 +283,7 @@ def build(items: list[dict]) -> tuple[Path, dict]:
     (own / "Textures" / "README.txt").write_text("Fabric and metal textures, 2048px.", "utf-8")
     from hoard import local
     local.add(cfg, root, str(WORK / "My Texture Set"), note="A commission", copy=True)
+    own_folders(items)
     downloader.build_catalog(cfg, root)
     # sets of them, and wishlists from Booth and Gumroad: read twice, so one of each is cheaper now
     named = {p["name"]: p for p in items if not p.get("wishlist")}
@@ -607,6 +646,9 @@ def started(items: list[dict], style: str = "standard", lang: str = "en") -> tup
     signed = set()   # the stores signed in, in the pictures (none, but for the help videos' Booth)
     server.signed_in = lambda cfg, store: store in signed
     srv = server.AppServer(("127.0.0.1", 0), made["cfg"], lan=False)
+    srv.pick_path = lambda kind, start: str(WORK / "VRChat assets" / "Outfits")   # (what Choose a folder comes back with)
+    from hoard import explorer
+    explorer.where = lambda: "explorer"   # (Windows' right-click menu, which the sync folder's window tells of)
     now = made["now"]
     with srv.lib.lock:   # in memory only
         srv.lib.data["items"] = made["items"]
@@ -779,9 +821,19 @@ def shoot(items: list[dict], out: Path, style: str = "standard", themes=("dark",
             snap("inside", 1200)
             page.keyboard.press("Escape")
             page.keyboard.press("Escape")
-            click("#localAdd")
+            click("#viewBar [data-local-do=add]", "dialog.localadd[open]")
+            click("[data-la=folder]", "#localPreview li")
             snap("local-add", 600)
             page.keyboard.press("Escape")
+            click("#viewBar [data-local-do=sync]", "dialog.localsync[open]")
+            snap("local-sync", 900)
+            page.keyboard.press("Escape")
+            if not only or "local-folders" in only:   # your own folders, listed where they are, and taken out again after
+                list_folders(made["cfg"], True)
+                page.reload()
+                page.locator(".lf-tile").first.wait_for()
+                snap("local-folders", 1500)
+                list_folders(made["cfg"], False)
             if (regions and not only) or VIDEO_SHOTS & set(only or ()):
                 video_shots(page, browser, srv, snap, click, theme, lang, made)
             page.close()

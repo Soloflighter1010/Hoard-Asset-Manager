@@ -184,8 +184,12 @@ function renderViews() {
     ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: viewCount(v, n(v), !!whenChecked(), onDisk), checked: state.view === v,
        locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");   // (the view's note, ui/ViewBar.svelte: Hidden's with Bring in all 18+ products, issue #450)
-  bar.hidden = state.view === "downloads";
-  HoardUI.lists.show(bar, "viewBar", state.view === "updates" ? updatesBar(n("updates")) : state.view === "space" ? { kind: "space", space: spaceBar() }
+  const local = state.store === "Local" && state.view === "downloads" && featureOn("local") ? localBar() : null;
+  if (state.store === "Local") readSync();
+  bar.hidden = state.view === "downloads" && !local;
+  // (Local's own main action is Add your own, in its bar or its empty page: not Download new, nor the small one of Downloads)
+  document.documentElement.classList.toggle("in-local", state.store === "Local" && state.view === "downloads" && featureOn("local"));
+  HoardUI.lists.show(bar, "viewBar", local ? local : state.view === "updates" ? updatesBar(n("updates")) : state.view === "space" ? { kind: "space", space: spaceBar() }
     : state.view === "problems" ? { kind: "problems" } : state.view === "archive" ? { kind: "dlArchive" } : state.view === "removed" ? { kind: "dlRemoved" }
     : state.view === "hidden" ? { kind: "dlHidden", adult: !!adultToHide().length } : null, tr);
   renderGlance();
@@ -591,9 +595,11 @@ function renderGrid(list, folders = []) {
   const empty = $("#empty");   // (why there are none: ui/GridEmpty.svelte)
   if (DATA.error) {
     HoardUI.lists.show(empty, "empty", { kind: "error", title: "Can't reach your downloads", text: DATA.error });
+  } else if (state.store === "Local" && state.view === "downloads" && localEmpty() && featureOn("local")) {   // (what Local is for, and how to fill it)
+    HoardUI.lists.show(empty, "empty", { kind: "local", boxes: heapBoxes(), heap: drawHeapIn, folder: LOCAL_SYNC.folder }, tr);
   } else if (!DATA.assets.length) {   // (where it looked, and what it found there)
     const st = DATA.status || { stores: {}, elsewhere: [] };
-    HoardUI.lists.show(empty, "empty", { kind: "downloads", boxes: heapBoxes(), heap: drawHeapIn, root: DATA.root, found: Object.values(st.stores).some(i => i.found),
+    HoardUI.lists.show(empty, "empty", { kind: "downloads", boxes: heapBoxes(), heap: drawHeapIn, local: featureOn("local"), root: DATA.root, found: Object.values(st.stores).some(i => i.found),
       rows: Object.entries(st.stores).map(([s, i]) => ({ store: storeName(s), found: !!i.found, assets: i.assets, manifest: i.manifest })), other: st.elsewhere });
   } else if (!list.length && !filtersActive() && state.view === "space") {
     const unchecked = SPACE && SPACE.unchecked;   // (some files not checked yet: no copies found so far, not none)
@@ -1464,108 +1470,11 @@ async function localFill(a) {
                                               : "Its store marks it as for adults (18+), so it's hidden while Products for adults is turned off.") : ""]
          .filter(Boolean).join(" "));
 }
-// Open Add to Local, or close it (open: which; else the other way).
-function openLocal(open) {
-  const panel = $("#localPanel");
-  const show = open ?? panel.hidden;
-  if (show) {
-    const copy = !SETTINGS || SETTINGS.local_copy !== false;
-    $(copy ? "#localCopy" : "#localLink").checked = true;
-    $("#localMsg").textContent = "";
-    syncBrowse();
-  }
-  panel.hidden = !show;
-  $("#localAdd").setAttribute("aria-expanded", String(show));
-  if (show) $("#localPath").focus();
-}
-// issue #109: each folder some levels down as its own package: what that would add, before adding it
-let previewFor = "";
-// Show what adding a folder to Local would add: one product, or one for each folder in it; and, for one whose
-// asset-manifest.json checks out, what it names it, in the fields you'd leave empty to use it.
-async function previewLocal() {
-  const depth = Number($("#localDepth").value), path = $("#localPath").value.trim(), list = $("#localPreview");
-  $("#localNameRow").hidden = depth > 0;
-  $("#localSplitHint").hidden = !depth;
-  const key = `${depth}|${path}|${$("#localCopy").checked}`;
-  if (path && key === previewFor) return;   // (leaving the field says change again: what it shows stays)
-  $("#localName").placeholder = "The folder's name";   // (translated as they're set, as the page's own are)
-  $("#localCreator").placeholder = depth >= 2 ? "The folder above each, or type one for all" : "You";
-  $("#localNote").placeholder = "A commission, a project, a friend";
-  list.hidden = true;
-  if (!path) { previewFor = ""; return; }
-  previewFor = key;
-  const waiting = depth && setTimeout(() => {   // (thousands of folders, or a slow drive)
-    if (previewFor !== key) return;
-    HoardUI.lists.show(list, "split", { head: tr("Looking in that folder..."), rows: [] }, tr);
-    list.hidden = false;
-  }, 400);
-  const r = await apiPost("/api/local/preview", { path, depth, copy: $("#localCopy").checked });
-  clearTimeout(waiting);
-  if (previewFor !== key) return;   // changed meanwhile
-  if (!depth) {   // added whole: said only when its manifest names it (a path still being typed says nothing)
-    const one = r.ok && r.data.packages[0];
-    if (!one || !one.ready) return;
-    $("#localName").placeholder = one.name;
-    $("#localCreator").placeholder = one.creator;
-    if (one.note) $("#localNote").placeholder = one.note;
-    HoardUI.lists.show(list, "split", { head: "", rows: [{ name: one.name, creator: tr("by {0}", one.creator), ready: true }],
-      note: tr("Its asset-manifest.json says what it is. Leave a field empty to use what it says.") }, tr);
-    list.hidden = false;
-    return;
-  }
-  list.hidden = false;
-  if (!r.ok) { HoardUI.lists.show(list, "split", { head: r.data.error || "That folder can't be split.", rows: [] }, tr); return; }
-  const n = r.data.count;
-  HoardUI.lists.show(list, "split", { head: r.data.loose ? tr(r.data.loose === 1 ? "{0} packages; 1 file in the folders above is left out:" : "{0} packages; {1} files in the folders above are left out:", n, r.data.loose)
-                                                        : tr(n === 1 ? "1 package:" : "{0} packages:", n),
-    rows: r.data.packages.map(p => ({ name: p.name, creator: p.creator ? tr("by {0}", p.creator) : "", added: !!p.added, ready: !!p.ready })),
-    more: n > r.data.packages.length ? tr("and {0} more", (n - r.data.packages.length).toLocaleString()) : "",
-    warn: n > MANY_FOLDERS ? tr(MANY_SAID, n.toLocaleString()) : "" }, tr);
-}
-// Add a folder (or each of its folders) to Local.
-async function addLocal() {
-  const depth = Number($("#localDepth").value);
-  const body = { path: $("#localPath").value, name: depth ? "" : $("#localName").value, creator: $("#localCreator").value,
-                 note: $("#localNote").value, copy: $("#localCopy").checked, depth };
-  $("#localGo").disabled = true;
-  const r = await apiPost("/api/local/add", body);
-  $("#localGo").disabled = false;
-  if (!r.ok) { $("#localMsg").textContent = r.data.error || "That didn't work."; return; }
-  if (SETTINGS) SETTINGS.local_copy = body.copy;
-  for (const id of ["#localPath", "#localName", "#localNote"]) $(id).value = "";
-  $("#localDepth").value = "0"; previewLocal();
-  openLocal(false);
-  if (queuedToast(r)) return;
-  toast(depth ? "Adding each folder to Local. Follow it in Tasks." : body.copy ? "Copying it into Hoard. Follow it in Tasks." : "Adding it to Local.");
-  // when it's done, show it (a quick one can finish before the tasks poll sees it)
-  for (let n = 0; n < 2000; n++) {
-    await new Promise(ok => setTimeout(ok, n < 20 ? 300 : 1500));
-    let st = {};
-    try { st = await (await api("/api/status", { cache: "no-store" })).json(); } catch (e) { return; }
-    const adds = [st.job, st.side_job].filter(j => j && j.task === "add-local");   // (in either lane: issue #403)
-    if (adds.some(j => j.running)) continue;
-    await load();
-    const failed = adds.find(j => j.error);
-    if (failed) toast(failed.error);
-    return;
-  }
-}
-// Add to Local's window, its fields and buttons.
-function wireLocal() {
-  makeWindow($("#localPanel"));
-  WINDOWS.localPanel = () => openLocal(false);
-  viewListen("downloads", $("#localAdd"), "click", () => openLocal());
-  viewListen("downloads", $("#localBrowseFolder"), "click", async () => { if (await browseInto($("#localPath"), "folder")) previewLocal(); });
-  viewListen("downloads", $("#localBrowseFile"), "click", async () => {
-    if (await browseInto($("#localPath"), "file")) $("#localCopy").checked = true;   // a single file can only be copied in
-  });
-  viewListen("downloads", $("#localGo"), "click", addLocal);
-  viewListen("downloads", $("#localDepth"), "change", previewLocal);
-  viewListen("downloads", $("#localPath"), "change", previewLocal);
-  for (const r of document.querySelectorAll("input[name=localKeep]")) viewListen("downloads", r, "change", previewLocal);
-  viewListen("downloads", $("#localPath"), "keydown", e => { if (e.key === "Enter") addLocal(); });
-}
-
+// Whether there's nothing of your own in Local yet: its page says what Local is for, with its buttons.
+const localEmpty = () => !DATA.assets.some(isLocal);
+// Local's bar above its grid (ui/ViewBar.svelte): Add your own, and its sync folder. Null while its empty page has them.
+const localBar = () => localEmpty() ? null : { kind: "local", folder: LOCAL_SYNC.folder, busy: syncBusy, skipped: LOCAL_SYNC.skipped.length,
+                                               error: LOCAL_SYNC.last.error ? tr(LOCAL_SYNC.last.error) : "" };
 
 // issue #82: a copy of a download for you to change, in a folder of its own that Hoard never checks or replaces
 async function editableCopy(a, button) {
@@ -1905,11 +1814,7 @@ const showConnection = () => { $("#offline").hidden = navigator.onLine; };
     get toggle() { return toggle; },
     get localSection() { return localSection; },
     get localAction() { return localAction; },
-    get openLocal() { return openLocal; },
     get previewFor() { return previewFor; }, set previewFor(value) { previewFor = value; },
-    get previewLocal() { return previewLocal; },
-    get addLocal() { return addLocal; },
-    get wireLocal() { return wireLocal; },
     get editableCopy() { return editableCopy; },
     get libLabel() { return libLabel; },
     get librarySection() { return librarySection; },

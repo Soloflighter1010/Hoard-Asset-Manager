@@ -45,27 +45,84 @@ EVERY = 120                         # seconds between looks while Hoard runs
 STATE = "local-sync.json"           # in Hoard's own folder: what was too big (and why), and the last look
 
 
-def check_folder(cfg: dict, value: str) -> Path:
+def check_folder(cfg: dict, value: str, make: bool = False) -> Path:
     """The sync folder you chose, checked: a folder on this computer that answers, not inside one of Hoard's library
-    folders (nor holding one). Raises ValueError saying why it can't be."""
-    from . import libraries
-    from .config import root_dir
-    from .local import local_dir
+    folders (nor holding one). make: one that isn't there yet is made, once everything else about it is right (in a folder
+    that's there: a mistyped path doesn't make a row of them). Raises ValueError saying why it can't be."""
     p = Path(os.path.expandvars(str(value or "").strip())).expanduser()
     if not p.is_absolute():
         raise ValueError("Choose the sync folder by its full path.")
+    new = make and not os.path.lexists(p) and p.parent.is_dir()
+    if not new:
+        _check_place(p)
+        if not p.is_dir():
+            raise ValueError("That folder isn't there." if not make else
+                             "Hoard can't make a folder there. Choose one that's there, or a new name inside one.")
+    _check_place(p, cfg)
+    if new:
+        try:
+            p.mkdir()
+        except OSError as e:
+            raise ValueError(f"That folder couldn't be made ({e.strerror or e}).") from None
+    return p
+
+
+def _check_place(p: Path, cfg: dict | None = None) -> None:
+    """Whether a sync folder could be here, there already or not: on a drive of this computer that answers; and (cfg:
+    Hoard's settings) not in Hoard's own folder or a library folder, nor holding one. Raises ValueError saying why not."""
+    from . import libraries
+    from .config import root_dir
+    from .local import local_dir
     if on_network(p):
         raise ValueError("The sync folder has to be on a drive of this computer, not a network share or a NAS.")
     if reach.away([str(p)], 3):
         raise ValueError(f"That drive doesn't answer just now: {p.anchor or p}")
-    if not p.is_dir():
-        raise ValueError("That folder isn't there.")
+    if cfg is None:
+        return
     if _inside(p, data_dir()) or _inside(data_dir(), p):   # (its sign-ins and settings would be added to Local)
         raise ValueError("The sync folder can't be Hoard's own folder, nor hold it.")
     for lib in [*libraries.roots(cfg, root_dir(cfg)), local_dir(root_dir(cfg))]:
         if _inside(p, lib) or _inside(lib, p):
             raise ValueError("The sync folder can't be inside your downloads or library folders, nor hold one.")
-    return p
+
+
+NAME = "Hoard Sync"   # what a sync folder Hoard makes is called, unless you call it something else
+
+
+def suggest(cfg: dict) -> str:
+    """Where a new sync folder could go, to offer when there's none (it isn't made here): Hoard Sync beside the downloads
+    folder, so on the drive you keep your assets on, else in Documents, else in your home folder. "" when none of
+    those would do."""
+    from .config import root_dir
+    from .paths import documents_dir
+    for parent in (root_dir(cfg).parent, documents_dir(), Path.home()):
+        p = parent / NAME
+        try:
+            if parent.is_dir() and os.access(parent, os.W_OK) and not (p.exists() and not p.is_dir()):
+                _check_place(p, cfg)
+                return str(p)
+        except (OSError, ValueError):
+            continue
+    return ""
+
+
+def consider(cfg: dict, value: str) -> dict:
+    """What a folder would be as the sync folder, before it's one: {"new": it isn't there, and would be made; "inside": how
+    many things are in it, each to be a tile}, or {"error": why it can't be}. Nothing is made or changed."""
+    from . import local
+    p = Path(os.path.expandvars(str(value or "").strip())).expanduser()
+    try:
+        if p.is_absolute() and not os.path.lexists(p) and p.parent.is_dir():
+            _check_place(p, cfg)
+            return {"new": True, "inside": 0}
+        p = check_folder(cfg, value)
+        with os.scandir(p) as entries:
+            return {"new": False, "inside": sum(not e.name.startswith(".") and e.name.lower() not in local.SKIP
+                                                and not e.is_symlink() for e in entries)}
+    except ValueError as e:
+        return {"error": str(e)}
+    except OSError as e:
+        return {"error": f"That folder couldn't be read ({e.strerror or e})."}
 
 
 def _inside(a: Path, b: Path) -> bool:
@@ -139,10 +196,11 @@ def _folder_size(folder: str, stop_at: int) -> int:
 
 def scan(cfg: dict, root: Path) -> dict:
     """One look at the sync folder: what's new added, what's too big noted, what's gone marked.
-    {"added": [names], "skipped": [{"name", "why"}], "gone": n, "error": why it couldn't be looked at, or None}."""
+    {"added": [names], "waiting": [names of what changed a moment ago, so may still be being copied: a look after takes
+    them], "skipped": [{"name", "why"}], "gone": n, "error": why it couldn't be looked at, or None}."""
     from . import local
     from .downloader import Manifest, build_catalog
-    out = {"added": [], "skipped": [], "gone": 0, "error": None, "tasks": []}   # (tasks: big files, for tick to hand on)
+    out = {"added": [], "waiting": [], "skipped": [], "gone": 0, "error": None, "tasks": []}   # (tasks: big files, for tick to hand on)
     value = str(cfg.get("local_sync") or "").strip()
     if not value:
         return out
@@ -182,6 +240,7 @@ def scan(cfg: dict, root: Path) -> dict:
         if is_file and entry.name.lower().endswith(PARTIAL):
             continue   # (a download not finished: taken once it has, by its own name)
         if not _settled(entry.path, is_file, st):
+            out["waiting"].append(entry.name)
             continue   # (still being copied in, maybe: a look after takes it, whole)
         if is_file and compressed(entry.name) and st.st_size > MAX_COMPRESSED:
             skipped[where] = [*stamp, OVER_BIG]

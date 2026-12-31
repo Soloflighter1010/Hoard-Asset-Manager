@@ -297,7 +297,7 @@ def public_settings(cfg: dict) -> dict:
         "new_days": cfg.get("new_days") if cfg.get("new_days") in NEW_DAYS and not isinstance(cfg.get("new_days"), bool) else 7,
         "download_retries": download_retries(cfg),
         "keep_previous": keep_previous(cfg),
-        "local_copy": cfg.get("local_copy", True) is not False,
+        "local_copy": cfg.get("local_copy") is True,
         "local_sync": str(cfg.get("local_sync") or ""),   # (issue #388)
         "display": display_settings(cfg),
         # the browser each choice would really start on this computer (a chosen one that isn't installed is stood in

@@ -280,7 +280,7 @@ function renderGrid(list) {
   (cards = cards || lazyCards($("#grid"))).show(list, slotHTML);
   const empty = $("#empty");   // (why there are none: ui/GridEmpty.svelte)
   if (DATA.error) HoardUI.lists.show(empty, "empty", { kind: "error", title: "Can't reach your hoard", text: DATA.error });
-  else if (!DATA.items.length) HoardUI.lists.show(empty, "empty", { kind: "library", boxes: heapBoxes(), heap: drawHeapIn });
+  else if (!DATA.items.length) HoardUI.lists.show(empty, "empty", { kind: "library", boxes: heapBoxes(), heap: drawHeapIn, local: featureOn("local") });
   else if (!list.length) HoardUI.lists.show(empty, "empty", { kind: "nomatch", title: "Nothing in your hoard matches that", others: elsewhere() });
   empty.hidden = list.length > 0 || (inSets() && !DATA.error && DATA.items.length > 0);   // (Sets says what it has)
 }
@@ -896,9 +896,12 @@ function setupPicked(st, s) {
   if (SETUP.picked || !SETUP.firstRun) return !!st.stores[s].enabled;
   return !!((DATA.stores || {})[s] || {}).count;
 }
-// The setup assistant's steps (Payhip's, notifications and closing only when they apply).
-const setupSteps = () => ["language", "access", "look", "welcome", "browser", "stores",
-  ...(SETUP.st && SETUP.st.stores.payhip.enabled ? ["payhip"] : []), "signin", "folder", "features",   // (#439)
+// Whether any store is picked, as the setup assistant's stores step left it (all are, until then): Hoard works with only
+// your own files too, and then there's no browser to install and nothing to sign in to.
+const setupStores = () => !SETUP.st || STORE_ORDER.some(s => SETUP.st.stores[s].enabled && !SETUP.st.stores[s].retired);
+// The setup assistant's steps (the stores', Payhip's, notifications and closing only when they apply).
+const setupSteps = () => ["language", "access", "look", "welcome", "stores",
+  ...(setupStores() ? ["browser", ...(SETUP.st && SETUP.st.stores.payhip.enabled ? ["payhip"] : []), "signin"] : []), "folder", "features",   // (#439)
   // (issue #288: Apprise, where it's installed, and Notifications on: #439's step can turn it off)
   ...(SETUP.st && (SETUP.st.apprise || {}).available && setupFeatureOn("notifications") ? ["notifications"] : []),
   ...(DATA.can_background ? ["closing"] : []), "done"];   // (Hoard's own window: in a browser, closing is the browser's)
@@ -994,7 +997,7 @@ const SETUP_MODELS = {
   // the routine check's finds and cheaper wishes)
   notifications: st => ({ services: appriseServices(), events: st.apprise.events.length ? st.apprise.events : ["new", "updates", "prices"] }),
   closing: st => ({ background: st.close_to_taskbar !== false }),
-  done: () => ({ kono: !!SETUP.kono, canPick: canPick() }),   // (issue #305: a KonoAsset library)
+  done: () => ({ kono: !!SETUP.kono, canPick: canPick(), stores: setupStores(), local: setupFeatureOn("local") }),   // (issue #305: a KonoAsset library)
 };
 
 // Follow a sign-in or install the assistant started, drawing its step again as it goes, until onDone.
@@ -1207,7 +1210,7 @@ function setupNotDone(name) {
   if (name === "browser" && !st.browser.ready && st.browser.can_install)
     return { ask: "Hoard's browser isn't installed, so Hoard can't sign in to or read your stores until it is. To install it later, open Settings and choose Set up Hoard again. Go on anyway?" };
   if (name === "stores" && ![...document.querySelectorAll("#setupBody [data-pick]")].some(c => c.checked))
-    return { ask: "You haven't picked a store, so Hoard won't read any purchases until you do. To pick one later, choose Stores in the Menu. Go on anyway?" };
+    return { ask: "Go on without a store? Hoard then keeps only your own files, and reads no purchases. To add a store later, choose Stores in the Menu." };
   if (name === "payhip" && !$("#setupShops").value.trim())
     return { ask: "You haven't added a Payhip shop, so Hoard won't find your Payhip purchases until you do (in Settings, or by importing a shop's page). Go on anyway?" };
   if (name === "signin" && !STORE_ORDER.some(s => st.stores[s].enabled && st.stores[s].signed_in))
@@ -1238,6 +1241,7 @@ function wireSetup() {
           if (!r.ok) toast(r.data.error || "Bringing in from KonoAsset didn't start.");
           SETUP.kono = "";
         }
+        if (!setupStores() && featureOn("local")) navigateApp("/downloads#store=Local");   // (only your own files: where they're added)
         return;
       }
       SETUP.step += 1;

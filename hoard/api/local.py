@@ -101,6 +101,14 @@ def _edit(srv, path: str, found: tuple, body: dict) -> tuple[dict, int]:
     return {"ok": True, **done}, 200
 
 
+def _keep_choice(srv, copy: bool, path: str) -> None:
+    """Whether the folder you added was copied into Hoard or listed where it is, offered first next time. (A single file
+    is always copied: that says nothing about the next folder.)"""
+    if srv.cfg.get("local_copy") is not copy and not (copy and Path(path.strip().strip('"')).is_file()):
+        srv.cfg["local_copy"] = copy
+        srv.save_settings()
+
+
 def _local(self, path: str, body: dict):
     """Local: add a folder or file of your own (a task, since copying can take a while), rescan one listed where
     it is, or take one out."""
@@ -125,7 +133,7 @@ def _local(self, path: str, body: dict):
         depth = body.get("depth") if body.get("depth") in local.DEPTHS and not isinstance(body.get("depth"), bool) else 0
         what = {"path": str(body.get("path") or "")[:1000], "name": str(body.get("name") or "")[:300],
                 "creator": str(body.get("creator") or "")[:200], "note": str(body.get("note") or "")[:300], "copy": copy,
-                "depth": depth}
+                "depth": depth, "group": local.group_name(body.get("group"))}
         try:   # said straight away, not in Tasks
             if depth:
                 local.check_split(app.root_dir(srv.cfg), what["path"], depth, copy)
@@ -133,9 +141,7 @@ def _local(self, path: str, body: dict):
                 local.check_source(app.root_dir(srv.cfg), what["path"], copy)
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
-        if srv.cfg.get("local_copy", True) != copy:   # the choice you made last time is offered next time
-            srv.cfg["local_copy"] = copy
-            srv.save_settings()
+        _keep_choice(srv, copy, what["path"])
         started = srv.jobs.start("add-local", [], local=what)
         if not started:
             return self._json({"error": "That's already waiting its turn."}, 409)
@@ -237,17 +243,34 @@ def post_api_local_where(self, path, body, query):
     return self._json(out)
 
 
+def post_api_local_look(self, path, body, query):
+    """POST /api/local/look {path}: the folder or file you chose to add to Local (localadd.look): what's in it, how it could
+    be added and which way it looks like. Nothing is added."""
+    from .. import localadd
+    srv = self.server
+    if not app.feature_on(srv.cfg, "local"):
+        return self._json({"error": "Local is turned off in Settings, under Features."}, 409)
+    try:
+        return self._json({**localadd.look(app.root_dir(srv.cfg), str(body.get("path") or "")[:1000]),
+                           "copy": srv.cfg.get("local_copy") is True})   # (copied into Hoard, or left: your last choice)
+    except ValueError as e:
+        return self._json({"error": str(e)}, 400)
+
+
 def post_api_local_link(self, path, body, query):
-    """POST /api/local/link {path, depth, group, creator}: a folder linked into Local where it is (local.link, a task):
-    one product (depth 0) or each folder depth levels down, kept together in one of Local's folders (group, "" for
-    none). Linked already, it's read again now. What's wrong with the folder is said at once, not in Tasks."""
+    """POST /api/local/link {path, depth, group, creator, name, note, chosen}: a folder linked into Local where it is
+    (local.link, a task): one product (depth 0, called name if you gave it one) or each folder depth levels down, kept
+    together in one of Local's folders (group, "" for none). Linked already, it's read again now. chosen: you chose this
+    over copying it into Hoard, so it's offered first next time. What's wrong with the folder is said at once, not in
+    Tasks."""
     from .. import local
     srv = self.server
     if not app.feature_on(srv.cfg, "local"):
         return self._json({"error": "Local is turned off in Settings, under Features."}, 409)
     depth = body.get("depth") if body.get("depth") in local.DEPTHS and not isinstance(body.get("depth"), bool) else 0
     what = {"link": True, "path": str(body.get("path") or "")[:1000], "depth": depth,
-            "group": local.group_name(body.get("group")), "creator": str(body.get("creator") or "")[:200]}
+            "group": local.group_name(body.get("group")), "creator": str(body.get("creator") or "")[:200],
+            "name": "" if depth else str(body.get("name") or "")[:300], "note": str(body.get("note") or "")[:300]}
     root = app.root_dir(srv.cfg)
     try:
         if depth:
@@ -256,6 +279,8 @@ def post_api_local_link(self, path, body, query):
             local.check_source(root, what["path"], False)
     except ValueError as e:
         return self._json({"error": str(e)}, 400)
+    if body.get("chosen") is True:
+        _keep_choice(srv, False, what["path"])
     started = srv.jobs.start("add-local", [], local=what)
     if not started:
         return self._json({"error": "That's already waiting its turn."}, 409)
@@ -263,18 +288,23 @@ def post_api_local_link(self, path, body, query):
 
 
 def post_api_local_sync(self, path, body, query):
-    """POST /api/local/sync {folder ("" turns it off), look, explorer}. Issue #388: the Local sync folder, checked (on
-    this computer, answering, not inside a library folder); look: look at it now; explorer: show it in File Explorer
-    (issue #410: its icon, and Hoard in the right-click menu; #411: Finder's, Linux's file managers'). What it holds and
-    skipped, as view(), and explorer: whether that's on, which file manager is here (kind: explorer, finder, files), and
-    what's in place."""
+    """POST /api/local/sync {folder ("" turns it off), make, look, explorer, consider}. Issue #388: the Local sync folder, checked
+    (on this computer, answering, not inside a library folder), and made if it isn't there and make says to; look: look at
+    it now; consider: a folder's path, only to say what it would be as one (place: localsync.consider), changing nothing;
+    explorer: show it in File Explorer (issue #410: its icon, and Hoard in the right-click menu; #411: Finder's,
+    Linux's file managers'). What it holds and skipped, as view(); suggest: with none, a folder that could be one
+    (localsync.suggest); found, once it's been looked at: what that look did (added, waiting, tasks: how many big files are
+    being copied in); and explorer: whether that's on, which file manager is here (kind: explorer, finder, files), and what's
+    in place."""
     from .. import explorer, localsync
     srv = self.server
+    if isinstance(body.get("consider"), str):
+        return self._json({"ok": True, "place": localsync.consider(srv.cfg, body["consider"][:1000])})
     was = str(srv.cfg.get("local_sync") or "")
     if "folder" in body:
         value = str(body.get("folder") or "").strip()[:1000]
         try:
-            srv.cfg["local_sync"] = str(localsync.check_folder(srv.cfg, value)) if value else ""
+            srv.cfg["local_sync"] = str(localsync.check_folder(srv.cfg, value, make=body.get("make") is True)) if value else ""
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
         srv.save_settings()
@@ -288,8 +318,13 @@ def post_api_local_sync(self, path, body, query):
     if body.get("look") is True and not app.feature_on(srv.cfg, "local"):   # (turned off in Settings, Features: #422)
         return self._json({"error": "Local is turned off in Settings, under Features."}, 409)
     if srv.cfg.get("local_sync") and (body.get("look") is True or "folder" in body):
-        if localsync.tick(srv) is None:
+        done = localsync.tick(srv)
+        if done is None:
             return self._json({"ok": True, "busy": True, **localsync.view(srv.cfg), **shown})
+        shown["found"] = {"added": done["added"][:50], "count": len(done["added"]), "waiting": done["waiting"][:50],
+                          "tasks": len(done["tasks"])}
+    elif not srv.cfg.get("local_sync"):
+        shown["suggest"] = localsync.suggest(srv.cfg)
     return self._json({"ok": True, **localsync.view(srv.cfg), **shown})
 
 
@@ -428,13 +463,14 @@ def post_api_konoasset_preview(self, path, body, query):
 METHODS = {'_bblm': _bblm, '_konoasset': _konoasset, '_local': _local}
 
 ROUTES = [
-    Route('POST', '/api/local/add', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
+    Route('POST', '/api/local/add', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('group', 'any'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/rescan', post_api_local_add, changes=True, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/remove', post_api_local_add, changes=True, auth='key', image_key=False, max_body=8388608, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('folders', 'array'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/preview', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('confirm', 'boolean'), ('copy', 'any'), ('creator', 'any'), ('depth', 'any'), ('folder', 'string'), ('image', 'any'), ('name', 'string'), ('note', 'any'), ('path', 'string')), response='object'),
     Route('POST', '/api/local/where', post_api_local_where, changes=False, auth='key', image_key=False, max_body=65536, request=(('names', 'array'), ('path', 'string')), response='object'),
-    Route('POST', '/api/local/link', post_api_local_link, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('depth', 'any'), ('group', 'any'), ('path', 'string')), response='object'),
-    Route('POST', '/api/local/sync', post_api_local_sync, changes=True, auth='key', image_key=False, max_body=1048576, request=(('explorer', 'boolean'), ('folder', 'string'), ('look', 'boolean')), response='object'),
+    Route('POST', '/api/local/look', post_api_local_look, changes=False, auth='key', image_key=False, max_body=65536, request=(('path', 'string'),), response='object'),
+    Route('POST', '/api/local/link', post_api_local_link, changes=True, auth='key', image_key=False, max_body=65536, request=(('chosen', 'boolean'), ('creator', 'any'), ('depth', 'any'), ('group', 'any'), ('name', 'any'), ('note', 'any'), ('path', 'string')), response='object'),
+    Route('POST', '/api/local/sync', post_api_local_sync, changes=True, auth='key', image_key=False, max_body=1048576, request=(('consider', 'string'), ('explorer', 'boolean'), ('folder', 'string'), ('look', 'boolean'), ('make', 'boolean')), response='object'),
     Route('POST', '/api/local/unitypackage', post_api_local_add, changes=False, auth='key', image_key=False, max_body=1048576, request=(('folder', 'string'),), response='object'),
     Route('POST', '/api/local/edit', post_api_local_add, changes=True, auth='key', image_key=False, max_body=65536, request=(('creator', 'any'), ('folder', 'string'), ('link', 'any'), ('name', 'any'), ('note', 'any')), response='object'),
     Route('POST', '/api/local/group', post_api_local_group, changes=True, auth='key', image_key=False, max_body=33554432, request=(('folders', 'array'), ('from', 'string'), ('group', 'string'), ('to', 'string')), response='object'),

@@ -1230,7 +1230,8 @@ class Jobs:
             return self._add_dropped(what["dropped"])
         try:
             rec = local.add(self.cfg, root_dir(self.cfg), what.get("path", ""), what.get("name", ""), what.get("creator", ""),
-                            what.get("note", ""), bool(what.get("copy", True)), progress=self._quietly, stop=self.stop)
+                            what.get("note", ""), bool(what.get("copy", True)), progress=self._quietly, stop=self.stop,
+                            group=what.get("group", ""))
         except local.Stopped as e:
             self._set(message=str(e))
             return
@@ -1239,7 +1240,7 @@ class Jobs:
             return
         self._counted(added=1, files=len(rec["files"]))
         self._set(message=f"Added {rec['name']} to Local: {plural(len(rec['files']), 'file')}"
-                          + (", copied into Hoard." if not rec.get("location") else ", listed where they are."))
+                          + (", copied into Hoard." if not rec.get("location") else ", listed where it is." if len(rec["files"]) == 1 else ", listed where they are."))
         self.on_download_done()
 
     def _konoasset(self, what: dict) -> None:
@@ -1347,7 +1348,8 @@ class Jobs:
         from . import local
         try:
             done = local.link(self.cfg, root_dir(self.cfg), what.get("path", ""), what.get("depth") or 0,
-                              what.get("group", ""), what.get("creator", ""), progress=self._quietly, stop=self.stop)
+                              what.get("group", ""), what.get("creator", ""), progress=self._quietly, stop=self.stop,
+                              name=what.get("name", ""), note=what.get("note", ""))
         except ValueError as e:
             self._set(message=str(e), error=str(e))
             return
@@ -1389,7 +1391,8 @@ class Jobs:
                 every, plan["packages"] = plan["packages"], []
                 local.list_each(
                     self.cfg, root, every,
-                    lambda pkg: {"creator": what.get("creator") or "", "note": what.get("note", ""), "guessed_creator": pkg["creator"]}, out,
+                    lambda pkg: {"creator": what.get("creator") or "", "note": what.get("note", ""), "guessed_creator": pkg["creator"],
+                                 "group": what.get("group", "")}, out,
                     lambda n, pkg: self._set(message=f"Adding {n} of {len(every)} to Local: {pkg['name']}"), self.stop, what.get("path", ""))
             for n, pkg in enumerate(plan["packages"], 1):
                 if self.stop.is_set():
@@ -1400,7 +1403,7 @@ class Jobs:
                     # names it; the creator you typed, else its manifest's, else its folder's)
                     local.add(self.cfg, root, pkg["path"], "", what.get("creator") or "", what.get("note", ""),
                               progress=self._quietly, catalog=False,
-                              guessed_creator=pkg["creator"], stop=self.stop)
+                              guessed_creator=pkg["creator"], group=what.get("group", ""), stop=self.stop)
                     added += 1
                 except local.Stopped:
                     break

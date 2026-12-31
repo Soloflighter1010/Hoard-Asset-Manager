@@ -928,10 +928,10 @@ def check_linked(cfg: dict, root: Path, keys=None, stop=None, catalog: bool = Tr
 
 
 def link(cfg: dict, root: Path, path: str, depth: int = 0, group: str = "", creator: str = "", progress=None,
-         stop=None) -> dict:
-    """A folder dropped on Hoard's window (hoard/linkdrop.py), linked into Local where it is: as one product (depth 0),
-    or each folder depth levels down as a product of its own (split), kept together in one of Local's folders (group,
-    issue #479). Nothing in it is copied, moved or changed. Dropped again, what's in Local already is read again now
+         stop=None, name: str = "", note: str = "") -> dict:
+    """A folder you added (or dropped on Hoard's window: hoard/linkdrop.py), linked into Local where it is: as one
+    product (depth 0; name: called something else than its folder), or each folder depth levels down as a product of its
+    own (split), kept together in one of Local's folders (group, issue #479). Nothing in it is copied, moved or changed. Dropped again, what's in Local already is read again now
     (check_linked), what's new is added, and nothing is added twice; one already in a folder of Local's stays in it.
     Returns {"added", "checked", "changed", "left": ["rel: why"], "group"}. Raises ValueError."""
     say = progress or (lambda line: None)
@@ -948,7 +948,7 @@ def link(cfg: dict, root: Path, path: str, depth: int = 0, group: str = "", crea
                              "that copy out of Local first.")
         else:
             say(f"Linking {source.name}")
-            add(cfg, root, str(source), creator=creator, copy=False, catalog=False, group=group)
+            add(cfg, root, str(source), name, creator, note, copy=False, catalog=False, group=group)
             out["added"] = 1
     else:
         packages = split(root, path, depth, copy=False, say=say, stop=stop)["packages"]
@@ -956,7 +956,7 @@ def link(cfg: dict, root: Path, path: str, depth: int = 0, group: str = "", crea
         # (what's there already is read again; a copy in Hoard of one is left as it is)
         again += [linked[at] for at in (_resolved(pkg["path"]) for pkg in packages if pkg["added"]) if at in linked]
         try:
-            list_each(cfg, root, new, lambda pkg: {"name": pkg["name"], "creator": creator or pkg["creator"], "group": group}, out,
+            list_each(cfg, root, new, lambda pkg: {"name": pkg["name"], "creator": creator or pkg["creator"], "note": note, "group": group}, out,
                       lambda n, pkg: say(f"Linking {n} of {len(new)}: {pkg['name']}"), stop, path)
         except BaseException:   # (what was linked before it went wrong shows, in Unity and Blender too)
             if out["added"]:

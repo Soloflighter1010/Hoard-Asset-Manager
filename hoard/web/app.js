@@ -8,7 +8,7 @@ const APP = { active: /\/downloads$/.test(location.pathname) ? "downloads" : "li
 function shellListen(target, type, callback, options) { target.addEventListener(type, callback, options); }
 // Keep legacy view handlers installed once. Persistent windows continue to work when the underlying view changes.
 function viewListen(view, target, type, callback, options) {
-  const persistent = target instanceof Element && target.closest("#stores, #setup, #itchDialog, #localPanel, #insideWin");
+  const persistent = target instanceof Element && target.closest("#stores, #setup, #itchDialog, #insideWin");
   target.addEventListener(type, event => {
     if (APP.active === view || persistent) return callback.call(target, event);
   }, options);
