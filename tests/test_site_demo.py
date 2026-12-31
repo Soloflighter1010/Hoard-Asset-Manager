@@ -177,7 +177,7 @@ class TryHoard(IsolatedTestCase):
         the website's Portuguese pages."""
         self.page.goto(self.base + "/demo/pt-br/")
         self.assertEqual(self.evaluate("document.documentElement.lang"), "pt-BR")
-        self.assertIn("Bem-vindo", self.page.locator(".demo-cover, dialog[open], body").first.inner_text())
+        self.page.get_by_role("heading", name="Experimente o Hoard").wait_for(timeout=15000)
         left = set(self.evaluate("I18N.untranslated()"))
         self.page.locator(".demo-go").click()
         self.page.locator(".slot").first.wait_for(timeout=15000)
