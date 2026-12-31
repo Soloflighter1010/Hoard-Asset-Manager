@@ -692,9 +692,9 @@ def goes_with(ob, theirs, given: dict | None, own: dict | None = None) -> list[s
     return kept
 
 
-def grow(context, armature, bones, joined=()) -> None:
+def grow(context, armature, bones, joined=(), under=None, shorter=None) -> None:
     """New bones in an armature: [(its name, the bone it's in or None, where, how long, whether meshes move with it)]. joined: those that begin
-    where the one they're in ends."""
+    where the one they're in ends. For bones that are there already: under, {one: what it's to be in now}, and shorter, {one: how long it's to be}."""
     view = context.view_layer
     was, hidden = view.objects.active, armature.hide_get()
     armature.hide_set(False)
@@ -702,6 +702,10 @@ def grow(context, armature, bones, joined=()) -> None:
     bpy.ops.object.mode_set(mode="EDIT")
     try:
         edit = armature.data.edit_bones
+        for name in under or {}:   # (or it would go along as what it's joined to gets shorter)
+            edit[name].use_connect = False
+        for name, length in (shorter or {}).items():
+            edit[name].length = length
         for name, parent, place, length, deform in bones:
             bone = edit.new(name)
             at, turn, _ = place.decompose()
@@ -709,6 +713,9 @@ def grow(context, armature, bones, joined=()) -> None:
             bone.matrix = Matrix.LocRotScale(at, turn, None)
             bone.length, bone.parent, bone.use_deform = length, edit.get(parent) if parent else None, deform
             bone.use_connect = name in joined
+        for name, parent in (under or {}).items():
+            edit[name].parent = edit[parent]
+            edit[name].use_connect = name in joined
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
         view.objects.active = was
