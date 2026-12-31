@@ -783,6 +783,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool
             yield holding(lambda tell, stop: stop(), say("Putting it together"), (0.7, 0.7))
             with _Into(context, own):
                 text, maker, left_out = yield from _assemble(context, u, item, kits, own, avatar, merge, within, held_so, how)
+            yield holding(lambda tell, stop: stop(), say("Putting it together"), (0.88, 0.88))
             if watch.short(sum(_size_of(i) for i in bpy.data.images if i.as_pointer() not in was["images"] and not i.packed_file)):   # (they're kept in the file next)
                 raise Short(9, 10)
             missing = yield from _their_own(lib, product, held, u, called, whose, folder)
@@ -1277,7 +1278,7 @@ class Slow:
             self.work, self.job = self.begin(context), None
             s.bar = progressing.Bar(s.coming_in)
             if self.step(context, None, None):
-                self.away()
+                self.away(True)
                 return self.result
         except (Failed, contents.CantOpen) as e:
             self.away()
@@ -1310,10 +1311,10 @@ class Slow:
             bar.at(self.job.said, self.job.done, self.job.holding)
 
     @staticmethod
-    def away() -> None:
-        """Take its bar away."""
+    def away(done: bool = False) -> None:
+        """How far it's got needn't be shown any more. done: it's all in."""
         if session.state.bar is not None:
-            session.state.bar.over()
+            session.state.bar.over(done)
             session.state.bar = None
 
     def modal(self, context, event):
@@ -1331,7 +1332,7 @@ class Slow:
         try:
             if not self.step(context, answer, wrong):
                 return {"PASS_THROUGH"}
-            self.tidy(context)
+            self.tidy(context, self.result == {"FINISHED"})
             return self.result
         except contents.Stopped:
             self.report({"INFO"}, say("Stopped. Nothing was imported."))
@@ -1348,11 +1349,11 @@ class Slow:
         self.job.stopped, session.state.importing = True, False
         self.away()
 
-    def tidy(self, context) -> None:
-        """Take the timer and the bar away."""
+    def tidy(self, context, done: bool = False) -> None:
+        """Take the timer away, and what says how far it's got. done: it's all in."""
         session.state.importing = False
         context.window_manager.event_timer_remove(self.timer)
-        self.away()
+        self.away(done)
 
     def over(self, context, said):
         """It's done: say so. said: the words, or (the words, "WARNING")."""

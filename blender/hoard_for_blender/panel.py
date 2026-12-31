@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, seeing, sending, session, sketching, switching
+from . import contents, credits, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, seeing, sending, session, sketching, switching
 from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -496,9 +496,14 @@ def _under_way(layout, context, bar) -> None:
     """The import that's under way: what it is, how far it's got, and Stop (while it's held, only Esc is heard)."""
     box = layout.box()
     _wrapped(box, context, say("Importing {}").format(bar.name), "IMPORT", limit=2)
+    built = progressing.icon()
+    if built:
+        box.template_icon(icon_value=built, scale=min(_across(context), 7))
     row = box.row(align=True)
-    row.scale_y = 1.4
-    row.progress(factor=bar.part, text=f"{bar.percent}%")
+    if built:
+        row.label(text=f"{bar.percent}%", translate=False)
+    else:
+        row.progress(factor=bar.part, text=f"{bar.percent}%")
     sub = row.row(align=True)
     sub.enabled = not bar.waits
     sub.operator("hoard.stop", text="", icon="X")

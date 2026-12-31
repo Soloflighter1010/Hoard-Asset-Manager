@@ -3457,8 +3457,57 @@ def how_far_an_import_has_got():
     same(bar.stopped, True)
     bar.at("", 0.2)
     same(bar.part, parts[-1])
+    held = session.state.pictures[progressing.KEPT]   # (the tab's picture of it)
+    same((tuple(held.image_size), progressing.icon()), ((progressing.SIDE,) * 2, held.icon_id))
+    drawn = np.empty(progressing.SIDE ** 2 * 4, np.float32)
+    held.image_pixels_float.foreach_get(drawn)
+    built = importlib.import_module(f"{NAME}.mascot").picture(bar.part, progressing.SIDE, behind=progressing.CARD)
+    assert np.abs(drawn - built.ravel()).max() < 0.01, "as it's built by now"
     session.opened()   # (another file: whatever became of the import, its bar goes)
     same((session.state.bar, bar.drawn, bpy.ops.hoard.stop.poll()), (None, None, False))
+
+
+def a_mascot_is_built_and_comes_to_life():
+    """Instead of a bar: hollow and grey, its armature, its colours from its feet up, and, once it's all in, it opens its eyes, hops and waves; and goes."""
+    mascot, progressing = (importlib.import_module(f"{NAME}.{n}") for n in ("mascot", "progressing"))
+    side = 160
+
+    def of(colour, *how):
+        """How much of its picture is nearly that colour, and which rows that's in."""
+        dots = mascot.picture(how[0], side, *how[1:])
+        same((dots.shape, bool(np.isfinite(dots).all()), dots.min() >= 0, dots.max() <= 1.0001), ((side, side, 4), True, True, True))
+        there = (dots[..., 3] > 0.9) & (np.abs(dots[..., :3] - np.array(colour) / 255).max(axis=-1) < 0.06)
+        return int(there.sum()), np.where(there.any(axis=1))[0]
+    same([of(c, 0.0)[0] for c in (mascot.GOLD, mascot.DARK, mascot.BONE, mascot.PALE, mascot.NEW)], [0] * 5, "hollow and grey")
+    assert of(mascot.GREY, 0.0)[0] > 300
+    bones = [of(mascot.PALE, p)[0] + of(mascot.NEW, p)[0] for p in (0.05, 0.12, 0.2, 0.3, 0.4)]
+    same(bones, sorted(bones), "bone by bone")
+    assert bones[0] > 0 and of(mascot.GOLD, mascot.ARMATURE)[0] == 0, "it's all there before any colour is"
+    gold = [of(mascot.GOLD, p) for p in (0.55, 0.65, 0.75, 0.85, 0.95, 1.0)]
+    much, tops = [g[0] for g in gold], [g[1].max() for g in gold]
+    same((much, tops), (sorted(much), sorted(tops)), "higher and higher")
+    assert much[0] > 0 and much[-1] > side * side / 6
+    same([of(c, 1.0)[0] for c in (mascot.PALE, mascot.GREY)], [0, 0], "nothing of what's inside is seen")
+    # its eyes shut, then open; off the ground; and at rest again with its hand up
+    ink = [of(mascot.INK, 1.0, t)[0] for t in (0.0, 0.46, 1.6)]
+    assert ink[1] > 1.4 * ink[0] and of(mascot.DARK, 1.0, 0.46)[1].min() > of(mascot.DARK, 1.0, 1.6)[1].min() + 5, ink
+    hand = [mascot._wave(t)[1] for t in (-1.0, 0.0, 1.0, mascot.LASTS)]
+    assert abs(hand[0] - 15) < 0.1 and abs(hand[1] - 15) < 0.1 and hand[2] < 0 and abs(hand[3] - 15) < 0.1, hand
+    assert (mascot.picture(0.0, side, None, (0.2, 0.2, 0.2))[..., 3] > 0.999).all(), "on a card"
+    # with no window, or when it's stopped, it's gone at once; and another import doesn't wait for the last one's to go
+    bar = progressing.Bar("Kitsu.prefab")
+    bar.over(True)
+    same((bar.drawn, session.state.alive), (None, None))
+    bar = session.state.alive = progressing.Bar("Kitsu.prefab")
+    bar.asked = 1.0   # (as if it had been seen for long enough)
+    same((progressing._living(), bar.drawn, session.state.alive, progressing._living()), (None, None, None, None))
+    bar = session.state.alive = progressing.Bar("Kitsu.prefab")
+    other = progressing.Bar("Rusk.prefab")
+    same((bar.drawn, session.state.alive, other.drawn is not None), (None, None, True))
+    other.over()
+    bar = session.state.alive = progressing.Bar("Kitsu.prefab")
+    session.opened()
+    same((bar.drawn, session.state.alive), (None, None))
 
 
 def a_prefab_thats_stopped_leaves_nothing():
@@ -4632,7 +4681,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, a_menu_that_moves_bones_and_parts, a_menu_that_changes_materials, what_a_menu_sets_is_one_thing, parts_a_menu_brings_out,
           a_menu_leaves_whats_yours, every_kind_of_toggle, an_avatars_menus_open_and_close, a_toggled_material_goes_to_unity_by_its_name, a_props_own_menu, a_menu_too_big_to_keep, a_back_of_one_bone, a_held_bone_goes_as_far_as_what_holds_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
-          a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
+          a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_mascot_is_built_and_comes_to_life, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
