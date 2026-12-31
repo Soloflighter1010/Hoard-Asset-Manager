@@ -512,7 +512,7 @@ that was bent slightly the wrong way goes to its usual side.
 
 1. The ring at a hand: move it, and the arm follows.
 2. The ring at a foot, for the leg.
-3. The bones of the body: turn them to turn it.
+3. The bones of the body: turn them to turn it. The ring among them, at the chest, bends the back when you move it.
 4. Whether the body follows those.
 5. How much each limb follows its ring. An avatar with a tail has a row for it too.
 6. **IK** and **FK**, for each limb.

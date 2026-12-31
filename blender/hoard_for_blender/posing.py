@@ -506,7 +506,7 @@ def _set_reach(context, rig, forward: Vector) -> None:
         taken.add(names[-1])
     *bend, hold = names
     top = bones[controls[-1]]
-    tall = (bones[k["parts"][next(part for part in reversed(TRUNK) if part in k["parts"])][0]].head_local - bones[k["hold"]].head_local).length
+    tall = max((bones[k["parts"][next(part for part in reversed(TRUNK) if part in k["parts"])][0]].head_local - bones[k["hold"]].head_local).length, top.length)
     way = top.matrix_local.to_3x3() @ Vector((0, 1, 0))
     new = [(bone, inside, bones[control].matrix_local.copy(), bones[control].length, False) for bone, inside, control in zip(bend, (k["hold"], *bend), controls)]
     new.append((hold, k["hold"], _frame(top.tail_local.copy(), way, forward if forward.cross(way).length > 0.1 else way.orthogonal()), 0.1 * tall, False))

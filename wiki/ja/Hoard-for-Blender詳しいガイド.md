@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 1b3113b9cb07). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English e98c2b0f3f3f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -412,7 +412,7 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 
 1. 手の輪:動かすと、腕がついてきます。
 2. 足の輪は、脚を動かします。
-3. 体のボーン:回すと、体が回ります。
+3. 体のボーン:回すと、体が回ります。その中にある胸の輪は、動かすと背中が曲がります。
 4. 体がそのボーンについてくるかどうか。
 5. 腕や脚が、どれだけ輪についてくるか。しっぽのあるアバターには、しっぽの行もあります。
 6. 腕や脚ごとの **IK** と **FK**。
