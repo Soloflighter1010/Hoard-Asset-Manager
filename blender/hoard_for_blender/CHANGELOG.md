@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1
+
+- **Fixed: the card that shows how far an import has got turned gold** as it faded away.
+
 ## 0.15.0
 
 - **Fixed: a toggle that swaps a material left the part blank.** The other material now comes on with its pictures, colours too when another
