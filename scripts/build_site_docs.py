@@ -71,6 +71,12 @@ UI = {
            "edit": '이 페이지는 저장소의 <code>wiki/ko/</code> 폴더에서 쓰고, <a href="{wiki}">GitHub wiki</a>에도 있어요. '
                    'AI의 도움을 받아 <a href="{english}">영어판</a>에서 번역해서, 내용이 다르면 영어판이 맞는 정보예요. '
                    '<a href="{issue}">번역 수정</a>으로 알려 주세요.'},
+    "pt-BR": {"docs": "Documentação do Hoard", "skip": "Ir para o conteúdo", "search": "Buscar na documentação",
+              "none": "Nada na documentação corresponde a isso.", "pages": "Páginas da documentação", "toc": "Nesta página",
+              "anchor": "Link para esta seção",
+              "edit": 'Esta página é escrita na pasta <code>wiki/pt-BR/</code> do repositório e também está <a href="{wiki}">na wiki do '
+                      'GitHub</a>. Foi traduzida da <a href="{english}">versão em inglês</a> com a ajuda de IA: se as duas disserem coisas '
+                      'diferentes, vale a em inglês. Conte em <a href="{issue}">correção de tradução</a>.'},
 }
 for _code, _info in LANGS.items():
     UI[_code]["name"] = _info["name"]

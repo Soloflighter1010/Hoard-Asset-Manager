@@ -44,6 +44,13 @@ LANGS = {
                 f'이상한 번역을 찾으면 <a href="{ISSUE}">번역 수정</a>으로 알려 주세요.',
         "groups": {"Using Hoard": "Hoard 쓰기", "More": "더 보기", "Working on Hoard": "Hoard 개발(영어)"},
     },
+    "pt-BR": {
+        "name": "Português (Brasil)",
+        "home": "Início",
+        "note": "Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. "
+                f'Viu uma tradução estranha? Conte em <a href="{ISSUE}">correção de tradução</a>.',
+        "groups": {"Using Hoard": "Como usar o Hoard", "More": "Mais", "Working on Hoard": "Desenvolvimento do Hoard (em inglês)"},
+    },
 }
 
 FIRST = re.compile(r"\A<!-- Translated from (?P<page>[A-Za-z-]+) \(English (?P<blob>[0-9a-f]{12})\)\.[^\n]*-->\n"
