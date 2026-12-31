@@ -525,4 +525,4 @@ class Maker:
             tree.links.new(out, colour)
         else:
             colour.default_value = (*look["glow"], 1.0)
-        strength.default_value = min(look["strength"], 50.0)
+        strength.default_value = min(look["strength"], 50.0) * (look["left"] if look["glow_over"] else 1.0)   # (one that's vanished doesn't glow)

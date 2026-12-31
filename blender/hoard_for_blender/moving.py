@@ -11,6 +11,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 from .assembling import BACK, TURN, undone
 
+PLACED = "hoard_placed"          # on a part that's in nothing: how it was made bigger, and moved, as it came in
 MOVED = "hoard_moved_"           # on a pose bone, or a part, with a prefab's mark after it: which of its movers it is, where its animators had it last,
                                  # and what you've done to it since: (3 numbers, 4 and 3) each
 LEAST = 1e-5                     # something made nothing is this big: Blender can't work out what's on a bone that's nothing
@@ -158,24 +159,38 @@ def moved_by(said: dict, live, state: dict) -> list:
 
 def settle(said: dict, places: list, things: list, mark: str) -> None:
     """Put everything that's moved where its animators have it now. things: the pose bones and parts that may have one of these movers."""
-    nothing = {n for n, (_at, _turn, size) in enumerate(places) if all(abs(s) < 1e-4 for s in size)}
+    no_size = lambda place: all(abs(s) < 1e-4 for s in place[2])   # noqa: E731
+    nothing = {n for n, (place, own) in enumerate(zip(places, said["nodes"])) if no_size(place) and not no_size(own)}
     for thing in things:
         held = thing.get(MOVED + mark)
         if held is None or len(held) != 21 or not 0 <= int(held[0]) < len(said["movers"]):
             continue
         if isinstance(thing, bpy.types.Object) and nothing & set(said["movers"][int(held[0])][1]):
-            continue   # (a part that's made nothing is hidden, and stays as big as it was, to show when you like)
+            continue   # (a part that's made nothing is hidden, and stays as big as it was, to show when you like. One that's nothing to begin with isn't)
         last, since, now = tuple(held[1:11]), tuple(held[11:]), _parts(thing.matrix_basis)
         if not _near(now, _both(last, since)):   # (you've posed it since; and one whose pose you've cleared begins again)
             since = NOTHING if _near(now, NOTHING) else _since(now, last)
-        to = _parts(_where(said["movers"][int(held[0])], places))
+        to = _where(said["movers"][int(held[0])], places)
+        on = thing.get(PLACED) if isinstance(thing, bpy.types.Object) else None
+        to = _parts(_matrix(tuple(on)) @ to if on is not None and len(on) == 12 else to)
         if _near(to, last) and _near(now, _both(last, since)):
             continue
         thing.matrix_basis = _whole(_both(to, since))
         thing[MOVED + mark] = [held[0], *to, *since]
 
 
+def placed_by(ob, move: Matrix) -> None:
+    """A part that's in nothing was put somewhere else, or made bigger, as it came in: its movers go on from there."""
+    for name in [k for k in ob.keys() if k.startswith(MOVED)]:
+        held = ob[name]
+        if len(held) == 21:
+            ob[name] = [held[0], *_parts(move @ _whole(tuple(held[1:11]))), *held[11:]]
+            on = ob.get(PLACED)
+            ob[PLACED] = _rows(move @ _matrix(tuple(on)) if on is not None and len(on) == 12 else move)
+
+
 def things_of(holder, holder_of) -> list:
-    """The pose bones and parts of an avatar. holder_of(an object): the one that has the toggles it's part of."""
-    mine = [ob for ob in bpy.data.objects if holder_of(ob) == holder]
+    """The pose bones and parts of an avatar, and those that are in nothing (a prop's: what's marked on each says whose it is). holder_of(an
+    object): the one that has the toggles it's part of."""
+    mine = [ob for ob in bpy.data.objects if holder_of(ob) in (holder, None)]
     return [*(bone for ob in mine if ob.type == "ARMATURE" for bone in ob.pose.bones), *mine]

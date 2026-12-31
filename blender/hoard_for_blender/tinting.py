@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import contextmanager
 
 import bpy
 
@@ -57,6 +58,33 @@ def _said(look: dict) -> str:
     return hashlib.sha256(json.dumps(look, sort_keys=True).encode()).hexdigest()[:20]
 
 
+def own(ob, slot: int):
+    """The material a mesh has on one of its slots, or the one that's a copy of; None when there's no such slot."""
+    now = ob.material_slots[slot].material if 0 <= slot < len(ob.material_slots) else None
+    return now[OF] if now is not None and isinstance(now.get(OF), bpy.types.Material) else now
+
+
+def put_on(ob, slot: int, m) -> None:
+    """Put a material on one of a mesh's slots: this one's only, when another object is of the same mesh."""
+    held = ob.material_slots[slot]
+    if held.link == "DATA" and ob.data.users > 1:
+        held.link = "OBJECT"
+    held.material = m
+
+
+@contextmanager
+def as_they_are(objects):
+    """While it's open, these have their own materials, not the copies its toggles have put on: Unity, which has the toggles, finds those by name."""
+    held = [(ob, n, slot.material) for ob in objects for n, slot in enumerate(ob.material_slots) if slot.material is not None and own(ob, n) != slot.material]
+    try:
+        for ob, n, _ in held:
+            ob.material_slots[n].material = own(ob, n)
+        yield
+    finally:
+        for ob, n, was in held:
+            ob.material_slots[n].material = was
+
+
 def settle(said: dict, told: dict, parts: list, mark: str, keeper) -> None:
     """Have each mesh's materials look as its animators tell them now. told: {which mesh: {a setting: its value}}. parts: [(which mesh, one of it)]."""
     copies = {(m[OF], m[SAID]): m for m in bpy.data.materials if isinstance(m.get(OF), bpy.types.Material) and SAID in m and m.library is None}
@@ -66,11 +94,10 @@ def settle(said: dict, told: dict, parts: list, mark: str, keeper) -> None:
         slots.setdefault(int(mesh), []).append(int(slot))
     for mesh, ob in parts:
         for slot in slots.get(mesh, ()):
-            now = ob.material_slots[slot].material if slot < len(ob.material_slots) else None
-            if now is None:
+            mine = own(ob, slot)
+            if mine is None:
                 continue
-            own = now[OF] if isinstance(now.get(OF), bpy.types.Material) else now
-            at = own.get(LOOK + mark)
+            now, at = ob.material_slots[slot].material, mine.get(LOOK + mark)
             if not isinstance(at, int) or not 0 <= at < len(said["materials"]):   # (one you've put on it)
                 continue
             props = {str(k): float(v) for k, v in {**said["told"].get(str(mesh), {}), **told.get(mesh, {})}.items()}
@@ -79,15 +106,15 @@ def settle(said: dict, told: dict, parts: list, mark: str, keeper) -> None:
                 m = unitymaterials.from_kept(said["materials"][at])
                 look = unitymaterials.look(unitymaterials.told(m, props))
                 looks[key] = look if look != unitymaterials.look(m) else None
-            want, look = own, looks[key]
+            want, look = mine, looks[key]
             if look is not None:
-                want = copies.get((own, _said(look)))
+                want = copies.get((mine, _said(look)))
                 if want is None:
                     maker = maker or _maker(said, keeper)
-                    want = copies[(own, _said(look))] = maker.make(look)
-                    want.name, want[OF], want[SAID] = f"{own.name[:50]} (toggled)", own, _said(look)
+                    want = copies[(mine, _said(look))] = maker.make(look)
+                    want.name, want[OF], want[SAID] = f"{mine.name[:50]} (toggled)", mine, _said(look)
             if want != now:
-                ob.material_slots[slot].material = want
+                put_on(ob, slot, want)
                 left.add(now)
     for m in left:   # (a copy nothing has any more: it's made again when it's needed)
         if OF in m and not m.users:

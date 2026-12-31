@@ -23,9 +23,11 @@ MAX_PASSES = 40                  # of all its layers: some work a value out for 
 MAX_TREES = 40                   # blend trees inside each other
 MAX_PARTS = 200_000              # animations blended for one avatar
 _SLOT = re.compile(r"m_Materials\.Array\.data\[(\d{1,3})\]")   # a field of a renderer that names one of its materials
+MAX_BETWEEN = 24                 # places along a slider that are looked at, but for its ends
 MAX_KEPT = 24 << 20              # of an avatar's animators kept with it, packed: past this they aren't, and its switches are as they were worked out
 WRONG = (TypeError, ValueError, AttributeError, KeyError, Unreadable, RecursionError)
 CLIP, CONTROLLER, SCRIPT, TREE, STEP, STATE, MACHINE = 74, 91, 114, 206, 1101, 1102, 1107
+ENTRY = 1109                     # (the way into a layer, or a part of one)
 ANIMATOR = 95                    # (an animation that sets one of the animator's own values)
 TRANSFORM = 4                    # (one that moves, turns or sizes a part)
 AT, TURN, SIZE, ANGLES = "m_LocalPosition", "m_LocalRotation", "m_LocalScale", "localEulerAnglesRaw"   # what it sets of it, as Unity calls them
@@ -237,7 +239,7 @@ class _Animator:
     def enter(self, machine: Thing, deep: int = 0) -> Thing | None:
         """The state a layer, or a part of one, begins in."""
         for t in dicts(machine.fields.get("m_EntryTransitions")):
-            step = self.find(t, 1109)
+            step = self.find(t, ENTRY)
             if step is not None and self.holds(step.fields, True):
                 return self.arrive(step.fields, machine, deep)
         return self.find(machine.fields.get("m_DefaultState"), STATE)
@@ -388,6 +390,7 @@ class Live:
         self.files, self.fx, self.shared = files, fx, shared
         self.settled: dict[tuple, Said] = {}   # {(which of them, its settings): what it sets}
         self.known: dict[str, set[str]] = {}    # {a controller's GUID: the settings it has}
+        self.asked: dict[str, dict[str, set[float]]] = {}   # {a controller's GUID: what asks() found}
         self.more: dict = {}                    # (what's kept with it: numbers and words only)
 
         def read(guid: str, limit: int) -> bytes | None:
@@ -402,13 +405,20 @@ class Live:
 
     def set(self, state: dict[int, dict[str, float]], param: str, value: float, whose: int) -> None:
         """Change one setting, as the menu of whose does: its own, or the avatar's when it shares it."""
+        state.setdefault(self.place(param, whose), {})[param] = value
+
+    def place(self, param: str, whose: int) -> int:
+        """Whose a setting of one of them really is: the avatar's (0), when it's one it shares."""
         mine = self.shared.get(whose, set())
-        state.setdefault(0 if not whose or "*" in mine or param in mine else whose, {})[param] = value
+        return 0 if not whose or "*" in mine or param in mine else whose
+
+    def given(self, state: dict[int, dict[str, float]], own: dict[str, float], whose: int) -> dict[str, float]:
+        """What the settings of one of its animators are: own as it begins, the avatar's where it shares them, and those only it has."""
+        return {**own, **{k: v for k, v in state.get(0, {}).items() if not self.place(k, whose)}, **(state.get(whose, {}) if whose else {})}
 
     def value(self, state: dict[int, dict[str, float]], param: str, whose: int) -> float:
         """What one setting is."""
-        mine = self.shared.get(whose, set())
-        where = 0 if not whose or "*" in mine or param in mine else whose
+        where = self.place(param, whose)
         if param in state.get(where, {}):
             return state[where][param]
         held = [own for _guid, own, w in self.fx if w == whose and param in own]
@@ -431,7 +441,7 @@ class Live:
             if guid not in self.known:
                 self.known[guid] = set(self.defaults(guid))
             # (only the settings it has: one it hasn't can't change what it does, nor make it settle again)
-            given = {k: v for k, v in {**own, **state.get(0, {}), **(state.get(whose, {}) if whose else {})}.items() if k in self.known[guid]}
+            given = {k: v for k, v in self.given(state, own, whose).items() if k in self.known[guid]}
             seen = (n, tuple(sorted(given.items())))
             if seen not in self.settled:   # (one whose settings haven't changed settles as it did)
                 if len(self.settled) > 256:
@@ -444,10 +454,10 @@ class Live:
         return out
 
     def seen(self, state: dict, where, shown=lambda show: True, key=lambda part, name: 0.0, size=lambda show: (1.0, 1.0, 1.0),
-             props: dict | None = None, swaps: dict | None = None) -> tuple[dict, dict]:
+             props: dict | None = None, swaps: dict | None = None, setting=lambda part, name: 0.0) -> tuple[dict, dict]:
         """({what's shown: whether}, {(what has a shape key, its name): 0 to 100}), with the settings as state has them. where(which of the
-        animators, a path) is (what a path's object is, to show; to set shape keys on), either None. shown, key and size: how each is with
-        no animator (for what's set by part). props, when given, gets what they tell its materials: {(what has a mesh, a property): value};
+        animators, a path) is (what a path's object is, to show; to set shape keys on), either None. shown, key, size and setting (of its
+        materials): how each is with no animator (for what's set by part). props, when given, gets what they tell its materials: {(what has a mesh, a property): value};
         and swaps the materials they put on it: {(what has a mesh, which of its materials): (a GUID, a number)}."""
         seen, keyed, sizes = {}, {}, {}
         for n, said in enumerate(self.said(state)):
@@ -461,7 +471,7 @@ class Live:
                     name = field[11:]
                     keyed[(part, name)] = value + (1 - share) * keyed.get((part, name), key(part, name))
                 elif field.startswith("material.") and part is not None and props is not None:
-                    props[(part, field[9:])] = value + (1 - share) * props.get((part, field[9:]), 0.0)
+                    props[(part, field[9:])] = value + (1 - share) * props.get((part, field[9:]), setting(part, field[9:]))
             for (path, field), to in said.swaps.items() if swaps is not None else ():
                 _show, part = where(n, path)
                 slot = _SLOT.fullmatch(field)
@@ -493,6 +503,48 @@ class Live:
         for held in out.values():
             long = math.sqrt(sum(v * v for v in held[1]))
             held[1] = [v / long for v in held[1]] if long > 1e-6 else [0.0, 0.0, 0.0, 1.0]
+        return out
+
+    def between(self, param: str, whose: int, low: float) -> list[float]:
+        """Where a slider can do something else than at its ends (low and 1): at each value its animators ask it for, and half way from one to
+        the next. Nowhere for most of them, that go evenly from one end to the other."""
+        at = {v for guid, _own, w in self.fx if self.place(param, w) == self.place(param, whose) for v in self.asks(guid).get(param, ())}
+        inside = {round(v, 4) for v in at if low < v < 1 and abs(v) > 1e-4}
+        if not inside:
+            return []
+        line = sorted({low, 0.0, *inside, 1.0})
+        out = sorted({*inside, *((a + b) / 2 for a, b in zip(line, line[1:]))})
+        return out if len(out) <= MAX_BETWEEN else [out[n * len(out) // MAX_BETWEEN] for n in range(MAX_BETWEEN)]
+
+    def asks(self, guid: str) -> dict[str, set[float]]:
+        """{one of a controller's settings: the values at which it does another thing}: read once."""
+        if guid in self.asked:
+            return self.asked[guid]
+        out: dict[str, set[float]] = {}
+        self.asked[guid] = out
+        self.reader.stop()
+        try:
+            animator = _Animator(self.reader, guid, {})
+        except WRONG:
+            return out
+        for thing in list(self.reader.things(animator.guid).values()):
+            f = thing.fields
+            if thing.kind in (STEP, ENTRY):
+                for c in dicts(f.get("m_Conditions")):
+                    if whole(c.get("m_ConditionMode")) > 2:   # (more or less than, or just that)
+                        out.setdefault(text(c.get("m_ConditionEvent")), set()).add(num(c.get("m_EventTreshold")))
+            elif thing.kind == TREE and whole(f.get("m_BlendType")) == 0:
+                out.setdefault(text(f.get("m_BlendParameter")), set()).update(num(c.get("m_Threshold")) for c in dicts(f.get("m_Childs")))
+            elif thing.kind == TREE and whole(f.get("m_BlendType")) != 4:
+                spots = [c["m_Position"] for c in dicts(f.get("m_Childs")) if isinstance(c.get("m_Position"), dict)]
+                for axis, by in (("x", "m_BlendParameter"), ("y", "m_BlendParameterY")):
+                    out.setdefault(text(f.get(by)), set()).update(num(s.get(axis)) for s in spots)
+            elif thing.kind == STATE and str(f.get("m_TimeParameterActive")) == "1":   # (as far through an animation as it is)
+                g, number = pointer(f.get("m_Motion"))
+                g, number = animator.instead.get((g, number), (g, number))
+                clip = self.reader.clip(g or animator.guid, number) if number else None
+                if clip is not None and clip.length > 0:
+                    out.setdefault(text(f.get("m_TimeParameter")), set()).update(t / clip.length for keys in clip.curves.values() for t, _ in keys)
         return out
 
     def worn(self) -> set[tuple[str, str, tuple[str, int]]]:
@@ -534,7 +586,10 @@ class Live:
         """All of it as text, small, to keep, with more ({anything that goes with it}): or "" when that's more than MAX_KEPT."""
         said = {"files": {g: base64.b64encode(data).decode() for g, data in self.used().items()},
                 "fx": [[g, own, whose] for g, own, whose in self.fx], "shared": {str(k): sorted(v) for k, v in self.shared.items()}, "more": self.more}
-        out = base64.b64encode(zlib.compress(json.dumps(said).encode(), 9)).decode()
+        held = json.dumps(said).encode()
+        if len(held) > MAX_KEPT * 8:   # (unpack() reads no more)
+            return ""
+        out = base64.b64encode(zlib.compress(held, 9)).decode()
         return out if len(out) <= MAX_KEPT else ""
 
     @classmethod

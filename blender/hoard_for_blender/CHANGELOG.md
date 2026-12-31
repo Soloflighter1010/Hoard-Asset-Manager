@@ -8,7 +8,7 @@
   glow, matcaps, transparency and how far it's dissolved, put another material on a part, and leave out tiles of a UV map.
 - **What you've done yourself is kept.** Pose a bone, and a slider that moves it goes on from there. Change a material, and it's as you left
   it once the toggle is off.
-- **It says how much of a menu has nothing to show in Blender,** such as sounds, or a camera's own controls.
+- **It says how much of a menu can't be shown in Blender,** such as sounds, or a camera's own controls.
 - **Bend the back by the chest.** An avatar's pose controls have a ring at its chest: move it, and the back bends from the hips up, the head
   and shoulders with it. You can still turn each bone of the body on top. For an avatar that has its controls already, choose **Add the Rest
   of Its Controls**.

@@ -21,7 +21,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 from mathutils import Matrix
 
-from . import assembling, constraining, contents, library, lighting, materials, memory, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, lighting, materials, memory, moving, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
 from .shared import fbxparts
 from .words import say
 
@@ -312,6 +312,7 @@ def place(context, objects: list, how: preparing.Settings) -> None:
     for ob in objects:
         if ob.parent is None:
             ob.matrix_world = move @ ob.matrix_world
+            moving.placed_by(ob, move)
 
 
 def shown_all(work, dressed) -> None:

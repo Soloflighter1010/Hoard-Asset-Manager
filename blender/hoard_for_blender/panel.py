@@ -899,7 +899,7 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
             op.prefab, op.toggle, op.on = prefab, toggle, not on
         beyond = switching.beyond(str(holder.get(switching.HELD)))
         if beyond:
-            _wrapped(layout, context, say("More in its VRChat menu, with nothing to show in Blender: {}.").format(beyond), "INFO")
+            _wrapped(layout, context, say("More in its VRChat menu that Hoard can't show in Blender: {}.").format(beyond), "INFO")
         if len(many) > MOST_TOGGLES:
             layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
 

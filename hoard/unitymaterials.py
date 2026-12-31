@@ -167,6 +167,20 @@ def told(m: Material, props: dict[str, float]) -> Material:
     return out
 
 
+def value_of(m: Material, given: str) -> float | None:
+    """What a material has a setting at, as an animation names it (told()), or None when it doesn't say."""
+    name, part = setting_of(m, given)
+    if not name:
+        name, _, part = given.partition(".")
+    if not part:
+        return m.floats.get(name)
+    at = max("rgba".find(part), "xyzw".find(part))
+    if name in m.colours:
+        return m.colours[name][at] if at >= 0 else None
+    picture = m.pictures.get(name[:-3]) if name.endswith("_ST") else None
+    return [*picture["scale"], *picture["offset"]][at] if picture and at >= 0 else None
+
+
 def kept(m: Material) -> dict:
     """What look() and told() need of a material, to keep as text: from_kept() is the way back."""
     only = {n: v for n, v in m.tags.items() if n == "thry_rename_suffix" or v == "2" and n.endswith("Animated") and COUNTS.fullmatch(n[:-8])}

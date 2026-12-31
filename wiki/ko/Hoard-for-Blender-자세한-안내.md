@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English e98c2b0f3f3f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English b041d4f4f255). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -393,7 +393,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 
 - **본은 아바타의 애니메이터대로 시작해요.** 모델 안에서의 위치와 다를 수 있어요. 꼬리가 처음부터 올라가 있기도 해요.
 - **걷거나 앉을 때 움직이는 본**(팔, 다리, 척추, 머리)은 크기만 바뀌어요. VRChat에서도 그 방향은 걷는 동작이 정하기 때문이에요.
-- **VRChat 메뉴 중 Blender에 보여 줄 것이 없는 것**은 나머지의 수예요. 소리, 카메라나 화면에만 나오는 이펙트, 헤드셋의 페이스 트래킹을 켜기만 하는 것 등이에요. 페이스 트래킹의 셰이프 키는 메시에 들어 있으니 직접 움직일 수 있어요.
+- **VRChat 메뉴 중 Blender에서 보여 줄 수 없는 것**은 나머지의 수예요. 소리, 카메라나 화면에만 나오는 이펙트, 헤드셋의 페이스 트래킹을 켜기만 하는 것 등이에요. 페이스 트래킹의 셰이프 키는 메시에 들어 있으니 직접 움직일 수 있어요. 애니메이터가 너무 커서 파일에 담을 수 없는 아바타는 보이기, 숨기기와 셰이프 키 토글만 쓸 수 있고, 나머지도 여기에 세요.
 - [가져오기 설정](#가져오기-설정)에서 **Unity 머티리얼도 함께**를 끄면, 토글이 머티리얼을 바꾸지 않아요.
 
 ## 포즈 컨트롤
@@ -882,7 +882,7 @@ Hoard 전체의 [문제 해결](문제-해결)을 보세요. 거기서 **문제 
 
 ### VRChat 아바타의 메뉴를 전부 가져올 수 있나요?
 
-메뉴의 토글, 버튼, 슬라이더, 퍼펫과 VRCFury 토글은 [토글](#토글)에 나와요. Blender에 보여 줄 것이 없는 것은 나오지 않고, 그 수가 패널에 나와요.
+메뉴의 토글, 버튼, 슬라이더, 퍼펫과 VRCFury 토글은 [토글](#토글)에 나와요. Blender에서 보여 줄 수 없는 것은 나오지 않고, 그 수가 패널에 나와요.
 
 ### `.blend` 파일을 링크할 수 없는 이유는요?
 

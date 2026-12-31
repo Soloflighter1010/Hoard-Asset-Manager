@@ -23,7 +23,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 from .animated import curves
 from .assembling import free_name, gather, grow, undone
-from .constraining import HELPER
+from .constraining import HELPER, HOLDS
 from .contents import LONGEST_NAME
 from .shared import dressing
 
@@ -669,7 +669,7 @@ def _begun(bend: list, turns: list) -> None:
     """What a tail is bent from: each of its bones turned so. A straight one a little, its middle up and back, so that Blender's IK can bend it."""
     ways = [bone.bone.matrix_local.to_quaternion() for bone in bend]
     joints = [((a.inverted() @ b) @ turn @ Vector((0, 1, 0))).angle(Vector((0, 1, 0)), 0.0) for a, b, turn in zip(ways, ways[1:], turns[1:])]
-    if max(joints) < CURL:
+    if max(joints, default=CURL) < CURL:   # (one alone has nothing to bend at)
         turns = [turn @ Quaternion((0, 0, 1), CURL if n else -CURL * (len(bend) - 1) / 2) for n, turn in enumerate(turns)]
     for bone, turn in zip(bend, turns):
         bone.rotation_quaternion = turn
@@ -883,9 +883,10 @@ def _turned(context, stand: list, keyed: bool = False, moved=()) -> None:
         bone.scale = size
         if bone.name not in moved:
             bone.location = at
-        if any(c.type == "COPY_TRANSFORMS" and c.mix_mode == "AFTER_FULL" and not c.mute for c in bone.constraints):   # (one an avatar's own constraint moves on from there)
+        if any(c.name.startswith(HOLDS) and not c.mute for c in bone.constraints):   # (one an avatar's own constraint moves on from there)
             context.view_layer.update()
-            bone.matrix = there @ undone(bone.matrix) @ there
+            turn, went = there.to_quaternion(), bone.matrix.copy()
+            bone.matrix = Matrix.LocRotScale(2 * there.translation - went.translation, turn @ went.to_quaternion().inverted() @ turn, there.to_scale())
             bone.scale = size
             if bone.name not in moved:
                 bone.location = at

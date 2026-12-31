@@ -222,7 +222,7 @@ hides what it does in VRChat, and sets the same shape keys, so the body under a 
 - A two-axis puppet is a slider for each way it moves. Toggles can swap a part's material, or leave out tiles of a Poiyomi or lilToon
   material's UV map.
 - They also resize, move and turn bones and parts, and change a material's colours, glow, matcaps and transparency (0.13.0). Your own pose
-  and your own changes to a material are kept. What has nothing to show in Blender is counted below them.
+  and your own changes to a material are kept. What can't be shown in Blender is counted below them.
 
 ### Pose controls
 

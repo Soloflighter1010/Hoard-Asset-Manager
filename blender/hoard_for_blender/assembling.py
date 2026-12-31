@@ -398,7 +398,7 @@ class Assembler:
         self.begin()
         for node, cut in self.dressed.cut.items():
             if node in self.made:
-                self.trim(self.made[node], cut)
+                self.trim(self.made[node], cut, node in getattr(self.dressed.live, "tilings", ()))
         for ob in self.hidden:
             ob.hide_render = True
             ob.hide_set(True)
@@ -611,18 +611,18 @@ class Assembler:
         first = self.dressed.from_switches
         for node, name, value in self.dressed.keys[:first]:
             self.past.update(press(whose(node), name, value))
-        for switch in self.dressed.switches:   # (as they are with all its toggles off, to go back to)
-            for node, name, _ in switch.keys:
-                for ob in whose(node):
-                    key = shaping.find(ob, name)
-                    if key is not None:
-                        self.rested.setdefault((ob, name), shaping.weight(ob, key))
+        for node, name in (*((node, name) for switch in self.dressed.switches for node, name, _ in switch.keys), *self.dressed.watched):
+            for ob in whose(node):   # (as they are with all its toggles off, to go back to)
+                key = shaping.find(ob, name)
+                if key is not None:
+                    self.rested.setdefault((ob, name), shaping.weight(ob, key))
         for node, name, value in self.dressed.keys[first:]:
             self.past.update(press(whose(node), name, value))
 
-    def trim(self, ob, cut: list) -> None:
-        """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them."""
-        if trimmed(ob, cut, first=True):
+    def trim(self, ob, cut: list, switched: bool = False) -> None:
+        """Leave out the parts of a mesh its shader doesn't draw: a Mask, so they're there when you want them. switched: its toggles can bring them
+        back, so it isn't hidden, though none of it is left."""
+        if trimmed(ob, cut, first=not switched) and not switched:
             self.hidden.add(ob)
 
     def follow(self) -> None:

@@ -490,8 +490,9 @@ something with another on is listed too. A two-axis puppet is a slider for each 
 
 - **Bones begin as the avatar's animators have them,** not as they lie in its model: a tail may already be up.
 - **A walking or sitting avatar's own bones** (arms, legs, spine, head) are only resized, as in VRChat its walking decides how they turn.
-- **More in its VRChat menu, with nothing to show in Blender** counts the rest: sounds, effects that only a camera or a screen shows, or what
-  only switches a headset's face tracking on. The shape keys of face tracking are on the mesh, for you to set.
+- **More in its VRChat menu that Hoard can't show in Blender** counts the rest: sounds, effects that only a camera or a screen shows, or what
+  only switches a headset's face tracking on. The shape keys of face tracking are on the mesh, for you to set. An avatar whose animators are
+  too large to keep in your file has only the toggles that show, hide or set shape keys, and the others are counted here too.
 - Untick **With Unity's materials** in the [import settings](#import-settings), and toggles leave materials alone.
 
 ## Pose controls
@@ -1088,8 +1089,8 @@ animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
-Its menu's toggles, buttons, sliders and puppets, and its VRCFury toggles, are under [Toggles](#toggles). Those with nothing to show in
-Blender aren't listed, and the panel says how many there are.
+Its menu's toggles, buttons, sliders and puppets, and its VRCFury toggles, are under [Toggles](#toggles). Those that can't be
+shown in Blender aren't listed, and the panel says how many there are.
 
 ### Why can't I link a `.blend` file?
 

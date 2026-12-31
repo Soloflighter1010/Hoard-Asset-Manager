@@ -84,6 +84,7 @@ class Kept:
         self.worn = worn or {}   # {a node with a mesh: {which of its materials: [what it has before its animators, or None; each they can put on it]}}
         self.tinted: dict = {}   # {a node with a mesh: [which of its materials]}: those with settings an animation tells
         self.told: dict = {}     # {a node with a mesh: what else its materials are told, before the animators}
+        self.settings: dict = {}   # {(a node with a mesh, a setting of its materials an animation tells): what it is before them, when that's not 0}
         self.materials: dict = {}   # {a GUID: that material (unitymaterials.Material)}, for each of tinted's, and those they can put on it
         self.pictures: list = []   # [(a GUID, whether it's numbers, not colours)]: the pictures those need, with the menu's switches on
         self.moved: dict = {}    # {what they move, turn or size: whether they only size it (a body's own bones are its body's to move)}
@@ -148,6 +149,7 @@ class _Begins:
         self.sizes: dict[Node, list[float]] = {}                # {a part an animation sizes: how big, across, up and along}
         self._carries: set[Node] | None = None
         self.humans = set(out.human.values())                   # (the bones of its body)
+        self.settings_: dict[tuple[Node, str], float] = {}      # {(a mesh, a setting of its materials): what those have it at}
         self.wholes: dict[str, unitymaterials.Material | None] = {}   # {a GUID: that material, with what it takes from those it's a variant of}
         self.pictures: dict[tuple[str, bool], None] = {}        # the pictures its materials need with the menu's switches on (Kept.pictures)
 
@@ -319,9 +321,13 @@ class _Begins:
         for _base, _guid, _own, whose in todo:
             self.whose.setdefault(whose, len(self.whose))
         self.live = animators.Live({}, [], {n: self.global_.get(c, set()) for c, n in self.whose.items() if n}, self.files.data, self.reader.stop)
+        for _base, _guid, own, whose in todo:   # (a setting one of them shares is the whole avatar's, as that has it, where the avatar's list doesn't say)
+            for name, value in own.items():
+                if not self.live.place(name, self.whose[whose]):
+                    self.values.setdefault(name, value)
         for base, guid, own, whose in todo:
             try:
-                said = self.reader.begins(guid, {**own, **self.values}) if guid and base is not None else animators.Said()
+                said = self.reader.begins(guid, self.live.given({0: self.values}, own, self.whose[whose])) if guid and base is not None else animators.Said()
             except WRONG:
                 continue
             if guid and base is not None:
@@ -352,10 +358,10 @@ class _Begins:
                 return
             out.keys.append((node, name, now))
         elif field.startswith("material.") and node.mesh:
-            held = self.set.setdefault(node, {})
-            held[field[9:]] = value + (1 - share) * held.get(field[9:], 0.0)
+            held, name = self.set.setdefault(node, {}), field[9:]
+            held[name] = value + (1 - share) * (held[name] if name in held else self.setting(node, name))
             if not animated and self.live is not None:   # (a toggle of VRCFury's own that begins on, after the animators: what a press goes by too)
-                self.given.setdefault(node, {})[field[9:]] = held[field[9:]]
+                self.given.setdefault(node, {})[name] = held[name]
 
     def key(self, node: Node, name: str, upto: int | None = None) -> float:
         """What a shape key is set to, 0 to 100: by the first upto of the keys set, or all of them."""
@@ -401,17 +407,13 @@ class _Begins:
             self.reader.stop()
             now = self.live.value(state, param, whose)
             slider = kind in (RADIAL, TWO_AXIS)
-            on = self.seen(self.changed(state, param, 1.0 if slider else value, whose))
-            off = plain if abs(now) < 1e-6 else self.seen(self.changed(state, param, 0.0, whose))
-            if kind == TWO_AXIS and not self.differs(on, off):   # (one that only does something the other way)
-                on = self.seen(self.changed(state, param, -1.0, whose))
-            shows = [(node, shown) for node, shown in on.shows.items() if shown != off.shows.get(node, self.before[0].get(node, node.shows))]
-            keys = [(node, key, v) for (node, key), v in on.keys.items() if abs(v - off.keys.get((node, key), self.key(node, key, self.before[1]))) > 0.01]
-            cuts = [(node, t["slot"], sorted(was)) for node, t, was, now in self.cuts(on, off) if was != now]
-            swaps = [(node, slot, to) for (node, slot), to in on.swaps.items() if to != off.swaps.get((node, slot), self.worn(node, slot))]
-            tints, moves = self.tints(on, off), self.apart(on, off)
             if name in taken:
                 continue
+            # (a slider can do one thing at its one end, another at the other, and others in between: an outfit picker, say)
+            low = -1.0 if kind == TWO_AXIS else 0.0
+            tried = [1.0, *([low] if low else []), *self.live.between(param, whose, low)] if slider else [value]
+            off = plain if abs(now) < 1e-6 else self.seen(self.changed(state, param, 0.0, whose))
+            shows, keys, cuts, swaps, tints, moves = self.does([self.seen(self.changed(state, param, v, whose)) for v in tried], off)
             if not (shows or keys or cuts or swaps or tints or moves):
                 alone.append((name, param, value, whose, kind))
                 continue
@@ -419,7 +421,7 @@ class _Begins:
             setting = (param, value, whose)
             if slider:   # (a slider changes nothing as the avatar begins: the animators have it as it is)
                 self.out.switches.append(Switch(name, abs(now) > 0, shows, keys, setting=(param, now, whose), slider=True, cuts=cuts, swaps=swaps))
-                self.out.switches[-1].low = -1.0 if kind == TWO_AXIS else 0.0
+                self.out.switches[-1].low = low
                 self.out.switches[-1].tints, self.out.switches[-1].moves = tints, moves
                 slid += [node for node, _ in shows]
                 continue
@@ -439,12 +441,26 @@ class _Begins:
             self.out.rest.setdefault(node, plain.shows.get(node, self.before[0].get(node, node.shows)))
         self.keep(state)
 
-    def differs(self, on: _Seen, off: _Seen) -> bool:
-        """Does on show, hide or set anything off doesn't?"""
-        return any(v != off.shows.get(node, self.before[0].get(node, node.shows)) for node, v in on.shows.items()) or \
-            any(abs(v - off.keys.get(k, self.key(k[0], k[1], self.before[1]))) > 0.01 for k, v in on.keys.items()) or \
-            any(was != now for _n, _t, was, now in self.cuts(on, off)) or any(to != off.swaps.get(k, self.worn(*k)) for k, to in on.swaps.items()) or \
-            bool(self.tints(on, off) or self.apart(on, off))
+    def does(self, ons: list[_Seen], off: _Seen) -> tuple[list, list, list, list, list, list]:
+        """What a switch changes against off, by any of ons (it on; or a slider at one place and another), as Switch has it: (shows, keys, cuts,
+        swaps, tints, moves). Of what's changed by several, as the first has it."""
+        shows, keys, cuts, swaps, tints, moves = {}, {}, {}, {}, {}, {}
+        shown = lambda seen, node: seen.shows.get(node, self.before[0].get(node, node.shows))   # noqa: E731
+        key = lambda seen, k: seen.keys[k] if k in seen.keys else self.key(*k, self.before[1])   # noqa: E731
+        for on in ons:   # (what off has and on says nothing of is as it is with no animator)
+            shows.update({node: shown(on, node) for node in (*on.shows, *off.shows) if node not in shows and shown(on, node) != shown(off, node)})
+            # (nor is a shape key the prefab itself sets changed by one that says nothing of it)
+            keys.update({k: key(on, k) for k in (*on.keys, *(k for k in off.keys if self.own(*k) is None)) if k not in keys and abs(key(on, k) - key(off, k)) > 0.01})
+            for node, t, was, now in self.cuts(on, off):
+                if was != now:
+                    cuts.setdefault((node, t["slot"]), sorted(was))
+            for k in (*on.swaps, *off.swaps):
+                to = on.swaps.get(k, self.worn(*k))
+                if to != off.swaps.get(k, self.worn(*k)) and to is not None:
+                    swaps.setdefault(k, to)
+            tints.update(dict.fromkeys(self.tints(on, off)))
+            moves.update(dict.fromkeys(self.apart(on, off)))
+        return list(shows.items()), [(*k, v) for k, v in keys.items()], [(*k, v) for k, v in cuts.items()], [(*k, v) for k, v in swaps.items()], list(tints), list(moves)
 
     def together(self, state: dict, plain: _Seen, items: list, alone: list, taken: set) -> None:
         """The toggles and buttons that change nothing by themselves, but something with the others on (one that adds a part to an outfit
@@ -460,18 +476,15 @@ class _Begins:
             if kind in (RADIAL, TWO_AXIS) or name in taken:
                 continue
             on, off = self.seen(self.changed(everything, param, value, whose)), self.seen(self.changed(everything, param, 0.0, whose))
-            shown = [node for node, v in on.shows.items() if v != off.shows.get(node, self.before[0].get(node, node.shows))] + \
-                    [node for node, v in off.shows.items() if node not in on.shows and v != self.before[0].get(node, node.shows)]
-            keyed = [(node, key) for (node, key), v in on.keys.items() if abs(v - off.keys.get((node, key), self.key(node, key, self.before[1]))) > 0.01]
-            cut = [node for node, _t, was, now in self.cuts(on, off) if was != now]
-            worn = [node for (node, slot), to in on.swaps.items() if to != off.swaps.get((node, slot), self.worn(node, slot))]
-            if not (shown or keyed or cut or worn or self.tints(on, off) or self.apart(on, off)):
+            shows, keys, *others = self.does([on], off)
+            if not (shows or keys or any(others)):
                 continue
             taken.add(name)
-            for node in shown:
+            self.out.watched += [(node, key) for node, key, _ in keys]
+            for node, _ in shows:
                 self.out.rest.setdefault(node, plain.shows.get(node, self.before[0].get(node, node.shows)))
             self.out.keys += [(node, key, own if (own := self.own(node, key)) is not None else plain.keys.get((node, key), self.key(node, key, self.before[1])))
-                              for node, key in keyed]
+                              for node, key, _ in keys]
             switch = Switch(name, abs(self.live.value(state, param, whose) - value) < 1e-3, [], [], "", (param, value, whose))
             switch.together = True
             self.out.switches.append(switch)
@@ -490,7 +503,8 @@ class _Begins:
                  if any(f == "m_IsActive" or f.startswith("m_LocalScale.") for _w, f in curves.get(path, ()))}
         keys = {(node, f[11:]): self.key(node, f[11:], self.before[1]) for (_n, path), node in where.items() if node.mesh
                 for _w, f in curves.get(path, ()) if f.startswith("blendShape.")}
-        tilings = {node: [{**t, "given": self.given.get(node, {})} for t in held] for node, held in self.tilings().items()}
+        tiled = {node for (_n, path), node in where.items() if any(f.startswith("material.") and _TILE.fullmatch(f[9:]) for _w, f in curves.get(path, ()))}
+        tilings = {node: [{**t, "given": self.given.get(node, {})} for t in held] for node, held in self.tilings().items() if node in tiled}
         worn = {}
         for n, (base, _guid, _own, _whose) in enumerate(self.fx):
             for path, field, to in self.live.worn():
@@ -507,6 +521,7 @@ class _Begins:
                 kept.moved[node] = node in self.humans
             if node.mesh:
                 told.setdefault(node, set()).update(f[9:] for _w, f in curves.get(path, ()) if f.startswith("material."))
+        kept.settings = {(node, name): v for node, names in told.items() for name in names for v in [self.setting(node, name)] if v}
         for node, names in told.items():
             for slot in range(len(self.worn_before.get(node, ()))) if names else ():
                 those = {ref[0]: self.whole(ref[0]) for ref in (self.worn(node, slot), *worn.get(node, {}).get(slot, ())) if ref and ref[0]}
@@ -622,9 +637,19 @@ class _Begins:
         """What the animators leave shown, and shape keys at, with their settings as state has them."""
         out = _Seen()
         out.shows, keys = self.live.seen(state, self.where, lambda node: self.before[0].get(node, node.shows),
-                                         lambda node, name: self.key(node, name, self.before[1]), lambda node: node.size, out.props, out.swaps)
+                                         lambda node, name: self.key(node, name, self.before[1]), lambda node: node.size, out.props, out.swaps, self.setting)
         out.keys, out.moves = keys, self.live.moved(state, self.movable, lambda node: (node.at, node.turn, node.size))
         return out
+
+    def setting(self, node: Node, name: str) -> float:
+        """What a setting of a mesh's materials is, before its animators: as what's set as the avatar is built has it, or its materials do."""
+        held = self.given.get(node, {})
+        if name in held:
+            return held[name]
+        if (node, name) not in self.settings_:
+            those = (unitymaterials.value_of(m, name) for ref in self.worn_before.get(node, node.materials or ()) for m in [self.whole(ref[0])] if m is not None)
+            self.settings_[(node, name)] = next((v for v in those if v is not None), 0.0)
+        return self.settings_[(node, name)]
 
     def worn(self, node: Node, slot: int) -> tuple[str, int] | None:
         """The material a mesh has on one of its slots, as it is before its animators."""

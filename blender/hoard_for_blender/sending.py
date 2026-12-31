@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from . import importing, library, lighting, particles, session
+from . import importing, library, lighting, particles, session, tinting
 from .constraining import HELPER
 from .shared import rules
 
@@ -101,7 +101,7 @@ def send(context, project, folder: str, name: str, textures: bool, replace: bool
         for bone in deforms:
             bone.use_deform = HELPER not in bone
         context.view_layer.update()
-        with lighting.unlit(objects), context.temp_override(selected_objects=objects, active_object=active if active in objects else objects[0]):
+        with tinting.as_they_are(objects), lighting.unlit(objects), context.temp_override(selected_objects=objects, active_object=active if active in objects else objects[0]):
             write(filepath=str(part), **{k: v for k, v in how.items() if k in known})
         _forget_where(part)
         os.replace(part, file)

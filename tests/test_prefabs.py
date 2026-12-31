@@ -490,7 +490,8 @@ class AsItBegins(IsolatedTestCase):
         shows it, and said. One the prefab doesn't set is as the animator has it."""
         files = Files({"Scarf off.anim": clip("Scarf off", ("Scarf", 1, "m_IsActive", 0), ("Body", 137, "blendShape.Smile", 0), ("Body", 137, "blendShape.Hide chest", 30))})
         _, dressed = opened("Mine.prefab", files)
-        self.assertEqual([(n and n.name, k, v) for n, k, v in dressed.keys], [("Body", "Hide chest", 30.0), (None, "Hide chest", 100.0)])
+        self.assertEqual([(n and n.name, k, v) for n, k, v in dressed.keys], [("Body", "Hide chest", 30.0)] * 2 + [(None, "Hide chest", 100.0)],
+                         "with its toggles off, and as it begins: the scarf's toggle puts it back")
         self.assertEqual([(n.name, k, own, then) for n, k, own, then in dressed.kept], [("Body", "Smile", 40.0, 0.0)])
         _, dressed = opened("Kitsu.prefab", files)
         self.assertEqual(([(n and n.name, k, v) for n, k, v in dressed.keys][:2], dressed.kept), ([("Body", "Smile", 0.0), ("Body", "Hide chest", 30.0)], []))
@@ -676,6 +677,33 @@ class ItsMenu(IsolatedTestCase):
         self.assertEqual((grin.slider, grin.on, grin.setting, [(k, v) for _, k, v in grin.keys]), (True, False, ("Size", 0.0, 0), [("Smile", 100.0)]))
         self.assertEqual(self.settled(dressed.live, Size=0.5)[1], {"Smile": 50.0})
 
+    def test_a_slider_that_does_something_on_the_way(self):
+        """One whose ends are as the avatar is, that hides the hat halfway, and one that smiles from a third to two thirds of the way: each is
+        looked at where its animators ask for it, and between."""
+        none, gone, smile = "54" * 16, "52" * 16, "51" * 16
+        third = text((91, 1, "AnimatorController", {"m_AnimatorParameters": [{"m_Name": "Mood", "m_Type": 1}], "m_AnimatorLayers": [{"m_StateMachine": here(2), "m_DefaultWeight": 1, "m_SyncedLayerIndex": -1}]}),
+                     (1107, 2, "AnimatorStateMachine", {"m_DefaultState": here(3), "m_AnyStateTransitions": [here(5)]}), (1102, 3, "AnimatorState", {"m_Motion": sample.NONE, "m_WriteDefaultValues": 1}),
+                     (1102, 4, "AnimatorState", {"m_Motion": "{fileID: 7400000, guid: " + smile + ", type: 2}", "m_WriteDefaultValues": 1}),
+                     (1101, 5, "AnimatorStateTransition", {"m_Conditions": [{"m_ConditionMode": m, "m_ConditionEvent": "Mood", "m_EventTreshold": v} for m, v in ((3, 0.33), (4, 0.66))],
+                                                           "m_DstState": here(4), "m_HasExitTime": 0}))
+        things = {smile: clip("Smile", ("Body", 137, "blendShape.Smile", 100)), none: clip("None", ("Hat", 1, "m_IsActive", 1)), gone: clip("No hat", ("Hat", 1, "m_IsActive", 0))}
+        for controller, name, does in ((self.layers(("Size", [(0, none), (0.5, gone), (1, none)])), "Size", ([("Hat", False)], [])),
+                                       ({"FX.controller": third}, "Mood", ([], [("Smile", 100.0)]))):
+            files = Files({**controller, **things, "Clothes menu.asset": sample.menu("Clothes", {"name": "Slide", "type": 203, "subParameters": [name]})})
+            _, dressed = opened("Kitsu.prefab", files)
+            self.assertEqual([s[2:4] for s in self.said(dressed) if s[0] == "Clothes/Slide"], [does], name)
+            self.assertEqual(self.settled(dressed.live, **{name: 0.5}), (dict(does[0]), dict(does[1])))
+        live = dressed.live.live
+        self.assertEqual(([round(v, 3) for v in live.between("Mood", 0, 0.0)], live.between("Other", 0, 0.0)), ([0.165, 0.33, 0.495, 0.66, 0.83], []))
+
+    def test_a_part_way_blend_begins_from_the_material(self):
+        """Half of an animation that sets a material's glow to 3 is halfway there from what the material has, not from nothing."""
+        _, dressed = opened("Lively.prefab")
+        kept, state, props = dressed.live, {k: dict(v) for k, v in dressed.live.state.items()}, {}
+        kept.live.set(state, "Glow", 0.5, 0)
+        kept.live.seen(state, lambda n, path: (kept.where.get((n, path)),) * 2, props=props, setting=lambda node, name: kept.settings.get((node, name), 0.0))
+        self.assertEqual({n.name: v for (n, k), v in props.items() if k == "_EmissionStrength"}, {"Jacket": 2.0})
+
     def test_a_slider_that_hides_a_part(self):
         """One that hides what no toggle does: that part is still one the switches are about, as it begins."""
         none, gone = "54" * 16, "52" * 16
@@ -785,6 +813,24 @@ class ItsMenu(IsolatedTestCase):
                           fc(shared), *sample.thing(600, "Scarf", 2, (0, 1.4, 0), sample.cube(600, "Red.mat")))
             _, dressed = opened("Bare.prefab", Files({"Bare.prefab": avatar}))
             self.assertEqual([s[:3] for s in self.said(dressed)], [("Extra/Scarf", False, [("Scarf", True)])], shared)
+            live = dressed.live.live
+            self.assertEqual([live.given({0: {"Clothes/Scarf": 1.0, "Always": 0.0}}, own, whose) for _, own, whose in live.fx],
+                             [{**own, **({"Clothes/Scarf": 1.0} if shared else {})} for _, own, _ in live.fx], "the avatar's settings, of the same names")
+
+    def test_a_setting_two_of_them_share(self):
+        """Two Full Controllers that share one setting, which only the first one's list begins on: it's one setting, so the other's animator
+        begins with it on too."""
+        hat = "52" * 16
+        fc = lambda number, controller, prms, menus: sample.fury(number, 1, ("FullController", {   # noqa: E731
+            "controllers": [{"controller": {"objRef": ref(controller, 9100000, 2), "id": ""}, "type": 5}], "prms": prms, "menus": menus, "globalParams": ["*"]}))
+        avatar = text(*sample.thing(1, "Kitsu"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1), "m_Enabled": 1, "m_Script": sample.DESCRIPTOR, "m_Name": "", "customizeAnimationLayers": 0}),
+                      fc(9, "Wand.controller", [{"parameters": {"objRef": ref("Values.asset", 11400000, 2), "id": ""}}], [{"menu": {"objRef": ref("Clothes menu.asset", 11400000, 2), "id": ""}, "prefix": ""}]),
+                      fc(19, "FX.controller", [], []), *sample.thing(600, "Hat", 2, (0, 1.4, 0), sample.cube(600, "Red.mat")))
+        files = Files({"Bare.prefab": avatar, "Values.asset": sample.values(A=1), **self.layers([(["A"], hat)]), hat: clip("No hat", ("Hat", 1, "m_IsActive", 0)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Bare head", "type": 102, "parameter": "A"})})
+        prefab, dressed = opened("Bare.prefab", files)
+        self.assertEqual(self.said(dressed), [("Bare head", True, [("Hat", False)], [], "")])
+        self.assertEqual((dressed.visible(node(prefab, "Hat")), dressed.live.state[0]["A"]), (False, 1.0))
 
     def test_one_that_makes_a_part_nothing(self):
         """Some avatars hide a part by sizing it to nothing, not by turning it off."""
@@ -805,11 +851,17 @@ class ItsMenu(IsolatedTestCase):
         prefab, dressed = opened("Lively.prefab")
         found = {s.name: ([n.name for n in s.moves], [(n.name, slot) for n, slot in s.tints]) for s in dressed.switches if s.setting}
         self.assertEqual(found, {"Hat off": (["Hat"], []), "Blue": ([], [("Body", 0)]), "Shine": ([], [("Jacket", 0)]), "Arm size": (["Upper Arm_L"], []),
-                                 "Ribbon": (["Ribbon"], []), "Glow": ([], [("Jacket", 0)]), "Fade": ([], [("Jacket", 0)])})
+                                 "Ribbon": (["Ribbon"], []), "Glow": ([], [("Jacket", 0)]), "Fade": ([], [("Jacket", 0)]),
+                                 "Glow fully": ([], [("Jacket", 0)]), "Wink": ([], []), "Red skin": ([], []), "Patch": ([], []), "Balloon": (["Balloon"], [])})
+        self.assertEqual([(s.name, s.together) for s in dressed.switches if s.name in ("Wink", "Patch")], [("Patch", False), ("Wink", True)])
+        self.assertEqual([(n.name, key) for n, key in dressed.watched], [("Body", "Smile")], "what a toggle only does with another on")
         self.assertEqual(dressed.beyond, 2, "one that only turns an arm, which an avatar's walking does, and a sound")
         kept = dressed.live
-        self.assertEqual({n.name: sized for n, sized in kept.moved.items()}, {"Hat": False, "Ribbon": False, "Upper Arm_L": True})
-        self.assertEqual(({n.name: slots for n, slots in kept.tinted.items()}, sorted(kept.materials)), ({"Body": [0], "Jacket": [0]}, sorted((GUID["Skin.mat"], GUID["Silk.mat"]))))
+        self.assertEqual({n.name: sized for n, sized in kept.moved.items()}, {"Hat": False, "Balloon": False, "Ribbon": False, "Upper Arm_L": True})
+        self.assertEqual(({n.name: slots for n, slots in kept.tinted.items()}, sorted(kept.materials)), ({"Body": [0], "Jacket": [0]}, sorted(GUID[f"{m}.mat"] for m in ("Skin", "Silk", "Red"))))
+        self.assertEqual({(n.name, k): v for (n, k), v in kept.settings.items()}, {("Body", "_Color.r"): 1.0, ("Body", "_Color.g"): 0.5, ("Body", "_Color.b"): 0.25, ("Body", "_Color.a"): 1.0,
+                                                                                   ("Jacket", "_EmissionStrength"): 1.0, ("Patch", "_UDIMDiscardRow0_0"): 1.0})
+        self.assertEqual({n.name for n in kept.tilings}, {"Patch"}, "only what an animation tells a tile")
         self.assertIn((GUID["matcap.png"], False), kept.pictures, "a picture that only shows with one of them on")
 
     def moved(self, dressed, prefab, **settings) -> dict:
@@ -850,7 +902,7 @@ class ItsMenu(IsolatedTestCase):
         silk = dressed.live.materials[GUID["Silk.mat"]]
         look = lambda **props: unitymaterials.look(unitymaterials.told(silk, {k.replace("__", "."): v for k, v in props.items()}))   # noqa: E731
         plain = look()
-        self.assertEqual((plain["left"], plain["strength"], plain["matcaps"]), (1.0, 0.0, []))
+        self.assertEqual((plain["left"], plain["strength"], plain["matcaps"]), (1.0, 1.0, []))
         self.assertEqual((look(_DissolveAlpha=1)["left"], look(_DissolveAlpha=0.25)["left"], look(_EmissionStrength=3)["strength"]), (0.0, 0.75, 3.0))
         self.assertEqual(look(_MatcapEnable=1)["matcaps"][0]["picture"]["guid"], GUID["matcap.png"])
         self.assertEqual(look(_Color__r=0, _Color__b=1)["colour"], [0.0, unitymaterials.as_light([0.5])[0], 1.0, 1.0], "the ones it isn't told stay")

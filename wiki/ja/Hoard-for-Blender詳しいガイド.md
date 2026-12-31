@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English e98c2b0f3f3f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English b041d4f4f255). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -393,7 +393,7 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 
 - **ボーンは、アバターのアニメーターのとおりの状態で始まります。** モデルの中での位置とは限りません。しっぽが最初から上がっていることもあります。
 - **歩いたり座ったりするときに動くボーン**(腕、脚、背骨、頭)は、大きさだけが変わります。VRChatでも、その向きは歩く動きが決めるからです。
-- **VRChatのメニューのうち、Blenderに見せるものがないもの** は、残りの数です。音、カメラや画面にだけ出るエフェクト、ヘッドセットのフェイストラッキングをオンにするだけのものなどです。フェイストラッキングのシェイプキーはメッシュに入っているので、自分で動かせます。
+- **VRChatのメニューのうち、Blenderでは見せられないもの** は、残りの数です。音、カメラや画面にだけ出るエフェクト、ヘッドセットのフェイストラッキングをオンにするだけのものなどです。フェイストラッキングのシェイプキーはメッシュに入っているので、自分で動かせます。アニメーターが大きすぎてファイルに残せないアバターでは、表示・非表示とシェイプキーのトグルだけが使え、それ以外もここに数えます。
 - [インポートの設定](#インポートの設定)で **Unityのマテリアルを付ける** を外すと、トグルはマテリアルを変えません。
 
 ## ポーズ用コントロール
@@ -882,7 +882,7 @@ Hoard全体の[トラブルシューティング](トラブルシューティン
 
 ### VRChatのアバターのメニューを全部インポートできますか?
 
-メニューのトグル、ボタン、スライダー、パペット、VRCFuryのトグルは[トグル](#トグル)に並びます。Blenderに見せるものがないものは並ばず、その数がパネルに出ます。
+メニューのトグル、ボタン、スライダー、パペット、VRCFuryのトグルは[トグル](#トグル)に並びます。Blenderでは見せられないものは並ばず、その数がパネルに出ます。
 
 ### `.blend` ファイルをリンクできないのはなぜですか?
 
