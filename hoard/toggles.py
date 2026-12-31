@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from . import animators, unitymaterials
+from . import added, animators, unitymaterials
 from .animators import dicts, pointer, text
 from .dressing import AVATAR, EDITOR_ONLY, Dressed
 from .prefabs import NOTHING, Files, Node, Prefab
@@ -20,27 +20,16 @@ WRONG = (TypeError, ValueError, AttributeError, KeyError, Unreadable, RecursionE
 _SLOT = re.compile(r"m_Materials\.Array\.data\[(\d{1,3})\]")
 _TILE = re.compile(r"(_UDIMDiscardRow|_UVTileDissolveAlpha_Row)([0-3])_([0-3])(?:_(.+))?")
 DISCARD, DISSOLVE = "_UDIMDiscardRow", "_UVTileDissolveAlpha_Row"   # a tile that's left out once it's 1, and one that vanishes bit by bit until it's 1
-_TAGS = re.compile(r"<[^<>]{0,80}>")    # (a menu's names can be in Unity's rich text: <b>Hat</b>, <color=#f00>Red</color>)
 BUTTON, TOGGLE, SUBMENU, RADIAL = 101, 102, 103, 203   # the kinds of VRChat's menu controls this follows (a radial puppet is a slider)
 TWO_AXIS, FOUR_AXIS = 201, 202   # its puppets that move two ways: a slider from -1 to 1 for each of across and up, or one from 0 to 1 for each way
 _AXES = {TWO_AXIS: ("across", "up"), FOUR_AXIS: ("up", "right", "down", "left")}
-MAX_ITEMS = 400                  # of a menu, with all those in it
+MAX_ITEMS = 2000                 # of a menu, with all those in it
 MAX_DEEP = 12                    # menus in menus
 
 
 def begin(out: Dressed, prefab: Prefab, files: Files, stop=lambda: None) -> None:
     """Put how the avatar begins in out: shows, keys and cut; and the materials it begins with on its nodes."""
     _Begins(out, prefab, files, stop).work()
-
-
-def _asset(value) -> tuple[str, int]:
-    """(GUID, number) of a file VRCFury names in its own way: beside Unity's, "a GUID|its path"."""
-    if not isinstance(value, dict):
-        return "", 0
-    guid, number = pointer(value.get("objRef"))
-    if not guid:
-        guid, number = pointer(value)
-    return (guid or text(value.get("id")).split("|")[0].split(":")[0], number)
 
 
 def cut_of(tiling: dict, props: dict[str, float]) -> set[tuple[int, int]]:
@@ -70,6 +59,10 @@ class Switch:
         self.moves: list = []      # [a node]: what it moves, turns or sizes: a bone, or a part
         self.together = False      # it changes nothing by itself, only with others on: the animators kept with the avatar work it out
         self.low = 0.0             # a slider's least: -1 for a two-axis puppet's
+        self.tags: tuple = ()      # of its avatar's switches with one of these in common, only one is on (VRCFury's exclusive tags)
+        self.last = False          # it goes on when the last of those goes off
+        self.also: dict = {}       # {another setting: what it's set to with the switch on, and 0 with it off}
+        self.others: list = []     # [(a shape key, 0 to 100 with the switch on)], of the meshes of an avatar that an outfit is put on
 
 
 class Kept:
@@ -129,7 +122,8 @@ class _Begins:
 
     def __init__(self, out: Dressed, prefab: Prefab, files: Files, stop):
         self.out, self.prefab, self.files = out, prefab, files
-        self.reader = animators.Reader(files.data, stop)
+        self.made: dict[str, bytes] = {}                        # the animators made here (added.py), by what they're called
+        self.reader = animators.Reader(self.data, stop)
         self.top = out.avatar
         self.within = [n for n in (out.avatar.walk() if out.avatar is not None else prefab.nodes) if not _left_out(n)]
         self.scripts = [_Component(n, fields) for n in self.within for _, fields in n.scripts]
@@ -152,6 +146,12 @@ class _Begins:
         self.settings_: dict[tuple[Node, str], float] = {}      # {(a mesh, a setting of its materials): what those have it at}
         self.wholes: dict[str, unitymaterials.Material | None] = {}   # {a GUID: that material, with what it takes from those it's a variant of}
         self.pictures: dict[tuple[str, bool], None] = {}        # the pictures its materials need with the menu's switches on (Kept.pictures)
+        self.added: added.Read | None = None                    # what VRCFury's toggles and Modular Avatar's menu items add to the menu
+        self.asked: dict[str, added.Asked] = {}                 # {one of the menu's: that, when it's one of those}
+
+    def data(self, guid: str, limit: int) -> bytes | None:
+        """A file, by its GUID: one of the prefab's, or an animator made here."""
+        return self.made[guid] if guid in self.made else self.files.data(guid, limit)
 
     def work(self) -> None:
         """Everything, in the order it's done as the avatar is built: how it rests, its animators, and what's on."""
@@ -170,6 +170,8 @@ class _Begins:
 
     def at(self, base: Node | None, path: str) -> Node | None:
         """The node at a path: from base, or from the nearest thing it's in that has it."""
+        if self.added is not None and path in self.added.called:
+            return self.added.called[path]
         while base is not None:
             node = base
             for name in path.split("/") if path else ():
@@ -182,6 +184,10 @@ class _Begins:
                 return None
             base = base.parent
         return None
+
+    def shapes(self, node: Node) -> list[str]:
+        """The shape keys of the mesh on a node."""
+        return self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], []) if node.mesh else []
 
     # ------------------------------------------------------------------ the avatar's settings
 
@@ -232,7 +238,8 @@ class _Begins:
 
     def turned_on(self) -> None:
         """The toggles that begin on; and all of them, to switch."""
-        out, many = self.out, self.toggles()
+        taken = self.added.taken if self.added is not None else ()   # (those with an animator of their own: it does all of this)
+        out, many = self.out, [t for t in self.toggles() if id(t[1]) not in taken]
         for c, data, share in many:
             if text(data.get("slider")) == "1":
                 continue
@@ -248,6 +255,7 @@ class _Begins:
             if shows or keys:
                 out.switches.append(Switch(text(data.get("name")).strip("/ ") or c.node.name, share >= 0.5,
                                            [(node, mode == 0 or mode == 2 and not out.rest[node]) for node, mode in shows], keys))
+                out.switches[-1].tags, out.switches[-1].last = added.tags_of(data)
         out.from_switches = len(out.keys)
         out.keys += self.later
         for c, data, share in many:
@@ -256,9 +264,7 @@ class _Begins:
 
     def tile(self, said: dict, value: float) -> None:
         """VRCFury's switch for one tile of a Poiyomi material: 1 leaves it out."""
-        node, suffix = self.named(said.get("renderer")), text(said.get("renamedMaterial"))
-        if node is not None and text(said.get("dissolve")) != "1":
-            self.put(node, animators.SCRIPT, f"material._UDIMDiscardRow{whole(said.get('row'))}_{whole(said.get('column'))}" + (f"_{suffix}" if suffix else ""), value)
+        self.put(self.named(said.get("renderer")), animators.SCRIPT, added.tile_of(said), value)
 
     def act(self, c: _Component, data: dict, share: float) -> None:
         """What one of VRCFury's features does, that far on."""
@@ -281,9 +287,9 @@ class _Begins:
             elif kind == "MaterialAction" and share >= 0.5:
                 node = self.named(said.get("renderer")) or self.named(said.get("obj"))
                 if node is not None:
-                    self.wear(node, whole(said.get("materialIndex")), _asset(said.get("mat")))
+                    self.wear(node, whole(said.get("materialIndex")), added.asset(said.get("mat")))
             elif kind == "AnimationClipAction":
-                clip = self.reader.clip(*_asset(said.get("clip")))
+                clip = self.reader.clip(*added.asset(said.get("clip")))
                 if clip is not None:
                     for (path, what, field), value in clip.at(share if text(data.get("slider")) == "1" else None).items():
                         self.put(self.at(c.node, path), what, field, value)
@@ -305,10 +311,10 @@ class _Begins:
             for _, data in c.features("FullController"):
                 own: dict[str, float] = {}
                 for p in dicts(data.get("prms")):
-                    own.update(self.reader.values(_asset(p.get("parameters"))[0]))
+                    own.update(self.reader.values(added.asset(p.get("parameters"))[0]))
                 base = self.named(data.get("rootObjOverride")) or c.node
-                todo += [(base, _asset(one.get("controller"))[0], own, c) for one in dicts(data.get("controllers")) if whole(one.get("type"), FX) == FX]
-                self.menus += [(text(m.get("prefix")).strip("/ "), _asset(m.get("menu"))[0], c) for m in dicts(data.get("menus"))]
+                todo += [(base, added.asset(one.get("controller"))[0], own, c) for one in dicts(data.get("controllers")) if whole(one.get("type"), FX) == FX]
+                self.menus += [(text(m.get("prefix")).strip("/ "), added.asset(m.get("menu"))[0], c) for m in dicts(data.get("menus"))]
                 shared = data.get("globalParams") if isinstance(data.get("globalParams"), list) else []
                 self.global_.setdefault(c, set()).update(text(p).strip() for p in shared if text(p).strip())
             if "matchAvatarWriteDefaults" in c.fields and isinstance(c.fields.get("animator"), dict) and whole(c.fields.get("layerType"), FX) == FX:
@@ -320,7 +326,14 @@ class _Begins:
         self.worn_before = {node: list(node.materials) for node in self.within if node.mesh and node.materials is not None}
         for _base, _guid, _own, whose in todo:
             self.whose.setdefault(whose, len(self.whose))
-        self.live = animators.Live({}, [], {n: self.global_.get(c, set()) for c, n in self.whose.items() if n}, self.files.data, self.reader.stop)
+        try:   # (after the avatar's own, as they are in what those tools build)
+            self.added = added.Read(self)
+            for n, (base, made) in enumerate(self.added.made):
+                self.made[f"hoard added {n}"] = made
+                todo.append((base, f"hoard added {n}", {}, None))
+        except WRONG:
+            self.added = None
+        self.live = animators.Live({}, [], {n: self.global_.get(c, set()) for c, n in self.whose.items() if n}, self.data, self.reader.stop)
         for _base, _guid, own, whose in todo:   # (a setting one of them shares is the whole avatar's, as that has it, where the avatar's list doesn't say)
             for name, value in own.items():
                 if not self.live.place(name, self.whose[whose]):
@@ -370,7 +383,7 @@ class _Begins:
 
     def own(self, node: Node, name: str) -> float | None:
         """What the prefab itself sets a mesh's shape key to, 0 to 100, when it sets it to more than nothing; or None."""
-        names = self.prefab.shapes.get(node.mesh[0], {}).get(self.prefab.parts.get(node.mesh[0], {}).get(node.mesh[1], ("", ""))[1], [])
+        names = self.shapes(node)
         found = num(node.shapes.get(names.index(name))) if name in names else 0.0
         return found or None
 
@@ -405,6 +418,7 @@ class _Begins:
         taken, slid, alone = {s.name for s in self.out.switches}, [], []
         for name, param, value, whose, kind in items:
             self.reader.stop()
+            asked = self.asked.get(name)
             now = self.live.value(state, param, whose)
             slider = kind in (RADIAL, TWO_AXIS)
             if name in taken:
@@ -414,7 +428,7 @@ class _Begins:
             tried = [1.0, *([low] if low else []), *self.live.between(param, whose, low)] if slider else [value]
             off = plain if abs(now) < 1e-6 else self.seen(self.changed(state, param, 0.0, whose))
             shows, keys, cuts, swaps, tints, moves = self.does([self.seen(self.changed(state, param, v, whose)) for v in tried], off)
-            if not (shows or keys or cuts or swaps or tints or moves):
+            if not (shows or keys or cuts or swaps or tints or moves or asked and asked.others):
                 alone.append((name, param, value, whose, kind))
                 continue
             taken.add(name)
@@ -423,6 +437,7 @@ class _Begins:
                 self.out.switches.append(Switch(name, abs(now) > 0, shows, keys, setting=(param, now, whose), slider=True, cuts=cuts, swaps=swaps))
                 self.out.switches[-1].low = low
                 self.out.switches[-1].tints, self.out.switches[-1].moves = tints, moves
+                self.asks(self.out.switches[-1], asked)
                 slid += [node for node, _ in shows]
                 continue
             begins = abs(now - value) < 1e-3
@@ -435,11 +450,18 @@ class _Begins:
                 self.later += [(node, key, v) for node, key, v in keys if self.own(node, key) is None]
             self.out.switches.append(Switch(name, begins, shows, keys, param if len(shared[(param, whose)]) > 1 else "", setting, cuts=cuts, swaps=swaps))
             self.out.switches[-1].tints, self.out.switches[-1].moves = tints, moves
+            self.asks(self.out.switches[-1], asked)
         self.together(state, plain, items, alone, taken)
-        self.out.beyond = len({name for name, *_ in items} - taken)
+        self.out.beyond = [name for name, *_ in items if name not in taken]
         for node in slid:   # (what a slider shows or hides is as it begins, as the animators have it)
             self.out.rest.setdefault(node, plain.shows.get(node, self.before[0].get(node, node.shows)))
         self.keep(state)
+
+    def asks(self, switch: Switch, asked: added.Asked | None) -> None:
+        """What else a switch does, when it's one of VRCFury's or Modular Avatar's: to the menu's others, and to an avatar its outfit goes on."""
+        if asked is not None:
+            switch.tags, switch.last, switch.also, switch.others = asked.tags, asked.last, dict(asked.also), list(asked.others)
+            self.later += [(None, name, value) for name, value in asked.others if switch.on and not switch.slider]
 
     def does(self, ons: list[_Seen], off: _Seen) -> tuple[list, list, list, list, list, list]:
         """What a switch changes against off, by any of ons (it on; or a slider at one place and another), as Switch has it: (shows, keys, cuts,
@@ -487,6 +509,7 @@ class _Begins:
                               for node, key, _ in keys]
             switch = Switch(name, abs(self.live.value(state, param, whose) - value) < 1e-3, [], [], "", (param, value, whose))
             switch.together = True
+            self.asks(switch, self.asked.get(name))
             self.out.switches.append(switch)
 
     def keep(self, state: dict) -> None:
@@ -494,8 +517,7 @@ class _Begins:
         if not any(s.setting for s in self.out.switches):
             return
         self.live.everything()
-        paths = self.live.paths()
-        where = {(n, path): node for n, (base, _guid, _own, _whose) in enumerate(self.fx) for path in paths for node in [self.at(base, path)] if node is not None}
+        where = {(n, path): node for n, (base, _guid, _own, _whose) in enumerate(self.fx) for path in self.live.paths(n) for node in [self.at(base, path)] if node is not None}
         curves: dict[str, set[tuple[int, str]]] = {}   # {a path: what's set there, by what kind of thing and field}
         for path, what, field in self.live.curves():
             curves.setdefault(path, set()).add((what, field))
@@ -507,7 +529,7 @@ class _Begins:
         tilings = {node: [{**t, "given": self.given.get(node, {})} for t in held] for node, held in self.tilings().items() if node in tiled}
         worn = {}
         for n, (base, _guid, _own, _whose) in enumerate(self.fx):
-            for path, field, to in self.live.worn():
+            for path, field, to in self.live.worn(n):
                 node, slot = self.at(base, path), _SLOT.fullmatch(field)
                 if node is not None and node.mesh and slot:
                     worn.setdefault(node, {}).setdefault(int(slot[1]), set()).add(to)
@@ -594,23 +616,28 @@ class _Begins:
         """The settings, with one changed as the menu of whose does."""
         out = {k: dict(v) for k, v in state.items()}
         self.live.set(out, param, value, whose)
+        for one in self.asked.values() if not whose else ():
+            for other, to in one.also.items() if one.param == param else ():
+                self.live.set(out, other, to if abs(value) > 0.5 else 0.0, 0)
         return out
 
     def items(self) -> list[tuple[str, str, float, int, int]]:
         """[(a toggle's, a button's or a slider's place in the menu, its setting, what it sets it to, whose it is, its kind)]."""
         out: list[tuple[str, str, float, int, int]] = []
         seen: set[str] = set()
+        there: dict[str, str] = {}   # {a menu's GUID: where it is}
 
         def walk(guid: str, at: str, whose: int, deep: int) -> None:
             """One menu, and those in it."""
             if not guid or guid in seen or deep > MAX_DEEP:
                 return
             seen.add(guid)
+            there.setdefault(guid, at)
             for thing in self.reader.things(guid).values():
                 for c in dicts(thing.fields.get("controls")) if thing.kind == animators.SCRIPT else ():
                     if len(out) >= MAX_ITEMS:
                         return
-                    name = "/".join(p for p in (at, _plain_name(text(c.get("name")))) if p)
+                    name = "/".join(p for p in (at, added.plain_name(text(c.get("name")))) if p)
                     kind, param = whole(c.get("type")), text(c["parameter"].get("name")) if isinstance(c.get("parameter"), dict) else ""
                     if kind == SUBMENU:
                         walk(pointer(c.get("subMenu"))[0], name, whose, deep + 1)
@@ -631,7 +658,24 @@ class _Begins:
             seen.discard(guid)   # (one menu can be in two places: it's in both)
         for at, guid, whose in self.menus:
             walk(guid, at, self.whose.get(whose, -1), 0)
-        return [i for i in out if i[3] >= 0]
+        asked = list(self.added.asked) if self.added is not None else []
+        if self.added is not None:
+            menus, own = self.added.installed(there)
+            for at, guid in menus:
+                walk(guid, at, 0, 0)
+            asked += own
+        found: dict[str, tuple] = {}   # (two of a menu's can have one name: each is there, the second with a number)
+        for one in [i for i in out if i[3] >= 0] + asked:
+            item = one if isinstance(one, tuple) else (one.name, one.param, one.value, 0, one.kind)
+            name, n = item[0], 1
+            while name in found and found[name][1:] != item[1:]:
+                n += 1
+                name = f"{item[0]} ({n})"
+            if name not in found:
+                found[name] = (name, *item[1:])
+                if item is not one:
+                    self.asked[name] = one
+        return list(found.values())
 
     def seen(self, state: dict) -> _Seen:
         """What the animators leave shown, and shape keys at, with their settings as state has them."""
@@ -697,8 +741,8 @@ class _Begins:
         """Its Object Toggles and Shape Changers: each does what it says while the object it's on is active, and the menu item
         it's under is on. (Known by their fields: they're scripts like any other in the file.)"""
         for c in self.scripts:
-            objects, shapes = dicts(c.fields.get("m_objects")), dicts(c.fields.get("m_shapes"))
-            if not objects and not shapes:
+            objects, shapes = [o for o in dicts(c.fields.get("m_objects")) if "Active" in o], dicts(c.fields.get("m_shapes"))
+            if not objects and not shapes or self.added is not None and id(c) in self.added.reacts:   # (one a menu item switches has an animator: added.py)
                 continue
             on, above = True, c.node
             while above is not None and above is not self.top:
@@ -748,8 +792,3 @@ def _left_out(node: Node | None) -> bool:
             return True
         node = node.parent
     return False
-
-
-def _plain_name(name: str) -> str:
-    """A menu control's name without Unity's rich text, and the slashes that would make it a menu of its own."""
-    return " ".join(_TAGS.sub("", name).replace("/", " ").split())

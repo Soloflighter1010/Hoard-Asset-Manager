@@ -21,7 +21,8 @@ SMALLEST, AS_BIG_AS_IT_GOES = 3.0, 100.0   # sizes of pictures, in buttons (Hoar
 UNITYS = 128                     # pixels across Unity's own picture of a file: drawn bigger, an image is read for a sharper one
 BARELY = 0.01                    # buttons: how tall a material's picture says it is, so the button after it goes over it (_pressable)
 EDGES = 0.5                      # buttons: the room a box leaves around what's in it, above and below it together
-MOST_TOGGLES = 120               # of an avatar's, listed
+MOST_TOGGLES = 120               # of an avatar's, listed at once
+FEW_TOGGLES = 14                 # as many as this, and all its menus are open to begin with
 THROUGH = 32                     # see-through particles one behind another that Cycles should draw (Blender's own is 8)
 MOST_PARTS = 60                  # of a prefab, listed
 MOST_FOLDERS = 60                # in one, listed
@@ -159,6 +160,9 @@ class HoardAsk(bpy.types.PropertyGroup):
     file: IntProperty(default=-1, options={"SKIP_SAVE"}, update=_file)
     find: StringProperty(name="Search", description="Words in the name of a file, or of a folder it's in",
                          options={"TEXTEDIT_UPDATE", "SKIP_SAVE"}, update=_find)
+    toggle: StringProperty(name="Search", description="Words in a toggle's name, or a menu's", options={"TEXTEDIT_UPDATE", "SKIP_SAVE"})
+    unseen: BoolProperty(name="Show what only works in VRChat", default=False, options={"SKIP_SAVE"},
+                         description="List the toggles that change nothing Blender can show too, such as a sound or a setting of the game's, so you can see that none is missing")
     part: StringProperty(name="Search", description="Words in the name of a part, or of a material on it", options={"TEXTEDIT_UPDATE", "SKIP_SAVE"})
     send_to: EnumProperty(name="Project", description="The Unity project it's sent to", options={"SKIP_SAVE"}, translation_context=OWN, items=_your_projects)
     send_in: StringProperty(name="Folder", description="The folder in the project it goes in. It's made if it isn't there", default=sending.FOLDER)
@@ -873,35 +877,107 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
         return switching.holder_of(context.active_object) is not None
 
     def draw(self, context):
-        """Each of them, under the menu it's in."""
-        holder = switching.holder_of(context.active_object)
-        layout, menu = self.layout, None
+        """Its menus, with those in them, as they are in VRChat: each opens and closes."""
+        holder, ask = switching.holder_of(context.active_object), context.window_manager.hoard
+        layout, text = self.layout, str(holder.get(switching.HELD))
         col = layout.column(align=True)
         col.label(text=holder.name, icon="OUTLINER_OB_ARMATURE" if holder.type == "ARMATURE" else "OBJECT_DATA", translate=False)
-        many = switching.listed(str(holder.get(switching.HELD)))
-        sliders = switching.sliders(str(holder.get(switching.HELD)))
-        for prefab, toggle, name, on in sorted(many[:MOST_TOGGLES], key=lambda t: (t[0], t[2].rpartition("/")[0].casefold(), t[1])):
+        self.many, self.sliders, self.lows, self.begins = switching.listed(text), switching.sliders(text), switching.lows(text), switching.begins(text)
+        self.holder, self.unseen, self.room, self.left = holder, ask.unseen, MOST_TOGGLES, 0
+        self.wide = context.region.width / (context.preferences.system.ui_scale or 1.0) > 420
+        beyond, words = switching.beyond(text), ask.toggle.casefold().split()
+        row = layout.row(align=True)
+        if len(self.many) > FEW_TOGGLES or words:
+            row.prop(ask, "toggle", text="", icon="VIEWZOOM")
+        if any(self.begins.values()) or any(on for *_, on in self.many):
+            row.operator("hoard.reset_toggles", text="" if len(self.many) > FEW_TOGGLES or words else None, icon="LOOP_BACK")
+        if beyond:
+            row.prop(ask, "unseen", text="", icon="GHOST_ENABLED")
+        if any(self.begins.get(k) and k not in self.sliders for k in self.begins):
+            aside = layout.row()
+            aside.active = False
+            aside.label(text=say("On by default"), icon="SOLO_ON", translate=False)
+        if words:
+            self.found(layout, words, switching.unseen(text) if ask.unseen else [])
+        else:
+            for menu in switching.menus(text):
+                self.inside(layout.column(align=True), menu)
+        if self.left:
+            _wrapped(layout, context, say("And {} more. Search for one to see it.").format(self.left))
+        elif words and self.room == MOST_TOGGLES:
+            layout.label(text="Nothing found.")
+        if beyond and not ask.unseen:
+            _wrapped(layout, context, say("More in its VRChat menu that Hoard can't show in Blender: {}.").format(beyond), "INFO")
+
+    def found(self, layout, words: list[str], unseen: list) -> None:
+        """Those with all the words you search for in their names, or their menus', under the menus they're in."""
+        menu = col = None
+        those = [(n, i, name, on) for n, i, name, on in self.many] + [(n, -1, name, False) for n, name in unseen]
+        for prefab, toggle, name, on in sorted(those, key=lambda t: (t[0], t[2].rpartition("/")[0].casefold())):
+            if not all(w in name.casefold() for w in words):
+                continue
             within, _, own = name.rpartition("/")
             if (prefab, within) != menu:
                 menu, col = (prefab, within), layout.column(align=True)
                 if within:
                     col.label(text=within.replace("/", " > "), translate=False)
-            if (prefab, toggle) in sliders:   # (a slider: a button for each of a few places it can be)
-                at = sliders[(prefab, toggle)]
-                row = col.row(align=True)
-                row.label(text=own, icon="IPO_LINEAR", translate=False)
-                low = switching.lows(str(holder.get(switching.HELD))).get((prefab, toggle), 0.0)
-                for step in switching.STEPS:
-                    op = row.operator("hoard.toggle", text=f"{round((low + step * (1 - low)) * 100)}", depress=abs(at - step) < 0.01, translate=False)
-                    op.prefab, op.toggle, op.on, op.value = prefab, toggle, step > 0, step
+            self.one(col, prefab, toggle, own, on)
+
+    def inside(self, col, menu) -> None:
+        """What's in a menu: its toggles, and the menus in it, each with how many of its toggles are on."""
+        prefab, place = menu.place
+        for toggle, name, on in menu.items:
+            self.one(col, prefab, toggle, name, on)
+        for name in menu.unseen if self.unseen else ():
+            self.one(col, prefab, -1, name, False)
+        for other in menu.menus.values():
+            if not other.count and not self.unseen:
                 continue
-            op = col.operator("hoard.toggle", text=own, icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", depress=on, translate=False)
-            op.prefab, op.toggle, op.on = prefab, toggle, not on
-        beyond = switching.beyond(str(holder.get(switching.HELD)))
-        if beyond:
-            _wrapped(layout, context, say("More in its VRChat menu that Hoard can't show in Blender: {}.").format(beyond), "INFO")
-        if len(many) > MOST_TOGGLES:
-            layout.label(text=say("and {} more").format(len(many) - MOST_TOGGLES), translate=False)
+            is_open = opened_menu(self.holder, other, len(self.many))
+            box = col.box().column(align=True)
+            row = box.row(align=True)
+            title = row.row(align=True)
+            title.alignment = "LEFT"
+            op = title.operator("hoard.open_menu", text=other.name, icon="TRIA_DOWN" if is_open else "TRIA_RIGHT", emboss=False, translate=False)
+            op.prefab, op.place, op.open = other.place[0], other.place[1], not is_open
+            count = row.row()
+            count.alignment, count.active = "RIGHT", False
+            count.label(text=f"{other.on} / {other.count}" if other.count else "", translate=False)
+            if is_open:
+                self.inside(box, other)
+
+    def one(self, col, prefab: int, toggle: int, name: str, on: bool) -> None:
+        """One toggle or slider (toggle: which; -1 for one that does nothing here)."""
+        if self.room <= 0:
+            self.left += 1
+            return
+        self.room -= 1
+        row = col.row(align=True)
+        if toggle < 0:
+            row.enabled = False
+            row.label(text=name, icon="GHOST_DISABLED", translate=False)
+            return
+        if (prefab, toggle) in self.sliders:   # (a slider: a button for each of a few places it can be)
+            at, low = self.sliders[(prefab, toggle)], self.lows.get((prefab, toggle), 0.0)
+            if self.wide:
+                row = row.split(factor=0.4, align=True)
+            else:   # (its name over them: beside them there'd be no room for it)
+                row = col.column(align=True)
+            row.label(text=name, icon="IPO_LINEAR", translate=False)
+            row = row.row(align=True)
+            for step in switching.STEPS:
+                op = row.operator("hoard.toggle", text=f"{round((low + step * (1 - low)) * 100)}", depress=abs(at - step) < 0.01, translate=False)
+                op.prefab, op.toggle, op.on, op.value = prefab, toggle, step > 0, step
+            return
+        op = row.operator("hoard.toggle", text=name, icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", depress=on, translate=False)
+        op.prefab, op.toggle, op.on, op.first = prefab, toggle, not on, bool(self.begins.get((prefab, toggle)))
+        if op.first:
+            row.label(text="", icon="SOLO_ON")
+
+
+def opened_menu(holder, menu, many: int) -> bool:
+    """Is one of an avatar's menus open? As you left it, or when it has few toggles in all (many), to begin with."""
+    return session.state.menus_open.get((holder.name, *menu.place), many <= FEW_TOGGLES)
 
 
 class HOARD_PT_particles(_Tab, bpy.types.Panel):
@@ -1382,6 +1458,12 @@ class HOARD_OT_toggle(bpy.types.Operator):
     toggle: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
     on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
     value: FloatProperty(default=-1.0, options={"HIDDEN", "SKIP_SAVE"})   # (for a slider: where to put it, 0 to 1)
+    first: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})   # (it's on by default)
+
+    @classmethod
+    def description(cls, context, properties):
+        """What the tooltip says."""
+        return say(cls.bl_description) + (".\n" + say("On by default") if properties.first else "")
 
     def execute(self, context):
         """On the avatar you've selected."""
@@ -1390,6 +1472,57 @@ class HOARD_OT_toggle(bpy.types.Operator):
             return {"CANCELLED"}
         importing._object_mode(context)
         switching.switch(holder, self.prefab, self.toggle, self.on, self.value if self.value >= 0 else None)
+        return {"FINISHED"}
+
+
+class HOARD_OT_open_menu(bpy.types.Operator):
+    """Open or close one of an avatar's menus in the panel."""
+    bl_idname = "hoard.open_menu"
+    bl_label = "Open or Close"
+    bl_description = "Show or hide what's in this menu. Shift-click to do the same with the menus in it"
+    bl_options = {"INTERNAL"}
+    prefab: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+    place: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    open: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+    all: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def invoke(self, context, event):
+        """With those in it, when Shift is held."""
+        self.all = event.shift
+        return self.execute(context)
+
+    def execute(self, context):
+        """Of the avatar you've selected."""
+        holder = switching.holder_of(context.active_object)
+        if holder is None:
+            return {"CANCELLED"}
+        top = next((m for m in switching.menus(str(holder.get(switching.HELD))) if m.place[0] == self.prefab), None)
+        waiting = [top] if top is not None else []
+        while waiting:
+            menu = waiting.pop()
+            waiting += menu.menus.values()
+            if menu.place[1] == self.place or self.all and menu.place[1].startswith(self.place + "/"):
+                session.state.menus_open[(holder.name, *menu.place)] = self.open
+        return {"FINISHED"}
+
+
+class HOARD_OT_reset_toggles(bpy.types.Operator):
+    """Put an avatar's toggles back as they begin."""
+    bl_idname = "hoard.reset_toggles"
+    bl_label = "Reset Toggles"
+    bl_description = "Put every toggle and slider back to how the avatar has it by default"
+    bl_options = {"UNDO", "INTERNAL"}
+
+    @classmethod
+    def poll(cls, context):
+        """For an avatar whose toggles' beginnings were kept with it."""
+        holder = switching.holder_of(context.active_object)
+        return holder is not None and bool(switching.begins(str(holder.get(switching.HELD))))
+
+    def execute(self, context):
+        """On the avatar you've selected."""
+        importing._object_mode(context)
+        switching.reset(switching.holder_of(context.active_object))
         return {"FINISHED"}
 
 
@@ -1613,6 +1746,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)

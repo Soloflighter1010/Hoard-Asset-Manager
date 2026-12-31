@@ -1393,6 +1393,131 @@ def what_a_menu_sets_is_one_thing():
     same((keys_of(body)["Smile"], now("Wink")[0], now("Blue")[0]), (0.0, True, True))
 
 
+def an_avatar_with_a_busy_menu():
+    """The avatar whose menu VRCFury's toggles and Modular Avatar's items make: (its objects by name, the one that has its toggles, press(), now(): whether
+    each is on)."""
+    _, made = put_together("Assets/Kitsu/More/Busy.prefab")
+    rig = made["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+
+    def press(name, on=True, value=None):
+        """Press one of them, or put a slider somewhere, as the panel does."""
+        [(prefab, toggle)] = [(n, i) for n, i, called, _ in switching.listed(rig[switching.HELD]) if called == name]
+        same(bpy.ops.hoard.toggle(prefab=prefab, toggle=toggle, on=on, **({} if value is None else {"value": value})), {"FINISHED"})
+        bpy.context.view_layer.update()
+    return made, rig, press, lambda: {name for *_, name, on in switching.listed(rig[switching.HELD]) if on}
+
+
+def every_kind_of_toggle():
+    """Those of VRCFury and Modular Avatar that Unity only makes as the avatar's built: sliders, materials, animations, tags, pages, and a menu in a menu."""
+    made, rig, press, now = an_avatar_with_a_busy_menu()
+    begun = {"Clothes/Jacket", "Face/Smile", "Hats/Tall", "Wardrobe/Cap"}
+    seen = lambda *names: {n for n in names or ("Sign", "Tall hat", "Flat hat", "Page 1", "Page 2", "Page 3", "Cap thing", "Scarf") if not made[n].hide_get()}   # noqa: E731
+    look = lambda: (now(), seen(), keys_of(made["Body"]), [s.material.name for n in ("Body", "Jacket") for s in made[n].material_slots], [round(v, 4) for v in made["Hat"].matrix_world.translation])   # noqa: E731
+    first = look()
+    same((first[0], first[1], first[2]), (begun, {"Tall hat", "Page 1", "Cap thing"}, {"Hide chest": 100.0, "Smile": 20.0}))
+    text = rig[switching.HELD]
+    same({name: switching.begins(text)[(n, i)] for n, i, name, _ in switching.listed(text) if switching.begins(text)[(n, i)]}, {**dict.fromkeys(begun, 1.0), "Face/Smile": 0.25}, "what's on by default")
+    press("Face/Smile", value=1.0)
+    same(keys_of(made["Body"])["Smile"], 80.0)
+    press("Looks/Glow", value=0.5)
+    glow = lambda: round(next(n for n in made["Jacket"].material_slots[0].material.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value, 2)   # noqa: E731
+    same(glow(), 2.0)
+    press("Looks/Red skin")
+    same(made["Body"].material_slots[0].material.name, "Red")
+    press("Looks/Hat off")
+    same([round(v, 2) for v in made["Hat"].matrix_world.translation][2] > 2, True, "its animation lifts the hat")
+    press("Hats/Flat")
+    same((seen("Tall hat", "Flat hat"), now() & {"Hats/Tall", "Hats/Flat", "Hats/None"}), ({"Flat hat"}, {"Hats/Flat"}), "one hat at a time")
+    press("Hats/Flat", False)
+    same((seen("Tall hat", "Flat hat"), now() & {"Hats/Tall", "Hats/Flat", "Hats/None"}, keys_of(made["Body"])["Smile"]), (set(), {"Hats/None"}, 100.0), "none of them on is one of its own")
+    press("Hats/Tall")
+    same((seen("Tall hat", "Flat hat"), now() & {"Hats/Tall", "Hats/Flat", "Hats/None"}, keys_of(made["Body"])["Smile"]), ({"Tall hat"}, {"Hats/Tall"}, 80.0))
+    press("Looks/Pages", value=0.5)
+    same(seen("Page 1", "Page 2", "Page 3"), {"Page 2"})
+    press("Wardrobe/More/Scarf again")
+    same((seen("Sign", "Scarf"), now() & {"Clothes/Scarf", "Looks/Scarf and sign"}), ({"Sign", "Scarf"}, {"Clothes/Scarf", "Looks/Scarf and sign"}), "three of them set one setting")
+    press("Wardrobe/Cap", False)
+    press("Clothes/Jacket", False)
+    press("Wardrobe/Cheeks")
+    same((seen("Cap thing"), made["Jacket"].hide_get(), keys_of(made["Body"])["Hide chest"]), (set(), True, 60.0))
+    same(bpy.ops.hoard.reset_toggles(), {"FINISHED"})
+    same((look(), glow()), (first, 1.0), "all back as they begin")
+    bpy.context.view_layer.objects.active = None
+    assert not bpy.ops.hoard.reset_toggles.poll()
+
+
+class Written:
+    """A layout that only notes what's put in it: [(what: "label", "prop" or an operator's name, its text, its icon, the operator's settings)]."""
+
+    def __init__(self, said=None):
+        self.said = [] if said is None else said
+
+    def __getattr__(self, name):
+        """A row, a column or a box in it."""
+        return lambda *a, **k: Written(self.said)
+
+    def label(self, text="", icon="NONE", **_):
+        """A line of text."""
+        self.said.append(("label", text, icon, None))
+
+    def prop(self, _data, name, icon="NONE", **_):
+        """A setting."""
+        self.said.append(("prop", name, icon, None))
+
+    def operator(self, name, text=None, icon="NONE", **_):
+        """A button."""
+        self.said.append((name, text, icon, SimpleNamespace()))
+        return self.said[-1][3]
+
+
+def an_avatars_menus_open_and_close():
+    """The panel has them as VRChat does, closed when there are many; you can search them, and see those that do nothing here."""
+    made, rig, press, _ = an_avatar_with_a_busy_menu()
+    ask = bpy.context.window_manager.hoard
+    panel = importlib.import_module(f"{NAME}.panel")
+    context = SimpleNamespace(active_object=made["Body"], window_manager=bpy.context.window_manager, region=SimpleNamespace(width=300), preferences=bpy.context.preferences)
+
+    def shown():
+        """What the panel says now: (its menus: [(name, open)], [(a toggle, its icon)], everything)."""
+        fake = type("Panel", (), {k: v for k, v in vars(panel.HOARD_PT_toggles).items() if callable(v)})()
+        fake.layout = Written()
+        fake.draw(context)
+        said = fake.layout.said
+        return ([(text, icon == "TRIA_DOWN") for what, text, icon, _ in said if what == "hoard.open_menu"],
+                [text for what, text, *_ in said if what == "hoard.toggle" and not text.lstrip("-").isdigit()], said)
+    many = panel.FEW_TOGGLES
+    menus, toggles, said = shown()
+    same((menus, toggles), ([(n, False) for n in ("Clothes", "Face", "Looks", "Hats", "Wardrobe")], []), "closed, when there are more than a few")
+    assert ("prop", "toggle", "VIEWZOOM", None) in said and ("prop", "unseen", "GHOST_ENABLED", None) in said and ("label", "1 / 4", "NONE", None) in said, said
+    same(bpy.ops.hoard.open_menu(prefab=0, place="Wardrobe", open=True), {"FINISHED"})
+    menus, toggles, said = shown()
+    same((menus[-2:], toggles), ([("Wardrobe", True), ("More", False)], ["Cap", "Cheeks", "Paint"]))
+    stars = [said[n - 1][1] for n, one in enumerate(said) if one[2] == "SOLO_ON" and one[1] == ""]
+    same(stars, ["Cap"], "the one that's on by default has a star")
+    press("Wardrobe/Cap", False)
+    assert ("label", "0 / 4", "NONE", None) in shown()[2]
+    same(bpy.ops.hoard.open_menu(prefab=0, place="Wardrobe", open=False), {"FINISHED"})
+    same(bpy.ops.hoard.open_menu(prefab=0, place="Wardrobe", open=True, all=True), {"FINISHED"})
+    same(shown()[0][-2:], [("Wardrobe", True), ("More", True)], "with those in it")
+    ask.toggle = "scarf"
+    same((shown()[0], shown()[1]), ([], ["Scarf", "Scarf and sign", "Scarf again"]), "wherever they are")
+    ask.toggle = "wave"
+    assert ("label", "Nothing found.", "NONE", None) in shown()[2]
+    ask.unseen = True
+    assert ("label", "Wave", "GHOST_DISABLED", None) in shown()[2], "one that only does something in VRChat"
+    ask.toggle, ask.unseen = "", False
+    try:
+        panel.FEW_TOGGLES, panel.MOST_TOGGLES = 100, 3
+        session.state.menus_open.clear()
+        menus, toggles, said = shown()
+        same((all(on for _, on in menus), [text for what, text, *_ in said if what == "label" and text.startswith("And ")]), (True, ["And 12 more. Search for one to see it."]), "the first few, when there are too many to list")
+        ask.toggle = "wardrobe paint"
+        same(shown()[1], ["Paint"], "and a search finds any")
+    finally:
+        panel.FEW_TOGGLES, panel.MOST_TOGGLES, ask.toggle = many, 120, ""
+
+
 def parts_a_menu_brings_out():
     """One its shader leaves all of out, and one that's nothing, until its toggle's on."""
     made, press = lively()
@@ -4131,7 +4256,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           pictures, from_edit_mode, what_wont_open, a_catalog_something_else_changed, the_credits, a_search_while_it_reloads,
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, its_own_words_and_not_blenders, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, a_menu_that_moves_bones_and_parts, a_menu_that_changes_materials, what_a_menu_sets_is_one_thing, parts_a_menu_brings_out,
-          a_menu_leaves_whats_yours, a_toggled_material_goes_to_unity_by_its_name, a_props_own_menu, a_menu_too_big_to_keep, a_back_of_one_bone, a_held_bone_goes_as_far_as_what_holds_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
+          a_menu_leaves_whats_yours, every_kind_of_toggle, an_avatars_menus_open_and_close, a_toggled_material_goes_to_unity_by_its_name, a_props_own_menu, a_menu_too_big_to_keep, a_back_of_one_bone, a_held_bone_goes_as_far_as_what_holds_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,

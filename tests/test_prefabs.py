@@ -799,7 +799,12 @@ class ItsMenu(IsolatedTestCase):
         jacket = next(n for n in prefab.nodes if n.name == "Jacket" and n.mesh)
         self.assertNotIn((0, 1), {t for _slot, _uv, tiles in dressed.cut.get(jacket, []) for t in tiles}, "it comes in with that tile")
         [tiling] = dressed.live.tilings[jacket]
-        self.assertEqual(toggles.cut_of(tiling, tiling["given"]), set(), "nor does a press cut it")
+        kept = dressed.live
+        told = lambda **settings: self.settings(kept, **settings).get("Jacket", {})   # noqa: E731
+        self.assertEqual(toggles.cut_of(tiling, {**tiling["given"], **told()}), set(), "nor does a press cut it")
+        self.assertEqual(toggles.cut_of(tiling, {**tiling["given"], **told(A=1)}), {(0, 2)}, "of another tile")
+        off = next(s for s in dressed.switches if s.name == "Clothes/Jacket").setting[0]
+        self.assertEqual(toggles.cut_of(tiling, {**tiling["given"], **told(**{off: 0})}), {(0, 1)}, "and with that one off, it's left out")
 
     def test_vrcfurys_own_menu(self):
         """A Full Controller's menu, under its prefix, works its own animator: a setting it doesn't share isn't the avatar's."""
@@ -855,7 +860,7 @@ class ItsMenu(IsolatedTestCase):
                                  "Glow fully": ([], [("Jacket", 0)]), "Wink": ([], []), "Red skin": ([], []), "Patch": ([], []), "Balloon": (["Balloon"], [])})
         self.assertEqual([(s.name, s.together) for s in dressed.switches if s.name in ("Wink", "Patch")], [("Patch", False), ("Wink", True)])
         self.assertEqual([(n.name, key) for n, key in dressed.watched], [("Body", "Smile")], "what a toggle only does with another on")
-        self.assertEqual(dressed.beyond, 2, "one that only turns an arm, which an avatar's walking does, and a sound")
+        self.assertEqual(dressed.beyond, ["Arm up", "Purr"], "one that only turns an arm, which an avatar's walking does, and a sound")
         kept = dressed.live
         self.assertEqual({n.name: sized for n, sized in kept.moved.items()}, {"Hat": False, "Balloon": False, "Ribbon": False, "Upper Arm_L": True})
         self.assertEqual(({n.name: slots for n, slots in kept.tinted.items()}, sorted(kept.materials)), ({"Body": [0], "Jacket": [0]}, sorted(GUID[f"{m}.mat"] for m in ("Skin", "Silk", "Red"))))
@@ -863,6 +868,64 @@ class ItsMenu(IsolatedTestCase):
                                                                                    ("Jacket", "_EmissionStrength"): 1.0, ("Patch", "_UDIMDiscardRow0_0"): 1.0})
         self.assertEqual({n.name for n in kept.tilings}, {"Patch"}, "only what an animation tells a tile")
         self.assertIn((GUID["matcap.png"], False), kept.pictures, "a picture that only shows with one of them on")
+
+    @staticmethod
+    def settings(kept, **settings) -> dict:
+        """{a mesh: {a setting of its materials: its value}} by the animators kept with the avatar, with these settings changed."""
+        state = {k: dict(v) for k, v in kept.state.items()}
+        for name, value in settings.items():
+            kept.live.set(state, name, value, 0)
+        props, out = {}, {}
+        kept.live.seen(state, lambda n, path: (kept.where.get((n, path)),) * 2, props=props, setting=lambda node, name: kept.settings.get((node, name), 0.0))
+        for (n, name), value in props.items():
+            out.setdefault(n.name, {})[name] = value
+        return out
+
+    def test_every_kind_of_toggle_vrcfury_has(self):
+        """Sliders, materials, animations, settings they share with the avatar's menu, tags and pages: each is a switch that does what it does in VRChat."""
+        prefab, dressed = opened("Busy.prefab")
+        found = {s.name: s for s in dressed.switches}
+        self.assertEqual(sorted(found), ["Clothes/Jacket", "Clothes/Scarf", "Face/Smile", "Hats/Flat", "Hats/None", "Hats/Tall", "Looks/Glow", "Looks/Hat off", "Looks/Pages", "Looks/Red skin",
+                                         "Looks/Scarf and sign", "Wardrobe/Cap", "Wardrobe/Cheeks", "Wardrobe/More/Scarf again", "Wardrobe/Paint"])
+        self.assertEqual(sorted(s.name for s in dressed.switches if s.on), ["Clothes/Jacket", "Face/Smile", "Hats/Tall", "Wardrobe/Cap"], "on as it begins")
+        self.assertEqual({name: s.slider for name, s in found.items() if s.slider}, dict.fromkeys(["Face/Smile", "Looks/Glow", "Looks/Pages"], True))
+        self.assertEqual(found["Face/Smile"].setting[1], 0.25)
+        self.assertEqual([(found[f"Hats/{n}"].tags, found[f"Hats/{n}"].last) for n in ("Tall", "Flat", "None")], [(("hat",), False), (("hat", "head"), False), (("hat",), True)])
+        self.assertEqual([found[n].setting[0] for n in ("Clothes/Scarf", "Looks/Scarf and sign", "Wardrobe/More/Scarf again")], ["Clothes/Scarf"] * 3, "one setting")
+        shown = {n: dressed.visible(node(prefab, n)) for n in ("Sign", "Tall hat", "Flat hat", "Page 1", "Page 2", "Page 3", "Cap thing", "Helper")}
+        self.assertEqual({n for n, on in shown.items() if on}, {"Tall hat", "Page 1", "Cap thing"})
+        body = node(prefab, "Body")
+        self.assertEqual({k: round(v, 3) for n, k, v in dressed.keys if n in (body, None)}, {"Hide chest": 100.0, "Smile": 20.0})
+        at = lambda name, value=1.0: self.settled(dressed.live, **{found[name].setting[0]: value})   # noqa: E731
+        self.assertEqual(at("Face/Smile")[1]["Smile"], 80.0)
+        self.assertEqual(at("Clothes/Scarf")[0]["Sign"], True, "the menu's own toggle works it too")
+        for value, page in ((0, "Page 1"), (0.4, "Page 2"), (0.6, "Page 2"), (0.7, "Page 3"), (1, "Page 3")):
+            shows = at("Looks/Pages", value)[0]
+            self.assertEqual([n for n in ("Page 1", "Page 2", "Page 3") if shows.get(n)], [page], value)
+        glow = found["Looks/Glow"].setting[0]
+        self.assertEqual([self.settings(dressed.live, **{glow: v}).get("Jacket", {}).get("_EmissionStrength") for v in (0, 0.5, 1)], [None, 2.0, 3.0], "bit by bit, from what its material has")
+        self.assertEqual([(n.name, slot, to[0]) for n, slot, to in found["Looks/Red skin"].swaps], [("Body", 0, GUID["Red.mat"])])
+        self.assertEqual([n.name for n in found["Looks/Hat off"].moves], ["Hat"], "what its animation does")
+
+    def test_modular_avatars_menu(self):
+        """Its items, by where they are among each other, and what the components on them do; one that only works by way of another."""
+        prefab, dressed = opened("Busy.prefab")
+        found = {s.name: s for s in dressed.switches}
+        at = lambda name, value: self.settled(dressed.live, **{found[name].setting[0]: value})   # noqa: E731
+        self.assertEqual([at("Wardrobe/Cap", v)[0].get("Cap thing", False) for v in (0, 1)], [False, True])
+        self.assertEqual([at("Wardrobe/Cheeks", v)[1].get("Hide chest") for v in (0, 1)], [None, 60.0], "while what it shows is on")
+        self.assertEqual([(n.name, slot, to[0]) for n, slot, to in found["Wardrobe/Paint"].swaps], [("Body", 0, GUID["Red.mat"])])
+        self.assertEqual(found["Wardrobe/Paint"].shows, [], "one for its material doesn't hide it")
+
+    def test_a_menu_with_two_of_one_name(self):
+        """Both are there, and each can be told from the other."""
+        smile = "51" * 16
+        files = Files({**self.layers([(["A"], smile)], [(["B"], "52" * 16)]), smile: clip("Smile", ("Body", 137, "blendShape.Smile", 100)), "52" * 16: clip("No hat", ("Hat", 1, "m_IsActive", 0)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "On", "type": 102, "parameter": "A"}, {"name": "On", "type": 102, "parameter": "B"},
+                                                         {"name": "Sound", "type": 102, "parameter": "Sound"})})
+        _, dressed = opened("Kitsu.prefab", files)
+        self.assertEqual([s.name for s in dressed.switches if s.setting], ["Clothes/On", "Clothes/On (2)"])
+        self.assertEqual(dressed.beyond, ["Clothes/Sound"])
 
     def moved(self, dressed, prefab, **settings) -> dict:
         """{a part: [where, turned how, how big]} by the animators kept with the avatar, with these settings changed."""

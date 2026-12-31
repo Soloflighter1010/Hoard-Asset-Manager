@@ -611,7 +611,8 @@ class Assembler:
         first = self.dressed.from_switches
         for node, name, value in self.dressed.keys[:first]:
             self.past.update(press(whose(node), name, value))
-        for node, name in (*((node, name) for switch in self.dressed.switches for node, name, _ in switch.keys), *self.dressed.watched):
+        for node, name in (*((node, name) for switch in self.dressed.switches for node, name, _ in switch.keys), *self.dressed.watched,
+                           *((None, name) for switch in self.dressed.switches for name, _ in switch.others)):
             for ob in whose(node):   # (as they are with all its toggles off, to go back to)
                 key = shaping.find(ob, name)
                 if key is not None:

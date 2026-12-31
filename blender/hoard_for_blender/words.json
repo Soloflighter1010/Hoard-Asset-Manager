@@ -355,7 +355,17 @@
   "Strength": "強さ",
   "Parts lit by its baked lighting: {}. It's in Hoard's tab, under Baked Lighting.": "ベイクした光を付けたパーツ: {}個。Hoardのタブの「ベイクした光」にあります。",
   "Of those, lit evenly, as only Unity has the UV map for their lightmap: {}.": "そのうち、ライトマップ用のUVマップがUnityにしかないため、全体を同じ明るさにしたパーツ: {}個。",
-  "Hoard couldn't find or read its baked lighting.": "ベイクした光が見つからないか、読めませんでした。"
+  "Hoard couldn't find or read its baked lighting.": "ベイクした光が見つからないか、読めませんでした。",
+  "List the toggles that change nothing Blender can show too, such as a sound or a setting of the game's, so you can see that none is missing": "音やゲーム側の設定など、Blenderでは何も変わらないトグルも一覧に出します。抜けているものがないか確かめられます",
+  "Nothing found.": "見つかりませんでした。",
+  "On by default": "デフォルトでオン",
+  "Open or Close": "開く・閉じる",
+  "Put every toggle and slider back to how the avatar has it by default": "すべてのトグルとスライダーを、アバターのデフォルトの状態に戻します",
+  "Reset Toggles": "トグルをリセット",
+  "And {} more. Search for one to see it.": "ほかに{}件あります。検索すると表示できます。",
+  "Show or hide what's in this menu. Shift-click to do the same with the menus in it": "このメニューの中身を表示・非表示にします。Shift+クリックで、中のメニューも同じようにします",
+  "Show what only works in VRChat": "VRChatでしか動かないものも表示",
+  "Words in a toggle's name, or a menu's": "トグルやメニューの名前に含まれる言葉"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -713,6 +723,16 @@
   "Strength": "세기",
   "Parts lit by its baked lighting: {}. It's in Hoard's tab, under Baked Lighting.": "베이크된 빛을 입힌 파트: {}개. Hoard 탭의 '베이크된 빛'에 있어요.",
   "Of those, lit evenly, as only Unity has the UV map for their lightmap: {}.": "그중 라이트맵용 UV 맵이 Unity에만 있어서 전체를 고르게 밝힌 파트: {}개.",
-  "Hoard couldn't find or read its baked lighting.": "베이크된 빛을 찾지 못했거나 읽지 못했어요."
+  "Hoard couldn't find or read its baked lighting.": "베이크된 빛을 찾지 못했거나 읽지 못했어요.",
+  "List the toggles that change nothing Blender can show too, such as a sound or a setting of the game's, so you can see that none is missing": "소리나 게임 설정처럼 Blender에서는 아무것도 바뀌지 않는 토글도 목록에 보여 줘요. 빠진 게 없는지 확인할 수 있어요",
+  "Nothing found.": "찾은 게 없어요.",
+  "On by default": "기본으로 켜져 있음",
+  "Open or Close": "열기 또는 닫기",
+  "Put every toggle and slider back to how the avatar has it by default": "모든 토글과 슬라이더를 아바타의 기본 상태로 되돌려요",
+  "Reset Toggles": "토글 초기화",
+  "And {} more. Search for one to see it.": "그 외 {}개가 더 있어요. 검색하면 볼 수 있어요.",
+  "Show or hide what's in this menu. Shift-click to do the same with the menus in it": "이 메뉴에 든 것을 보이거나 숨겨요. Shift+클릭하면 안에 있는 메뉴도 똑같이 해요",
+  "Show what only works in VRChat": "VRChat에서만 되는 것도 보기",
+  "Words in a toggle's name, or a menu's": "토글이나 메뉴 이름에 들어 있는 단어"
  }
 }

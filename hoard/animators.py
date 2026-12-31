@@ -392,6 +392,7 @@ class Live:
         self.known: dict[str, set[str]] = {}    # {a controller's GUID: the settings it has}
         self.asked: dict[str, dict[str, set[float]]] = {}   # {a controller's GUID: what asks() found}
         self.more: dict = {}                    # (what's kept with it: numbers and words only)
+        self.plays: list[set[tuple[str, int]]] = []   # for each of fx: the animations everything() found it can play
 
         def read(guid: str, limit: int) -> bytes | None:
             """A file, read once."""
@@ -416,6 +417,20 @@ class Live:
         """What the settings of one of its animators are: own as it begins, the avatar's where it shares them, and those only it has."""
         return {**own, **{k: v for k, v in state.get(0, {}).items() if not self.place(k, whose)}, **(state.get(whose, {}) if whose else {})}
 
+    def has(self, guid: str, state: dict[int, dict[str, float]], own: dict[str, float], whose: int) -> dict[str, float]:
+        """The same, of only those a controller has: one it hasn't can't change what it does, nor make it settle again."""
+        if guid not in self.known:
+            self.known[guid] = set(self.defaults(guid))
+        shared, mine, out = state.get(0, {}), state.get(whose, {}) if whose else {}, {}
+        for k in self.known[guid]:
+            if k in mine:
+                out[k] = mine[k]
+            elif k in shared and not self.place(k, whose):
+                out[k] = shared[k]
+            elif k in own:
+                out[k] = own[k]
+        return out
+
     def value(self, state: dict[int, dict[str, float]], param: str, whose: int) -> float:
         """What one setting is."""
         where = self.place(param, whose)
@@ -438,13 +453,10 @@ class Live:
         out = []
         for n, (guid, own, whose) in enumerate(self.fx):
             self.reader.stop()
-            if guid not in self.known:
-                self.known[guid] = set(self.defaults(guid))
-            # (only the settings it has: one it hasn't can't change what it does, nor make it settle again)
-            given = {k: v for k, v in self.given(state, own, whose).items() if k in self.known[guid]}
+            given = self.has(guid, state, own, whose)
             seen = (n, tuple(sorted(given.items())))
             if seen not in self.settled:   # (one whose settings haven't changed settles as it did)
-                if len(self.settled) > 256:
+                if len(self.settled) > 1024:
                     self.settled.clear()
                 try:
                     self.settled[seen] = self.reader.begins(guid, given)
@@ -547,26 +559,33 @@ class Live:
                     out.setdefault(text(f.get("m_TimeParameter")), set()).update(t / clip.length for keys in clip.curves.values() for t, _ in keys)
         return out
 
-    def worn(self) -> set[tuple[str, str, tuple[str, int]]]:
-        """Every material an animation that was read puts on something: {(its path, the field, (a GUID, a number))}."""
-        return {(path, field, to) for clip in self.reader.clips.values() if clip is not None for (path, field), to in clip.swaps.items() if to[0]}
+    def played(self, n: int | None = None) -> list[Clip]:
+        """The animations that were read: all of them, or those the nth of its animators can play (once everything() has been)."""
+        each = self.reader.clips.items() if n is None else ((k, self.reader.clips.get(k)) for k in self.plays[n])
+        return [clip for _, clip in each if clip is not None]
 
-    def paths(self) -> set[str]:
-        """Every path an animation that was read names."""
-        return {path for path, _what, _field in self.curves()} | {path for path, _field, _to in self.worn()}
+    def worn(self, n: int | None = None) -> set[tuple[str, str, tuple[str, int]]]:
+        """Every material those animations put on something: {(its path, the field, (a GUID, a number))}."""
+        return {(path, field, to) for clip in self.played(n) for (path, field), to in clip.swaps.items() if to[0]}
 
-    def curves(self) -> set[tuple[str, int, str]]:
-        """Every (path, what kind of thing, field) an animation that was read sets."""
-        return {curve for clip in self.reader.clips.values() if clip is not None for curve in clip.curves}
+    def paths(self, n: int | None = None) -> set[str]:
+        """Every path those animations name."""
+        return {path for path, _what, _field in self.curves(n)} | {path for path, _field, _to in self.worn(n)}
+
+    def curves(self, n: int | None = None) -> set[tuple[str, int, str]]:
+        """Every (path, what kind of thing, field) those animations set."""
+        return {curve for clip in self.played(n) for curve in clip.curves}
 
     def everything(self) -> None:
         """Read every animation the controllers can play, whatever their settings: so all of them are kept."""
-        for guid, _own, _whose in self.fx:
+        self.plays = [set() for _ in self.fx]
+        for (guid, _own, _whose), plays in zip(self.fx, self.plays):
             self.reader.stop()
             try:
                 animator = _Animator(self.reader, guid, {})
             except WRONG:
                 continue
+            found = [ref for ref in animator.instead.values()]
             for thing in list(self.reader.things(animator.guid).values()):
                 motions = [thing.fields.get("m_Motion")] if thing.kind == STATE else [c.get("m_Motion") for c in dicts(thing.fields.get("m_Childs"))] \
                     if thing.kind == TREE else []
@@ -574,9 +593,10 @@ class Live:
                     g, number = pointer(ref)
                     g, number = animator.instead.get((g, number), (g, number))
                     if number and self.reader.thing(g or animator.guid, number, TREE) is None:
-                        self.reader.clip(g or animator.guid, number)
-            for g, number in animator.instead.values():
-                self.reader.clip(g, number)
+                        found.append((g or animator.guid, number))
+            for ref in found:
+                if self.reader.clip(*ref) is not None:
+                    plays.add(ref)
 
     def used(self) -> dict[str, bytes]:
         """The files that were read: all it needs."""

@@ -58,6 +58,7 @@ class Session:
         self.sketching: dict | None = None        # those another Blender is drawing now
         self.parts: dict = {}                     # what each prefab you've asked about is made of
         self.open_parts: str | None = None        # and the one that's shown
+        self.menus_open: dict = {}                # an avatar's menus you've opened or closed, among its toggles
         self.spent = 0.0                          # seconds spent reading pictures, since the panel last waited for more
         self.quiet = False                        # rows and choices are being set here, not by you
         self.drawing: dict | None = None          # a picture of something of yours that's being drawn (picturing.py)
@@ -89,6 +90,7 @@ def start() -> None:
 def opened(*_args) -> None:
     """Another file was opened, or a new one begun: the panel's lists start empty there, so they're filled again."""
     state.used_cache, state.importing = (0.0, None, []), False
+    state.menus_open.clear()
     _no_bar()
     if state.lib is not None:
         fill()
