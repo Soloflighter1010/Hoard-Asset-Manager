@@ -21,7 +21,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 from mathutils import Matrix
 
-from . import assembling, constraining, contents, library, lighting, materials, memory, moving, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, lighting, loading, materials, memory, moving, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
 from .shared import fbxparts
 from .words import say
 
@@ -419,6 +419,7 @@ def bring_models(context, lib, product, items: list, held, textures: bool, withi
         for image in pictures:
             mark(image, product, _whose(image, came))
         mark(top, product, came[0][0])
+        plain = yield from loading.settle(context, [ob for _item, made, _names in came for ob in made["objects"]])
         session.state.ticked.difference_update(item for item, *_ in came)
         if not many:
             text = say("Imported {}.").format(came[0][0].name)
@@ -432,6 +433,7 @@ def bring_models(context, lib, product, items: list, held, textures: bool, withi
             folder = None   # (Blender reads an .abc's or .usd's animation from the file as it plays: it stays until Blender closes)
             text += " " + say("Its animation is read from the file as it plays, so it's gone once Blender closes: to keep it, unpack the download "
                               "and import it from there.")
+        text += " " + plain if plain else ""
         if missing:
             text += " " + (say("{} of their textures couldn't be found.") if many else say("{} of its textures couldn't be found.")).format(missing)
         return (" ".join([text, *wrong[:3]]), "WARNING") if wrong else text
@@ -602,7 +604,10 @@ def _pack(images) -> None:
     for image in images:
         if image.source != "FILE" or not image.filepath:
             continue
-        name = "//" + os.path.basename(bpy.path.abspath(image.filepath).replace("\\", "/"))
+        path = bpy.path.abspath(image.filepath)
+        name = "//" + os.path.basename(path.replace("\\", "/"))
+        if not image.packed_file and os.path.isfile(path):
+            loading.weigh(image, path)
         try:
             if not image.packed_file:
                 image.pack()
@@ -773,10 +778,13 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool
         try:
             own = bpy.data.collections.new(Path(item.name).stem[:60])
             top.children.link(own)
-            kits, wrong, called, whose = yield from _models_of(context, u, tools, own, within)
-            yield holding(lambda tell, stop: stop(), say("Putting it together"), (0.85, 0.85))
+            watch = memory.Watch()
+            kits, wrong, called, whose = yield from _models_of(context, u, tools, own, within, watch, 0.7)
+            yield holding(lambda tell, stop: stop(), say("Putting it together"), (0.7, 0.7))
             with _Into(context, own):
-                text, maker, left_out = _assemble(context, u, item, kits, own, avatar, merge, within, held_so, how)
+                text, maker, left_out = yield from _assemble(context, u, item, kits, own, avatar, merge, within, held_so, how)
+            if watch.short(sum(_size_of(i) for i in bpy.data.images if i.as_pointer() not in was["images"] and not i.packed_file)):   # (they're kept in the file next)
+                raise Short(9, 10)
             missing = yield from _their_own(lib, product, held, u, called, whose, folder)
         except BaseException:
             _take_back(was)
@@ -790,6 +798,7 @@ def bring_prefab(context, lib, product, item, held, on_avatar: bool, merge: bool
         mark(top, product, item)
         place(context, made["objects"], how)
         particles.fill(context, made["objects"])
+        text = " ".join(filter(None, (text, (yield from loading.settle(context, made["objects"], made["materials"])))))
         if u.missing:
             wrong.append(say("Files it uses that Hoard couldn't find: {}.").format(sum(u.missing.values())))
         if u.prefab.odd:
@@ -870,9 +879,10 @@ def _their_own(lib, product, held, u, called: dict, whose: dict, folder: Path):
                                                    for guid, names in plain.items()], folder, dict(u.package.where)))
 
 
-def _painters(u, how: preparing.Settings) -> tuple:
+def _painters(u, how: preparing.Settings, plain: bool = False) -> tuple:
     """What makes a prefab's (or a scene's) materials, and two that ask it for one, by Unity's number for that: each is made once. The first gives
-    a part's (None, and the model's own stays, when they aren't wanted), and the second a particle's (it's None when those aren't)."""
+    a part's (None, and the model's own stays, when they aren't wanted), and the second a particle's (it's None when those aren't). plain: a part's
+    are plain until loading.settle(), as a 3D View shows them meanwhile."""
     maker, looks, painted = materials.Maker(u.package.picture, how.matcaps, how.glow), {}, {}
 
     def material(ref):
@@ -882,6 +892,8 @@ def _painters(u, how: preparing.Settings) -> tuple:
         if ref not in looks:
             look = u.package.look(ref[0]) if ref[0] else None
             looks[ref] = maker.make(look) if look else None
+            if plain and look and look["main"]:
+                loading.leave(looks[ref])
         return looks[ref]
 
     def paint(ref, over: dict):
@@ -894,13 +906,18 @@ def _painters(u, how: preparing.Settings) -> tuple:
     return maker, material, paint if how.particles else None
 
 
-def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bool, held_so: bool, how: preparing.Settings | None = None) -> tuple:
+def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bool, held_so: bool, how: preparing.Settings | None = None, of: tuple = (0.7, 0.88)):
     """Put a prefab together from its models, in its collection, and on the avatar when it's for one (bring_prefab says how). Returns what to say, what
-    made its materials, and the names of the parts that aren't in its models."""
+    made its materials, and the names of the parts that aren't in its models. A generator, as bring_models is."""
     how = how or preparing.Settings()
-    maker, material, paint = _painters(u, how)
+    maker, material, paint = _painters(u, how, loading.looked_at(context))
     work = assembling.Assembler(context, u.prefab, u.dressed, kits, own, material, merge, paint=paint)
-    work.run()
+    began = time.monotonic()
+    for part in work.steps():
+        if time.monotonic() - began > STEP:
+            yield holding(lambda tell, stop: stop(), say("Putting it together"), (of[0] + (of[1] - of[0]) * part * 0.8,) * 2)
+            began = time.monotonic()
+    yield holding(lambda tell, stop: stop(), say("Putting it together"), (of[0] + (of[1] - of[0]) * 0.8,) * 2)
     assembling.clear(kits)
     objects, worn = [o for o in work.made.values()], False
     if not objects:
@@ -979,11 +996,11 @@ STEP = 0.25                      # seconds of putting a scene together, at most,
 
 
 class Short(Failed):
-    """Blender was running out of memory partway through a scene, so it was stopped and taken back: at which step of how many."""
+    """Blender was running out of memory partway through a scene, or a prefab, so it was stopped and taken back: at which step of how many."""
 
     def __init__(self, at: int, of: int):
-        super().__init__(say("Blender was running out of memory, so Hoard stopped the scene at {}% and took it back. Close other programs, "
-                             "untick With Unity's materials in Import Settings, or import its prefabs one at a time.").format(at * 100 // max(of, 1)))
+        super().__init__(say("Blender was running out of memory, so Hoard stopped the import at {}% and took it back. Close other programs, "
+                             "untick With Unity's materials in Import Settings, or, for a scene, import its prefabs one at a time.").format(at * 100 // max(of, 1)))
 
 
 def not_brought(left: dict) -> str:
@@ -1019,7 +1036,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
             for (guid, number), count in Counter(node.mesh for node in u.prefab.nodes if node.mesh).items():
                 if count > 1 and guid in kits:
                     kits[guid].again.add(u.prefab.parts.get(guid, {}).get(number, ("", ""))[1])
-            (maker, material, paint), shared, names, alike = _painters(u, how), {}, {}, {}
+            (maker, material, paint), shared, names, alike = _painters(u, how, loading.looked_at(context)), {}, {}, {}
             objects, rigs, unplaced, past, how_many, left, toggles, given_off, beyond, groups = [], [], [], set(), 0, 0, 0, 0, set(), {}
             light = lighting.Light(u.baked, u.package.meta, maker.image) if u.baked and u.baked.lit else None
             began = time.monotonic()
@@ -1095,7 +1112,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                 ((say("Shape keys kept at what Unity shows, that were set to more: {}.") if within else
                   say("Shape keys set to more than Unity shows: {}.")).format(len(past))) if past else "",
                 say("Its toggles are in Hoard's tab, under Toggles.") if toggles else "",
-                particles_said(made["objects"], given_off, beyond), baked_said(light),
+                particles_said(made["objects"], given_off, beyond), baked_said(light), (yield from loading.settle(context, made["objects"], made["materials"])),
                 say("Not brought in: {}.").format(not_brought(u.prefab.left)) if u.prefab.left else ""]
         text = " ".join(filter(None, [text, *said]))
         if u.missing:
@@ -1382,6 +1399,35 @@ class HOARD_OT_stop(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_load_materials(Slow, bpy.types.Operator):
+    """Load the pictures of materials that were left plain, one material at a time."""
+    bl_idname = "hoard.load_materials"
+    bl_label = "Load Materials"
+    bl_description = "Load the materials that were left plain, one at a time. Esc stops it: those it hasn't got to stay plain"
+    bl_options = {"UNDO"}
+    which: StringProperty(options={"HIDDEN", "SKIP_SAVE"})   # "CHOSEN": only those on the selected objects. "WAITING": those a 3D View is about to show
+
+    @classmethod
+    def description(cls, context, properties):
+        """What pressing it does."""
+        if properties.which == "CHOSEN":
+            return say("Load the materials on the selected objects, and leave the others plain")
+        return say("Load the materials that were left plain, one at a time. Esc stops it: those it hasn't got to stay plain")
+
+    def begin(self, context):
+        """Those."""
+        if self.which == "WAITING":
+            those = loading.waiting()
+        elif self.which == "CHOSEN":
+            those = list(dict.fromkeys(slot.material for ob in context.selected_objects for slot in ob.material_slots if loading.is_plain(slot.material)))
+            if not those:
+                raise Failed(say("Select an object with a material that was left plain first."))
+        else:
+            those = loading.plain(context)
+        session.state.bringing, session.state.coming_in = None, say("materials")
+        return loading.bring(those)
+
+
 class HOARD_OT_import_model(Slow, bpy.types.Operator):
     """Import a model."""
     bl_idname = "hoard.import_model"
@@ -1607,5 +1653,5 @@ class HOARD_OT_choose(Slow, bpy.types.Operator):
         asking.clear()
 
 
-classes = (HoardName, HOARD_OT_stop, HOARD_OT_import_model, HOARD_OT_import_models, HOARD_OT_import_prefab, HOARD_OT_import_scene, HOARD_OT_import_material, HOARD_OT_import_picture,
+classes = (HoardName, HOARD_OT_stop, HOARD_OT_load_materials, HOARD_OT_import_model, HOARD_OT_import_models, HOARD_OT_import_prefab, HOARD_OT_import_scene, HOARD_OT_import_material, HOARD_OT_import_picture,
            HOARD_OT_import_blend, HOARD_OT_choose)

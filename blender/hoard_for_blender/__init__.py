@@ -8,7 +8,7 @@ a model you send there.
 """
 import bpy
 
-from . import dragging, importing, panel, particles, picturing, preparing, session, sketching, words
+from . import dragging, importing, loading, panel, particles, picturing, preparing, session, sketching, words
 
 bl_info = {
     "name": "Hoard",
@@ -33,10 +33,12 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.WindowManager.hoard = bpy.props.PointerProperty(type=panel.HoardAsk, options={"SKIP_SAVE"})
     particles.start()
+    loading.start()
 
 
 def unregister():
     """Switched off: whatever it was reading stops, and nothing of it is left behind."""
+    loading.stop()
     particles.stop()
     picturing.stop()
     sketching.end()

@@ -3089,6 +3089,81 @@ def a_decal_cuts_what_shows():
         same((node.type, getattr(node, "operation", None)), ("MATH", kind) if kind else ("TEX_IMAGE", None), how)
 
 
+def pictures_there_is_no_room_for():
+    """An avatar's materials are left plain past what there's room for, those of hidden parts first; a toggle, or you, can load them; and what's stopped stays plain."""
+    loading = importlib.import_module(f"{NAME}.loading")
+    room, looked = loading.room, loading.looked_at
+    lit = lambda m: next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"].links[0].from_node.name   # noqa: E731
+    is_plain = lambda ob: any(loading.is_plain(m) for m in ob.data.materials)   # noqa: E731
+    of = lambda ob: set().union(*map(loading._pictures, ob.data.materials))   # noqa: E731
+    looks = lambda: {m.name: (lit(m), len(m.node_tree.nodes), len(m.node_tree.links)) for m in bpy.data.materials}   # noqa: E731
+
+    def brought(most, seen=False):
+        """The avatar, with room for so many megabytes."""
+        bpy.ops.wm.read_homefile(use_empty=True)
+        loading.room, loading.looked_at = lambda there=(): (most, most), lambda context: seen
+        return {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/All unpacked.prefab")}
+    try:
+        made = brought(1e6)
+        same((loading.plain(bpy.context), bpy.types.HOARD_PT_plain.poll(bpy.context)), ([], False), "there's room for all")
+        as_made, every = looks(), {i.name: tuple(i[loading.WEIGHS]) for i in bpy.data.images if loading.WEIGHS in i}
+        assert every and all(0 < a < 1 and 0 < b < 1 for a, b in every.values()), every
+        with_pictures = [m for m in bpy.data.materials if loading._pictures(m)]
+        body, cape = made["Body"], made["Cape"]
+        assert of(body) and of(cape) - of(body), f"each has one of its own: {of(body)}, {of(cape)}"
+        theirs = [m for m in body.data.materials if loading._pictures(m)][0].name
+        shown = max(loading._weight(set().union(*(loading._pictures(m) for m in loading._worn(bpy.context.scene.objects)[0]))))
+        # no room at all
+        made = brought(0.0)
+        same(len(loading.plain(bpy.context)), len(with_pictures))
+        assert is_plain(made["Body"]) and lit(bpy.data.materials[theirs]) == loading.PLAIN and bpy.types.HOARD_PT_plain.poll(bpy.context)
+        loading.leave(bpy.data.materials[theirs])   # (once is enough)
+        bpy.ops.object.select_all(action="DESELECT")
+        assert "Select an object" in refused(bpy.ops.hoard.load_materials, which="CHOSEN")
+        made["Body"].select_set(True)
+        same(bpy.ops.hoard.load_materials(which="CHOSEN"), {"FINISHED"})
+        same((is_plain(made["Body"]), is_plain(made["Cape"])), (False, True), "only what's selected")
+        same(bpy.ops.hoard.load_materials(), {"FINISHED"})
+        same((looks(), loading.plain(bpy.context)), (as_made, []), "each has the look it had")
+        # room for what you can see, and not for the rest: until a toggle brings it out, and there is
+        for later, left in ((shown + 1e-4, True), (1e6, False)):
+            made = brought(shown + 1e-4)
+            same((is_plain(made["Body"]), is_plain(made["Cape"])), (False, True), "what's hidden first")
+            bpy.context.view_layer.objects.active = made["Body"]
+            loading.room = lambda there=(), later=later: (later, later)
+            same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=True), {"FINISHED"})
+            same((made["Cape"].hide_get(), is_plain(made["Cape"])), (False, left))
+        # looked at one at a time, and stopped: the others stay plain
+        made, was, step = brought(1e6, seen=True), loading.MANY, loading.STEP
+        assert not loading.plain(bpy.context), "there's little to look at"
+        loading.STEP = -1.0
+        work = loading.look([m for m in bpy.data.materials if loading._pictures(m)], always=True)
+        for m in bpy.data.materials:
+            loading.leave(m) if loading._pictures(m) else None
+        next(work)
+        assert len(loading.plain(bpy.context)) == len(with_pictures) > 1
+        next(work)
+        same(len(loading.plain(bpy.context)), len(with_pictures) - 1)
+        try:
+            work.throw(contents.Stopped())
+        except StopIteration as end:
+            same(end.value, False)
+        same(len(loading.plain(bpy.context)), len(with_pictures) - 1)
+        loading.STEP, loading.MANY = step, 0.0
+        made = brought(1e6, seen=True)
+        same((looks(), all(i.has_data for i in bpy.data.images if loading.WEIGHS in i and any(i in loading._pictures(s.material) for s in made["Body"].material_slots))), (as_made, True), "all looked at")
+        # and one you've given another look yourself keeps that
+        m = bpy.data.materials[theirs]
+        loading.leave(m)
+        mine = m.node_tree.nodes.new("ShaderNodeEmission")
+        m.node_tree.links.new(mine.outputs[0], next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"])
+        loading.give(m)
+        same((lit(m), loading.is_plain(m), loading.PLAIN in m.node_tree.nodes), (mine.name, False, False))
+        loading.MANY = was
+    finally:
+        loading.room, loading.looked_at = room, looked
+
+
 def a_material_onto_a_part():
     """As dragging one there does: the slot of the face it's let go over, whatever's selected."""
     bpy.ops.mesh.primitive_cube_add()
@@ -4379,7 +4454,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
           shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
-          an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
+          an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, pictures_there_is_no_room_for, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:
     if os.environ.get("HOARD_TRY", t.__name__) == t.__name__:   # (one by its name, while you're working on it)

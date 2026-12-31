@@ -8,7 +8,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, lighting, particles, picturing, posing, preparing, seeing, sending, session, sketching, switching
+from . import contents, credits, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, seeing, sending, session, sketching, switching
 from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -980,6 +980,25 @@ def opened_menu(holder, menu, many: int) -> bool:
     return session.state.menus_open.get((holder.name, *menu.place), many <= FEW_TOGGLES)
 
 
+class HOARD_PT_plain(_Tab, bpy.types.Panel):
+    """The materials that were left plain (loading.py), and ways to load them."""
+    bl_label = "Materials Left Plain"
+    bl_parent_id = "HOARD_PT_library"
+
+    @classmethod
+    def poll(cls, context):
+        """Only when there are some, and nothing's coming in."""
+        return session.state.bar is None and any(loading.HELD in m for m in bpy.data.materials)
+
+    def draw(self, context):
+        """How many, why, and the two ways."""
+        layout, those = self.layout, [m for m in bpy.data.materials if loading.HELD in m]
+        _wrapped(layout, context, say("{} materials show one plain color, so that their textures don't fill your computer's memory.").format(len(those)), "MATERIAL")
+        col = layout.column(align=True)
+        for which, text, icon in (("CHOSEN", say("Load on What's Selected"), "RESTRICT_SELECT_OFF"), ("ALL", say("Load Them All"), "TEXTURE")):
+            col.operator("hoard.load_materials", text=text, icon=icon, translate=False).which = which
+
+
 class HOARD_PT_particles(_Tab, bpy.types.Panel):
     """The particle systems of the avatar you've selected, or of the whole scene."""
     bl_label = "Particles"
@@ -1748,4 +1767,4 @@ classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_fil
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
            HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)

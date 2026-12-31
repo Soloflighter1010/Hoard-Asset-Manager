@@ -16,7 +16,7 @@ from functools import lru_cache
 
 import bpy
 
-from . import moving, particles, tinting
+from . import loading, moving, particles, tinting
 from .assembling import MASKED, press, trimmed
 from .shared import animators, toggles as reading
 
@@ -335,6 +335,7 @@ def holder_of(ob):
     return None
 
 
+@loading.brings_out
 def switch(holder, which: int, toggle: int, on: bool, value: float | None = None) -> None:
     """Turn one of them on or off, or put a slider at value (0 to 1 of the way from its least to 1). One of a group (an outfit picker's,
     that's one setting of the avatar's) turns the others of it off, and so does one that VRCFury has only one of on at a time."""
@@ -353,6 +354,7 @@ def switch(holder, which: int, toggle: int, on: bool, value: float | None = None
             _press(holder, which, last, True)
 
 
+@loading.brings_out
 def reset(holder) -> None:
     """Put every one of them back as it is when the avatar begins: what its animators go by at once, and then the others."""
     every = held(holder)
