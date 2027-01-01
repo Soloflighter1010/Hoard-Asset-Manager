@@ -26,10 +26,14 @@
   const DATA = JSON.parse(document.getElementById("demo-data").textContent);
   const KEPT = "hoard-demo";   // sessionStorage: what changed, and the sign-in, until the tab is closed
   const BASE = location.pathname.replace(/\/(downloads(\.html)?|index\.html)?$/, "");   // where the demo is: /demo
-  const LANG = document.documentElement.lang || "en", LANGUAGES = DATA.languages || { en: { folder: "" } };
-  const FOLDER = (LANGUAGES[LANG] || { folder: "" }).folder;   // the page's language's folder, there and on the website ("pt-br/")
+  const LANG = document.documentElement.lang || "en", LANGUAGES = DATA.languages || { en: "English" };
+  // A language's folder, here and on the website, by its code: "pt-BR" is at pt-br/, and English has none.
+  const folderOf = code => code === "en" ? "" : `${code.toLowerCase()}/`;
+  const FOLDER = folderOf(LANG);   // this page's
   const HOME = FOLDER ? BASE.slice(0, -FOLDER.length) : BASE;   // the demo in English: /demo
   const CAME = location.hash;   // the address as it was opened (a set to bring in goes along to the demo in another language)
+  // The demo in another language, at this site's own address whatever this page's is: path: the page in it, and what's after.
+  const inLanguage = (code, path) => `${location.origin}${HOME}/${folderOf(code)}${path}`;
   const GO = "hoard-demo-language";   // sessionStorage: the language just chosen in Settings, for the page as it comes again
   const DOWNLOAD = `/${FOLDER}#download`, MAKER = `/${FOLDER}manifest.html`;
   const NEEDS = "That needs Hoard on your computer: this is the demo, in your browser.";
@@ -57,7 +61,7 @@
     const chosen = sessionStorage.getItem(GO);
     sessionStorage.removeItem(GO);
     if (chosen !== LANG && Object.keys(LANGUAGES).includes(chosen))
-      location.replace(`${HOME}/${LANGUAGES[chosen].folder}${location.pathname.slice(BASE.length + 1)}${location.search}${CAME}`);
+      location.replace(inLanguage(chosen, location.pathname.slice(BASE.length + 1) + location.search + CAME));
   } catch (e) { /* no storage: settingsChange says so */ }
 
   const answers = new Map();   // keyOf(url) -> the answer, as it is now
@@ -620,8 +624,8 @@
                              "Hoard never sees your password. The demo is signed in already, so there's nothing to type." }));
     picture.setAttribute("aria-label", "A picture of the demo's stores, signed in");
     const go = el("button", { className: "demo-go", type: "button", textContent: "Look around" });
-    const others = Object.entries(LANGUAGES).filter(([code]) => code !== LANG).map(([code, l]) => {
-      const a = el("a", { className: "demo-language", href: `${HOME}/${l.folder}${CAME}`, lang: code, hreflang: code, textContent: l.name });
+    const others = Object.entries(LANGUAGES).filter(([code]) => code !== LANG).map(([code, name]) => {
+      const a = el("a", { className: "demo-language", href: inLanguage(code, CAME), lang: code, hreflang: code, textContent: name });
       a.setAttribute("translate", "no");
       return a;
     });
