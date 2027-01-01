@@ -55,13 +55,20 @@ def files() -> dict[str, bytes]:
     return out
 
 
-def notes(ver: str) -> str:
-    """This version's part of the add-on's changelog, and how to install it."""
-    text = (SOURCE / "CHANGELOG.md").read_text("utf-8")
-    m = re.search(rf"^## {re.escape(ver)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if not m:
+def notes(ver: str, released: str = "") -> str:
+    """This version's part of the add-on's changelog, and how to install it. With the versions already released (separated
+    by spaces), the parts after the newest of them before this one too, newest first: 0.18.0 was never released on its own,
+    and what it brought reached people in 0.19.0."""
+    def order(v: str) -> tuple:
+        """A version as numbers, which sort as versions do."""
+        return tuple(int(n) for n in re.findall(r"\d+", v))
+    parts = re.findall(r"^## (\S+)\n(.*?)(?=^## |\Z)", (SOURCE / "CHANGELOG.md").read_text("utf-8"), re.M | re.S)
+    if ver not in dict(parts):
         sys.exit(f"blender/{NAME}/CHANGELOG.md has no '## {ver}' section")
-    return (m[1].strip() + "\n\n## Installing\n\n**Blender 4.2 or newer:** in **Edit › Preferences › Get Extensions › Repositories**, choose "
+    since = max((order(v) for v in released.split() if order(v) < order(ver)), default=order(ver))
+    shown = [(v, text.strip()) for v, text in parts if v == ver or order(ver) > order(v) > since]
+    new = shown[0][1] if len(shown) == 1 else "\n\n".join(f"### {v}\n\n{text}" for v, text in shown)
+    return (new + "\n\n## Installing\n\n**Blender 4.2 or newer:** in **Edit › Preferences › Get Extensions › Repositories**, choose "
             "**+ › Add Remote Repository...** and paste `https://hoard.furryup.link/blender/index.json`, then install **Hoard** "
             "from the list. Blender then offers its updates. (A `.zip` dragged into Blender is kept in its **Local** repository, "
             "which never gets updates.)\n\n"
@@ -113,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     """Build it, checking the tag being released when there is one."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tag")
+    ap.add_argument("--released", default="", help="the versions already released, separated by spaces: the notes cover every one since")
     ap.add_argument("--out", type=Path, default=REPO / "dist" / "blender")
     ap.add_argument("--listing", type=Path, metavar="ZIP")
     args = ap.parse_args(argv)
@@ -122,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     ver = version()
     if args.tag and args.tag != f"blender-v{ver}":
         sys.exit(f"{args.tag} isn't this version's tag: blender-v{ver}.")
-    text = notes(ver)
+    text = notes(ver, args.released)
     zipped = build(args.out)
     (args.out / "RELEASE_NOTES.md").write_text(text, "utf-8")
     print(f"Wrote {zipped} ({zipped.stat().st_size // 1024} KB)")

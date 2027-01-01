@@ -871,6 +871,23 @@ class TheAddOn(Built):
         with self.assertRaises(SystemExit):
             build_blender.main(["--tag", "blender-v9.9.9"])
 
+    def test_the_notes_cover_every_version_since_the_last_release(self):
+        """0.18.0 was never released on its own, so what it brought is in 0.19.0's notes, after 0.19.0's own. The workflow
+        says what was released, and for a version that's published it changes the notes only, and keeps their scan results."""
+        heads = lambda text: [line for line in text.splitlines() if line.startswith("### ")]   # noqa: E731
+        both = build_blender.notes("0.19.0", "0.9.0 0.17.0 0.15.1 0.19.0")
+        self.assertEqual(heads(both), ["### 0.19.0", "### 0.18.0"])
+        self.assertIn("The ring at the chest turns as well", both)
+        self.assertEqual(both.count("## Installing"), 1)
+        for released in ("", "0.18.0", "0.18.0 0.20.0"):
+            self.assertEqual(heads(build_blender.notes("0.19.0", released)), [], "one version's notes need no headings")
+        wf = (REPO / ".github/workflows/blender-release.yml").read_text("utf-8")
+        self.assertIn('python scripts/build_blender.py --tag "$TAG" --released "$released"', wf)
+        published = wf[wf.index("- name: Make the release, as a draft"):].split('elif [ "$draft" = "true" ]')[0]
+        self.assertIn("gh release edit", published)
+        self.assertNotIn("upload", published)
+        self.assertIn("## VirusTotal scan results", published)
+
     def test_what_it_shares_with_hoard_stands_alone(self):
         """The files copied in from hoard/ import nothing else of Hoard's as they load, and nothing that isn't Python's."""
         allowed = {Path(f).stem for f in build_blender.SHARED}
