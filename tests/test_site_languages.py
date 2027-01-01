@@ -74,6 +74,13 @@ class ThePages(IsolatedTestCase):
                     self.assertIn(f'<link rel="alternate" hreflang="en" href="{site_translations.ADDRESS}{here}">', page)
                 self.assertIn(f'<meta property="og:url" content="{site_translations.ADDRESS}{FOLDER}{here}">', ours)
 
+    def test_a_languages_folder_is_its_code(self):
+        """Try Hoard works a language's folder out from its code (demo.js's folderOf), so that's what each folder is."""
+        self.assertEqual({code: lang["folder"] for code, lang in site_translations.LANGS.items()},
+                         {code: f"{code.lower()}/" for code in site_translations.LANGS})
+        demo = (SITE / "demo" / "demo.js").read_text("utf-8")
+        self.assertIn('const folderOf = code => code === "en" ? "" : `${code.toLowerCase()}/`;', demo)
+
     def test_links_stay_in_the_language(self):
         """A link leads to the page in Portuguese where there is one (a docs heading by its own anchor there), and the rest
         (styles, scripts, What's new) to the English site's."""

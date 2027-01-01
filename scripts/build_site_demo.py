@@ -472,8 +472,8 @@ def build(out: Path, root: Path) -> None:
             # each theme's look today (Spooky Hoard's is Fall Hoard's outside October), and the looks with shapes of
             # their own (SHAPED), and which: a theme chosen in the demo shows them, as Hoard's own answer says
             "looks": {t: themes.look_id(t) for t in themes.THEMES}, "shapes": themes.SHAPED,
-            # each language the demo is in, and its folder: Settings goes from one to the other
-            "languages": {"en": {"folder": "", "name": "English"}, **site_translations.LANGS},
+            # each language the demo is in, by its code (its folder is too: demo.js's folderOf), and its own name for itself
+            "languages": {"en": "English", **{code: lang["name"] for code, lang in site_translations.LANGS.items()}},
             "signin": [{"store": s, "label": label} for s, label in (("booth", "Booth"), ("gumroad", "Gumroad"))
                        if any(p["store"] == s for p in chosen)]}
     for name, file in (("library.html", "index.html"), ("downloads.html", "downloads.html")):
