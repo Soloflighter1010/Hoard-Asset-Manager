@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.0
+
+- **Fingers.** A slider closes a hand until its fingertips, or its claws, are at the palm and not in it. Another closes the thumb over them, and
+  a third spreads the fingers. They're in **Hands**, under **Pose Controls**.
+- **Six hand poses:** open, relaxed, fist, point, peace and thumbs up, for one hand or both. They can go in Blender's pose library too.
+- **Each finger has a control of its own** to curl it, and a bone for each of its joints.
+- **Feet roll.** Turn the arc behind a heel one way, and it comes up over the ball of the foot with the toes flat on the floor. Turn it the
+  other way, and the foot goes back on its heel. The toes have controls as well.
+- **A shoulder goes along with its hand:** up as you raise it, and forward as it reaches out. How far is up to you.
+- For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose, and what's animated goes on as it is.
+  The same button gives an arm, a leg or the body its controls back when you've deleted some of them.
+
 ## 0.16.0
 
 - **The neck goes along with the head.** Turn the ring round the head, and the neck takes half of it, so that a look to the side isn't all in

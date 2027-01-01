@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 09052b898b2e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 5f6aa10bfa11). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -46,6 +46,12 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 - [O que a mensagem da importação quer dizer](#o-que-a-mensagem-da-importação-quer-dizer)
 - [Solução de problemas](#solução-de-problemas)
 - [Perguntas frequentes](#perguntas-frequentes)
+
+## Novidades da 0.17.0
+
+- **Dedos.** Feche uma mão com um controle deslizante, dobre um dedo só, ou escolha uma de seis poses de mão. Veja [Mãos](#mãos).
+- **Pés que rolam.** Um controle no calcanhar levanta o pé sobre os dedos, ou o apoia no calcanhar. Os dedos dos pés também têm controles. Veja [Pés](#pés).
+- **Os ombros vão junto.** Levante uma mão, e o ombro dela sobe um pouco. Veja [Quanto vai junto](#quanto-vai-junto).
 
 ## Novidades da 0.16.0
 
@@ -464,6 +470,8 @@ Um avatar que entrou com uma versão anterior tem os menus e a pesquisa. Importe
 - **Um anel em volta da cabeça** (**novo na 0.15.0**). Gire-o, e a cabeça gira. Mova-o, e o pescoço acompanha.
 - **Um círculo no chão** (**novo na 0.16.0**). Mova-o ou gire-o, e o avatar vai junto, com as mãos e os pés.
 - **Ossos que se ligam** do quadril à cabeça, e aos ombros (**novo na 0.12.0**). Gire-os para girar o corpo.
+- **Um pino sobre cada dedo** (**novo na 0.17.0**), que o dobra, e um osso para cada junta dele. Veja [Mãos](#mãos).
+- **Um arco atrás de cada calcanhar** (**novo na 0.17.0**), que rola o pé, e um na frente dos dedos. Veja [Pés](#pés).
 
 Só aparece o que pode ser movido. As linhas finas mostram aonde vai um membro, o pescoço ou uma cauda, e não podem ser selecionadas.
 
@@ -472,7 +480,7 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 ![Um avatar com controles de pose, com a mão esquerda levantada pelo anel](https://hoard.furryup.link/img/docs/blender-pose-pt-BR.webp)
 
 1. O anel em uma mão: mova-o, e o braço acompanha.
-2. O anel em um pé, para a perna.
+2. O anel em um pé, para a perna. O arco atrás do calcanhar [rola o pé](#pés).
 3. O corpo: o quadrado no quadril move tudo, o anel no peito curva as costas, e o que fica em volta da cabeça a gira. Você também pode girar os ossos entre eles.
 4. O círculo no chão leva tudo junto.
 5. Se o corpo segue os controles dele.
@@ -494,6 +502,33 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 - **Ele mantém a pose em que está** quando você passa de um para outro, e também o quanto está torcido (0.15.0).
 - Com a **Inserção de chaves automática** (Auto Keying) do Blender ligada, passar de um para outro também ganha um keyframe: muda naquele quadro, e todos os anteriores ficam como estavam.
 - Um braço ou uma perna que já tem animação começa em **Desligado**, então a animação continua como está.
+
+### Mãos
+
+**Novo na 0.17.0.** Um avatar com dedos que o Hoard reconhece tem **Mãos** embaixo de **Controles de pose**, com uma coluna para cada mão:
+
+| Em cada coluna | O que faz |
+|---|---|
+| **Dedos** | **Ligado**, eles seguem os controles. **Desligado**, você gira os ossos do próprio avatar ali. A pose fica como está |
+| **Punho** | Fecha os quatro dedos. Em 1, as pontas ou as garras ficam na palma, e não dentro dela: o Hoard mede isso no seu avatar |
+| **Polegar** | Fecha o polegar sobre eles |
+| **Abertura** | Acima de 0, os dedos se afastam, e abaixo de 0 ficam lado a lado |
+
+- **Aberta, Relaxada, Punho, Apontar, Paz e amor** e **Joinha** colocam na pose as mãos escolhidas acima: a esquerda, a direita ou ambas. Com a **Inserção de chaves automática** (Auto Keying) do Blender ligada, elas ganham keyframes.
+- **O pino sobre um dedo** dobra só aquele: selecione-o e aperte **R**, **X**, **X**. Girado em torno de Z, ele também vai para o lado.
+- **Cada junta** tem um osso próprio para girar, por cima dos controles deslizantes e do pino.
+- **Adicionar à biblioteca de poses** salva as seis como recursos de pose neste arquivo. A biblioteca de poses do próprio Blender pode então aplicar uma só em parte, ou em uma mão só. Elas saem quando você remove os controles, a não ser que você tenha usado uma.
+- Dedos que já têm animação começam em **Desligado**.
+
+### Pés
+
+**Novo na 0.17.0.** Cada pé tem um arco atrás do calcanhar. Selecione-o e aperte **R**, **X**, **X**, e o pé rola, enquanto o anel dele fica onde está:
+
+- **Para um lado,** o calcanhar sobe, e os dedos ficam retos no chão. Passando de 45°, o pé continua até ficar nas pontas dos dedos.
+- **Para o outro lado,** os dedos sobem, e o pé se apoia no calcanhar, como no fim de um passo.
+- **O arco na frente dos dedos** dobra todos eles. Quando há mais de um, cada um também tem um osso para girar.
+
+O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar. O pé rola enquanto a perna está em **IK**; os controles dos dedos também funcionam em **FK**. Um pé com dedos que já têm animação fica com ela, e não tem nenhum dos dois.
 
 ### O corpo
 
@@ -517,6 +552,7 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 |---|---|---|
 | **Torção do antebraço** | uma mão | Quanto da torção da mão o antebraço acompanha: metade no começo, como no Unity |
 | **Torção da canela** | um pé | O mesmo para a canela: um quarto no começo, porque mais do que isso vira o joelho para fora |
+| **Parte do ombro** (**novo na 0.17.0**) | uma mão | Quanto o ombro acompanha a mão: para cima quando você a levanta, e para a frente quando ela se estende. Metade no começo |
 | **Parte do pescoço** | a cabeça | Quanto do giro da cabeça o pescoço acompanha: metade no começo |
 | **Inclinação do peito** | a cabeça | Quanto o peito se inclina para onde você move a cabeça: um quarto no começo |
 | **Girar com o corpo** | a cabeça | Em 1, a cabeça gira com o corpo. Em 0, continua virada para o mesmo lado |
@@ -541,6 +577,7 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 2. Marque **Auto IK**, embaixo em **Controles de pose**. É o botão do próprio Blender, que também fica em **Ferramentas** (Tool), na barra lateral.
 3. Selecione um osso e aperte **G**. Um braço ou uma perna se curva do ombro ou do quadril até o osso que você puxa, e a cabeça, o pescoço e as costas se curvam do quadril para cima. O que está mais perto do osso que você puxa se curva mais (0.16.0). **Page Up** e **Page Down** dizem quantos ossos vão junto.
 
+- **Um dedo** se curva até onde você puxa a ponta dele, com o braço em IK ou em FK (0.17.0).
 - **O primeiro osso** de um braço, de uma perna ou de uma cauda só gira: não há nada antes dele para se curvar.
 - **O quadrado e o osso do quadril** são movidos, como sem isso.
 
@@ -548,9 +585,9 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 
 - **Os ossos do próprio avatar ficam como estão:** os nomes deles, onde repousam, e aquilo em que as malhas se apoiam. Os adicionados ficam nas coleções de ossos **Pose Controls** e **Pose Controls (workings)**, que fica escondida, e não vão com [Enviar para o Unity](#enviar-para-o-unity).
 - **Remover controles** tira tudo isso. O avatar mantém a pose em que está.
-- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), e o círculo no chão e o que vai junto (0.16.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele.
+- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), e os dos dedos, dos pés e dos ombros (0.17.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele, e, em um corpo animado, nenhum ombro acompanha a mão antes disso. O mesmo botão devolve os controles de um braço, de uma perna ou do corpo quando você apagou alguns deles.
 - Funciona em qualquer armação cujo corpo, braços ou pernas o Hoard reconhece, não só na de um prefab: pelas configurações do próprio Unity para o avatar, ou pelos nomes dos ossos (**UpperArm_L**, **Left elbow**, **thigh.L** e parecidos). Um membro que ele não reconhece não tem controles.
-- Dedos, orelhas e ossos de torção não têm nenhum: gire os ossos deles.
+- Orelhas e ossos de torção não têm nenhum: gire os ossos deles.
 
 ## Partículas
 
