@@ -4,6 +4,10 @@
 
 ### New
 
+- **Hoard in Brazilian Portuguese.** Choose **Português (Brasil)** in the setup assistant's first step or in **Settings**,
+  under **Appearance**. **Match my computer** does it by itself on a computer in Portuguese. Hoard's pages, notifications
+  and right-click menus, the installer and the browser extension are all in it. It was made with AI help, as the Japanese and Korean
+  were, so please tell us what reads wrong.
 - **Set up a sync folder from Local.** A sync folder is a folder on your computer that Hoard watches: what you put in it
   shows up in Local by itself. Local has a button for it now. With no sync folder yet, it explains how one works, suggests
   where to put it, and makes it once you say so. The same window adds **Add to Hoard** to your computer's right-click menu,
@@ -21,6 +25,8 @@
 - **Leave them where they are** comes first now, and **Copy them into Hoard** second. Hoard still remembers what you chose
   last time.
 - Dropping a folder on Hoard's window opens the same window, with that folder in it.
+- **Searches don't mind accents.** "cafe" finds "Café", and "configuracoes" finds "Configurações", in your products,
+  projects and settings.
 
 ## 6.0.0-beta.15
 

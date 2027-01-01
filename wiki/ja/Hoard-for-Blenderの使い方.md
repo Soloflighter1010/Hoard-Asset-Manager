@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English f8bdb2bf79ab). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 18655b293228). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Blender** は、HoardがダウンロードしたものをBlenderに持ち込みます。ファイルを探したり、展開したり、もう一度ダウンロードしたりせずに、モデルをインポートできます。Blender 4.0以降で使えます。
@@ -36,7 +36,7 @@
 
 大きなパッケージは読み込みに少し時間がかかります。インポートがどこまで進んだかは、Hoardのマスコットが見せます(0.14.0)。3Dビューの上で、輪郭だけの姿からアーマチュア、色と、アバターとして組み上がっていき、すべて入ると動き出します。Hoardのタブのいちばん上にも出て、そこには中止するボタンが付いています。**Esc** でも中止できます。まとめてインポートしているときは、すでに入ったモデルは残ります。インポートは一度に1つずつです。インポートは、Blenderのほかの操作と同じように元に戻せます。まとめてインポートしたモデルも、1回で元に戻ります。
 
-表示は、Blenderの言語に合わせて英語、日本語、韓国語になります。
+表示は、Blenderの言語に合わせて英語、日本語、韓国語、ブラジルポルトガル語になります。
 
 ## ダウンロードの中身を見る
 

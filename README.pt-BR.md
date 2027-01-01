@@ -259,7 +259,7 @@ Esta parte é opcional. Se você compra no Booth, Gumroad, Payhip ou itch.io, o 
 Veja mais na wiki: [Stores](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Stores) (em inglês).
 
 O resto fica em **Settings** (Configurações): onde os arquivos são salvos, o tema, o tamanho do texto, uma fonte que facilita a
-leitura para pessoas com dislexia e o idioma (English, 日本語 ou 한국어). Também é possível usar todos os recursos pela linha de
+leitura para pessoas com dislexia e o idioma (English, 日本語, 한국어 e, no beta da 6.0, Português). Também é possível usar todos os recursos pela linha de
 comando, inclusive em scripts e em computadores sem interface gráfica: [docs/COMMAND-LINE.md](docs/COMMAND-LINE.md).
 
 ## Hoard no Unity

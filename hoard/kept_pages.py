@@ -41,7 +41,7 @@ PATH_WORDS = {"library", "items", "item", "l", "d", "s", "r", "gifts", "gift", "
               "orders", "order", "purchases", "purchase", "products", "product", "inventory", "downloads", "download",
               "wishlists", "wishlist", "collections", "collection", "settings", "login", "logout", "sign_in", "signin",
               "users", "user", "u", "api", "assets", "asset", "files", "file", "shop", "shops", "creator", "creators",
-              "en", "ja", "ko", "zh-cn", "zh-tw", "library.json", "product_files.json", "images", "img", "static",
+              "en", "ja", "ko", "pt-br", "zh-cn", "zh-tw", "library.json", "product_files.json", "images", "img", "static",
               "cdn", "public", "uploads", "thumbnails", "c", "p", "b", "a"}
 JSON_TYPES = {"application/json", "application/ld+json"}
 _TAKEN = (".html", ".json")

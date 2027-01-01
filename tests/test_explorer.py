@@ -216,6 +216,7 @@ class TheMenu(IsolatedTestCase):
         win = FakeWindows("ko-KR")
         self.assertEqual(explorer.language({"display": {"language": "ja"}}, win), "ja")
         self.assertEqual(explorer.language({"display": {"language": "system"}}, win), "ko")
+        self.assertEqual(explorer.language({}, FakeWindows("pt-BR")), "pt-BR")
         self.assertEqual(explorer.language({}, FakeWindows("de-DE")), "en")
 
 

@@ -314,7 +314,7 @@ class EditableCopies(IsolatedTestCase):
         self.assertIn("To change one, make an editable copy", (web / "shared.js").read_text("utf-8"))
         self.assertIn("choose <strong>Make an editable copy</strong>", (REPO / "ui" / "SetupStep.svelte").read_text("utf-8"))
         key = re.sub(r"\s+", " ", re.sub(r"<(strong|b)>(.*?)</\1>", "", warning.group(1))).strip()
-        for lang in ("ja", "ko"):   # (translated as one sentence, its two marked parts in it)
+        for lang in ("ja", "ko", "pt-BR"):   # (translated as one sentence, its two marked parts in it)
             catalog = json.loads((web / "i18n" / f"{lang}.json").read_text("utf-8"))
             sentence = next((k for k in catalog if k.startswith("<0>Don't change the files here.</0>")), None)
             self.assertIsNotNone(sentence, lang)
@@ -444,7 +444,7 @@ class RoutineChecks(IsolatedTestCase):
         os.utime(png, ns=(png.stat().st_atime_ns, png.stat().st_mtime_ns + 5_000_000_000))
         again = downloader.check_integrity(self.root)
         self.assertEqual(again["changed"], ["Rusk (Booth): body.png"])
-        self.assertIn("1 changed since Hoard downloaded it, 1 missing", downloader.integrity_summary(again))
+        self.assertIn("1 changed since Hoard downloaded it. 1 is missing.", downloader.integrity_summary(again))
         self.assertEqual(downloader.last_integrity()["changed"], ["Rusk (Booth): body.png"])
 
     def test_a_removed_product_isnt_checked(self):
@@ -3777,6 +3777,8 @@ class ProductTypes(IsolatedTestCase):
         self.assertEqual(guess("Earrings"), "accessory")
         self.assertEqual(guess("Gearing Up"), None, "whole words: 'ring' isn't in 'gearing'")
         self.assertEqual(guess("ふわふわ衣装セット"), "clothing", "Japanese, anywhere in the name")
+        self.assertEqual(guess("Vestido de verão para Rusk"), "clothing", "Portuguese too")
+        self.assertEqual(guess("Óculos redondos"), "accessory")
         self.assertEqual(guess("Quick Lighting", ["shader", "vrchat"]), "shader", "from its store's tags")
         self.assertIsNone(guess("Mochi"))
 

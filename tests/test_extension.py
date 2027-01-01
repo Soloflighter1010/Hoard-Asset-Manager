@@ -1,5 +1,5 @@
 """The browser extension (extension/, scripts/build_extension.py): an asset-manifest.json made from a product's store
-page, step by step, in your own browser. What it may do (only the tab you click on), its words in three languages,
+page, step by step, in your own browser. What it may do (only the tab you click on), its words in four languages,
 what it reads from each store's page, and its guide, from the page to a manifest Hoard reads."""
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from hoard import asset_manifest as am
 
 REPO = Path(__file__).resolve().parent.parent
 SOURCE = REPO / "extension"
-LANGS = ("en", "ja", "ko")
+LANGS = ("en", "ja", "ko", "pt_BR")   # (as a browser names its folders)
 
 
 def built() -> Path:

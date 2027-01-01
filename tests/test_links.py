@@ -21,7 +21,7 @@ SET = {"name": "Fox outfit", "items": ["booth:1"],
                                 "url": "https://booth.pm/ja/items/1"}}}
 SHORT = "S1.abcdefghij.abcdefghijklmnopqrstuv"
 CATALOGS = {lang: json.loads((Path(__file__).resolve().parent.parent / "hoard" / "web" / "i18n" / f"{lang}.json").read_text("utf-8"))
-            for lang in ("ja", "ko")}
+            for lang in ("ja", "ko", "pt-BR")}
 
 
 def code() -> str:
@@ -71,7 +71,7 @@ class Parse(IsolatedTestCase):
             with self.subTest(link=link):
                 with self.assertRaises(links.Refused) as said:
                     links.parse(link)
-                for lang in ("ja", "ko"):   # (what the page says: in each language it's in)
+                for lang in ("ja", "ko", "pt-BR"):   # (what the page says: in each language it's in)
                     self.assertIn(str(said.exception), CATALOGS[lang], lang)
 
     def test_a_damaged_code_says_why(self):

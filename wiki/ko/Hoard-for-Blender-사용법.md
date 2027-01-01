@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender (English f8bdb2bf79ab). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender (English 18655b293228). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender">English</a> · <a href="Hoard-for-Blenderの使い方">日本語</a> · <b>한국어</b> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 **Hoard for Blender**는 Hoard가 다운로드한 것을 Blender로 가져와요. 파일을 찾거나, 압축을 풀거나, 다시 다운로드하지 않고 모델을 가져올 수 있어요. Blender 4.0 이상에서 쓸 수 있어요.
@@ -36,7 +36,7 @@
 
 큰 패키지는 읽는 데 시간이 조금 걸려요. 가져오기가 얼마나 진행됐는지는 Hoard의 마스코트가 보여 줘요(0.14.0). 3D 뷰 위에서 윤곽만 있는 모습부터 아마추어, 색까지 아바타로 완성되어 가고, 모두 들어오면 살아 움직여요. Hoard 탭 맨 위에도 나오고, 거기에는 멈추는 버튼이 있어요. **Esc**로도 멈출 수 있어요. 여러 모델을 가져오던 중이라면 이미 들어온 모델은 남아요. 가져오기는 한 번에 하나씩 해요. 가져온 것은 Blender의 다른 작업처럼 되돌릴 수 있고, 한꺼번에 가져온 모델도 한 번에 되돌려져요.
 
-화면은 Blender의 언어에 맞춰 영어, 일본어, 한국어로 나와요.
+화면은 Blender의 언어에 맞춰 영어, 일본어, 한국어, 브라질 포르투갈어로 나와요.
 
 ## 다운로드에 든 것 보기
 

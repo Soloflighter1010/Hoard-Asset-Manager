@@ -10,8 +10,8 @@ says where to do it later. Run again from Settings, it can be skipped or closed 
 
 ## The setup assistant, step by step
 
-1. **Choose your language.** **Match my computer**, **English**, **日本語** (Japanese) or **한국어** (Korean). The
-   question is also written in all three, so you can find yours whatever Hoard starts in. Choosing one opens the
+1. **Choose your language.** **Match my computer**, **English**, **日本語** (Japanese), **한국어** (Korean) or
+   **Português (Brasil)**. The question is also written in each of them, so you can find yours whatever Hoard starts in. Choosing one opens the
    rest of the assistant, and all of Hoard, in it; change it later in [Settings](Settings), under **Appearance**.
 2. **Make Hoard easier to use.** **Text size**, **Font** (**OpenDyslexic, for dyslexia**), **Light or dark**,
    **Store colours** (**Easier to tell apart (colour blindness)**), **More space between letters, words and lines**,

@@ -498,14 +498,14 @@ def its_icons_and_words():
             assert name in icons, f"{f.name}: this Blender has no icon {name}"
     view = bpy.context.preferences.view
     was, view.use_translate_interface = view.language, True
-    for language, said in (("ja_JP", "\u30b9\u30c8\u30a2"), ("ko_KR", "\uc2a4\ud1a0\uc5b4")):
+    for language, said in (("ja_JP", "\u30b9\u30c8\u30a2"), ("ko_KR", "\uc2a4\ud1a0\uc5b4"), ("pt_BR", "Todas as lojas")):
         view.language = language
         assert said in words.say("All stores"), words.say("All stores")
     view.language = was
 
 
 def its_own_words_and_not_blenders():
-    """Blender has its own Japanese and Korean for some of the add-on's words, and uses those first: "Project" would be a
+    """Blender has its own Japanese, Korean and Portuguese for some of the add-on's words, and uses those first: "Project" would be a
     projection. Everything it says, and every button, setting and choice, reads as its words.json has it."""
     import ast
     import json

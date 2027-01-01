@@ -213,7 +213,7 @@ Below them are four panels:
 - **Send to Unity:** sending a model to a Unity project. It's there when Hoard has a project to send to. See [Send to Unity](#send-to-unity).
 - **In This File:** what your `.blend` file uses, with the credits list. See [In This File and your credits](#in-this-file-and-your-credits).
 
-The tab is in English, Japanese and Korean, whichever Blender is set to.
+The tab is in English, Japanese, Korean and Brazilian Portuguese, whichever Blender is set to.
 
 ## The chosen product
 
@@ -1208,7 +1208,7 @@ this computer's own Hoard, so a catalog it didn't write may be shown as changed.
 
 ### Which languages is it in?
 
-English, Japanese and Korean, whichever Blender is set to.
+English, Japanese, Korean and Brazilian Portuguese, whichever Blender is set to.
 
 ### Is it free?
 

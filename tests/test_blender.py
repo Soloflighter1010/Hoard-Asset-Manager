@@ -946,10 +946,10 @@ class TheAddOn(Built):
         out |= {w for w in particles._LEFT.values() if w} | {particles._AS_IT_MOVES}   # (what the reader of Unity's particle systems says is left out)
         return {w for w in out if isinstance(w, str) and re.search("[A-Za-z]{2}", w)} - {"Hoard"}
 
-    def test_everything_it_says_is_in_japanese_and_korean(self):
+    def test_everything_it_says_is_in_every_language(self):
         held, said = json.loads((SOURCE / "words.json").read_text("utf-8")), self.words()
         self.assertGreater(len(said), 80)
-        for lang in ("ja", "ko"):
+        for lang in ("ja", "ko", "pt-BR"):
             self.assertEqual(sorted(said - set(held[lang])), [], f"not in {lang}")
             self.assertEqual(sorted(set(held[lang]) - said), [], f"in {lang}, and not said any more")
             for english, there in held[lang].items():

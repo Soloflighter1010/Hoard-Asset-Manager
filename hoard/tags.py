@@ -39,22 +39,29 @@ TAG_TYPES = ("avatar", "world", "clothing", "gimmick", "script", "texture", "oth
 PRODUCT_TYPES = ("avatar", "clothing", "accessory", "hair", "texture", "shader", "gimmick", "script", "tool",
                  "animation", "world", "other")
 # Hoard's guess, from the words of a product's name and the tags its creator gave it on its store, the first that
-# fits (so "Hoodie for Rusk avatar" is clothing, not an avatar). Words are matched whole in English; Japanese and
-# Korean ones (no spaces between words) anywhere in the name.
+# fits (so "Hoodie for Rusk avatar" is clothing, not an avatar). Words are matched whole in English and
+# Portuguese; Japanese and Korean ones (no spaces between words), and Portuguese ones with an accent, anywhere in the name.
 TYPE_WORDS = (
     ("shader", ("shader", "shaders", "poiyomi", "liltoon", "シェーダー", "셰이더")),
-    ("animation", ("animation", "animations", "emote", "emotes", "dance", "pose", "poses", "mmd", "モーション", "ダンス", "ポーズ", "애니메이션")),
-    ("hair", ("hair", "hairs", "hairstyle", "wig", "ponytail", "髪", "ヘア", "髪型", "헤어")),
+    ("animation", ("animation", "animations", "emote", "emotes", "dance", "pose", "poses", "mmd", "モーション", "ダンス", "ポーズ", "애니메이션",
+                   "animação", "animações")),
+    ("hair", ("hair", "hairs", "hairstyle", "wig", "ponytail", "髪", "ヘア", "髪型", "헤어", "cabelo", "cabelos",
+              "penteado")),
     ("clothing", ("outfit", "outfits", "clothing", "clothes", "hoodie", "shirt", "t-shirt", "dress", "skirt", "pants",
                   "jacket", "coat", "sweater", "kimono", "uniform", "swimsuit", "bikini", "shoes", "boots", "socks",
-                  "gloves", "lingerie", "costume", "衣装", "服", "コート", "パーカー", "ワンピース", "スカート", "의상", "옷")),
+                  "gloves", "lingerie", "costume", "衣装", "服", "コート", "パーカー", "ワンピース", "スカート", "의상", "옷",
+                  "roupa", "roupas", "vestido", "saia", "camisa", "camiseta", "moletom", "casaco", "jaqueta", "calça", "biquíni",
+                  "maiô", "sapatos", "tênis", "botas", "meias", "luvas")),
     ("accessory", ("accessory", "accessories", "ears", "tail", "tails", "horns", "wings", "glasses", "earrings",
                    "necklace", "choker", "ring", "piercing", "hat", "cap", "bag", "collar", "アクセサリー", "耳", "しっぽ",
-                   "尻尾", "翼", "メガネ", "액세서리")),
-    ("texture", ("texture", "textures", "skin", "skins", "makeup", "tattoo", "decal", "テクスチャ", "スキン", "メイク", "텍스처")),
+                   "尻尾", "翼", "メガネ", "액세서리", "acessório", "orelhas", "cauda", "chifres", "asas", "óculos", "brincos", "colar",
+                   "chapéu", "bolsa", "coleira")),
+    ("texture", ("texture", "textures", "skin", "skins", "makeup", "tattoo", "decal", "テクスチャ", "スキン", "メイク", "텍스처",
+                 "textura", "texturas", "maquiagem", "tatuagem")),
     ("gimmick", ("gimmick", "gimmicks", "prefab", "toggle", "system", "ギミック", "기믹")),
-    ("tool", ("tool", "tools", "editor", "plugin", "addon", "add-on", "script", "scripts", "ツール", "툴")),
-    ("world", ("world", "worlds", "map", "room", "ワールド", "월드")),
+    ("tool", ("tool", "tools", "editor", "plugin", "addon", "add-on", "script", "scripts", "ツール", "툴", "ferramenta",
+              "ferramentas")),
+    ("world", ("world", "worlds", "map", "room", "ワールド", "월드", "mundo", "mundos", "mapa")),
     ("avatar", ("avatar", "avatars", "base", "model", "character", "characters", "アバター", "아바타")),
 )
 
@@ -534,8 +541,8 @@ class TagStore:
 
 
 def _any_word(words) -> re.Pattern:
-    """Finds any of a type's words in a name or tag: whole, for words in Latin letters; anywhere, for Japanese and
-    Korean."""
+    """Finds any of a type's words in a name or tag: whole, for words in plain Latin letters; anywhere, for Japanese,
+    Korean and those with an accent."""
     whole = [re.escape(w.lower()) for w in words if w.isascii()]
     return re.compile("|".join([rf"(?<![a-z0-9])(?:{'|'.join(whole)})(?![a-z0-9])"] * bool(whole)
                                + [re.escape(w) for w in words if not w.isascii()]))

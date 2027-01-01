@@ -22,7 +22,7 @@ downloaded, with a Local item, sets and wishlists of them, two Unity projects (w
 what Hoard put in them), a finished check and a few tasks. Then each part is photographed, in the dark and light
 themes, at 1600x950: OUT_FOLDER/<part>-<theme>.png (and .webp, at 1600, 1200 and 800 wide, for the website).
 --style takes them in the Treasure or Workbench style (Settings, Appearance), named
-<part>-<style>-<theme>; --themes and --only take fewer of them. --lang takes them in Japanese (ja) or Korean (ko),
+<part>-<style>-<theme>; --themes and --only take fewer of them. --lang takes them in Japanese (ja), Korean (ko) or Portuguese (pt-BR),
 named <part>-<theme>-<lang> (the promo and help videos use them: promo/README.md). --regions names, for some
 parts, things on the page ({"library": {"search": "#q"}}, or a thing in parts, {"in": a card, "parts": [selectors]}:
 the box round those parts of the first such card): each one's box (all it draws) is saved beside the picture, in <picture>.json ({"search": [x, y, width, height]}), so the videos can point at it in every language; it
@@ -356,7 +356,7 @@ NO_VERSION = ("document.addEventListener('DOMContentLoaded', () => { const s = d
 SEEDED = "(() => { let s = 20261021; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; })()"   # (Mix and match's picks, the same each time)
 
 
-LOCALES = {"en": "en-US", "ja": "ja-JP", "ko": "ko-KR"}   # --lang: Hoard's language, and the window's, for dates
+LOCALES = {"en": "en-US", "ja": "ja-JP", "ko": "ko-KR", "pt-BR": "pt-BR"}   # --lang: Hoard's language, and the window's, for dates
 
 
 REGION_BOXES = """sels => {

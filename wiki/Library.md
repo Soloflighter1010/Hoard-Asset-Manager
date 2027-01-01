@@ -58,7 +58,7 @@ while Hoard opens. With **Reduce motion**, it stays still in each pose, and none
   again. Each section folds away by its heading, and **Hide filters** folds the whole sidebar to a thin strip;
   both stay as you left them.
 - **Sort** by name, creator, store, **Recently added** (the newest first) or **Seasonal** (5.2.0 beta 2: the season's
-  products first, by their names and tags in English, Japanese or Korean, then the rest as Recently added: spring's
+  products first, by their names and tags in English, Japanese, Korean or Portuguese, then the rest as Recently added: spring's
   from March (flowers, sakura, pastels, Easter), summer's from June (swimwear, beaches, festivals, yukata), autumn's in
   September (maple, fallen leaves, harvest), Halloween's in October, Christmas's and winter's from November until early
   January, then winter's until March; the sort's name says which), beside the store tabs. Hoard remembers
@@ -150,7 +150,7 @@ it). Hoard knows a product is for adults when:
 - **its store says so,** when Hoard reads it: Booth's adult flag, or an R-18 or NSFW badge on a wishlist (and
   Jinxxy's rating, **Suggestive** or **Explicit**, for a product Hoard read there before 5.2.1);
 - **its tags or its name say so:** R-18, NSFW, 18+, uncensored, 成人向け, 成年向け, 無修正, 19금, 성인 전용 and the
-  other words creators commonly use for it in English, Japanese and Korean, your own tags or its creator's. Words
+  other words creators commonly use for it in English, Japanese, Korean and Portuguese, your own tags or its creator's. Words
   that only look adult don't count: *mature* or *sexy*, *nude* (a colour), lingerie or swimwear, R-15, or a name
   that says it isn't, such as *NSFW非対応* or *No NSFW*. Hoard also reads the words of the
   [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) (CC BY 4.0) that say a product is for adults: in a

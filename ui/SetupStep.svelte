@@ -11,19 +11,19 @@
                   signin: 'waiting', payhip: 'reading', browser: 'working', folder: 'catch', notifications: 'new',
                   closing: 'sleep', done: 'success' };
   // the languages, each in its own words
-  const LANGUAGES = [['en', 'English'], ['ja', '日本語'], ['ko', '한국어']];
+  const LANGUAGES = [['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['pt-BR', 'Português (Brasil)']];
 </script>
 
 <MascotTeacher pose={POSES[name] || 'idle'} />
 
 {#if name === 'language'}
   <h2 id="setupTitle">Choose your language</h2>
-  <p class="muted" translate="no"><span lang="en">Choose your language</span> · <span lang="ja">言語を選んでください</span> · <span lang="ko">언어를 선택하세요</span></p>
+  <p class="muted" translate="no"><span lang="en">Choose your language</span> · <span lang="ja">言語を選んでください</span> · <span lang="ko">언어를 선택하세요</span> · <span lang="pt-BR">Escolha o seu idioma</span></p>
   <div class="closepick langpick">
     <label><input type="radio" name="setupLang" value="system" checked={m.now === 'system'}><span><strong>Match my computer</strong>{' '}<span class="muted" translate="no">{tr("Follows your computer's language. Now: {0}", m.here)}</span></span></label>
     {#each LANGUAGES as [v, label], i (i)}<label><input type="radio" name="setupLang" value={v} checked={m.now === v}><span><strong translate="no" lang={v}>{label}</strong></span></label>{/each}
   </div>
-  <p class="muted">The Japanese and Korean translations were made with AI help, so some wording may be off. <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml" target="_blank" rel="noopener noreferrer">Tell us what reads wrong</a>.</p>
+  <p class="muted">The Japanese, Korean and Brazilian Portuguese translations were made with AI help, so some wording may be off. <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml" target="_blank" rel="noopener noreferrer">Tell us what reads wrong</a>.</p>
   <p class="muted">You can change it later in Settings, under Appearance.</p>
 {:else if name === 'access'}
   <h2 id="setupTitle">Make Hoard easier to use</h2>

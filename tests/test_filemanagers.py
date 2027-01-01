@@ -459,6 +459,7 @@ class Applying(Case):
         s = self.system(env={"LANG": "ko_KR.UTF-8"})
         self.assertEqual(filemanagers.language({}, s), "ko")
         self.assertEqual(filemanagers.language({"display": {"language": "ja"}}, s), "ja", "Settings' choice first")
+        self.assertEqual(filemanagers.language({}, self.system(env={"LANG": "pt_BR.UTF-8"})), "pt-BR")
         self.assertEqual(filemanagers.language({}, self.system(env={"LANG": "C"})), "en")
 
 

@@ -15,7 +15,7 @@ Jinxxy's pages: Jinxxy won't support, allow or endorse Hoard, so the button read
      `asset-manifest.json` and put it at the top of the folder or zip you sell. The Hoard Ready badge is on Hoard's
      website.
 
-It's in English, Japanese and Korean, as your browser is.
+It's in English, Japanese, Korean and Brazilian Portuguese, as your browser is.
 
 ## What it may do
 

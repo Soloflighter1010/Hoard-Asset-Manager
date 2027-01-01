@@ -1,4 +1,4 @@
-"""What the add-on says, in Blender's language: English, Japanese or Korean (words.json), as Hoard itself.
+"""What the add-on says, in Blender's language: English, Japanese, Korean or Brazilian Portuguese (words.json), as Hoard itself.
 
 Blender translates the labels of buttons and panels by itself once it's been given the words; say() is for text put
 together here.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import bpy
 
-LANGUAGES = {"ja": "ja_JP", "ko": "ko_KR"}   # Hoard's names for them, and Blender's
+LANGUAGES = {"ja": "ja_JP", "ko": "ko_KR", "pt-BR": "pt_BR"}   # Hoard's names for them, and Blender's
 OWN = "Hoard"
 
 

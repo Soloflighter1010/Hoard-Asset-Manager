@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parent.parent
 os.environ.setdefault("HOARD_DATA_DIR", str(Path(tempfile.mkdtemp(prefix="hoard-i18n-")) / "Hoard"))
 sys.path.insert(0, str(REPO))
 
-from hoard import common, config, downloader, i18n, library, server  # noqa: E402
+from hoard import common, config, downloader, i18n, library, scheduler, server, storage  # noqa: E402
 
 # what to do on each page, in turn: open a panel or a view, then read what it shows
 STEPS = {
@@ -170,6 +170,9 @@ def collect(lang: str) -> list[str]:
         finally:
             srv.shutdown()
             srv.server_close()
+            # (its tasks and its database closed before its folder goes: Windows won't delete a file that's open)
+            scheduler.close_all()
+            storage.close_all()
     return list(found)
 
 
