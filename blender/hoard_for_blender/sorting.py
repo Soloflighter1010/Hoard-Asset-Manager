@@ -12,7 +12,8 @@ import numpy as np
 from . import fleshing, gripping, posing
 from .assembling import gather, undone
 
-PARTS = ("Body", "Arms", "Legs", "Fingers", "Tails")   # what an avatar's controls are sorted in
+STRANDS = "Strands"              # (the one that strands.py's are in)
+PARTS = ("Body", "Arms", "Legs", "Fingers", "Tails", STRANDS)   # what an avatar's controls are sorted in
 SIDES = ("Right", "Left")        # as you see one that faces you
 ROUND = {"Head": (0.1, 0.2), "Neck": (0.05, 0.12), "LeftShoulder": (0.05, 0.1), "RightShoulder": (0.05, 0.1)}   # how wide a circle is at least, and at most, next to its body
 WIDE, LONG, LAST, THIN = (0.12, 0.23), (0.1, 0.3), (0.25, 0.5), (0.02, 0.04)   # the rest of the body's; an arm's and a leg's, next to that bone; a hand's and a foot's; a tail's, next to all of it
@@ -27,7 +28,7 @@ def part_of(mark: str) -> str:
     """Which part something that's added is for, by what it's marked with."""
     whose = mark.partition("|")[0]
     what = whose.rpartition(" ")[2]
-    return "Arms" if what == "arm" else "Legs" if what in ("leg", "foot") else "Fingers" if what in ("hand", *gripping.FINGERS) else "Tails" if whose.startswith(posing.TAIL) else "Body"
+    return "Arms" if what == "arm" else "Legs" if what in ("leg", "foot") else "Fingers" if what in ("hand", *gripping.FINGERS) else "Tails" if whose.startswith(posing.TAIL) else STRANDS if whose.startswith("Strand ") else "Body"
 
 
 def parts(rig) -> dict:
@@ -75,6 +76,9 @@ def _draw(rig) -> None:
         for finger in hand["fingers"].values():
             for control, _ in finger["fk"]:
                 those[control] = (), *(rig.data.bones[control].length * much for much in (0.3, 0.3))
+    for bone in rig.data.bones:   # (each strand's: whose it is, the avatar's own bone that turns as it does says)
+        if str(bone.get(posing.PART) or "").startswith("Strand ") and "|fk " in bone[posing.PART] and pose[bone.name].custom_shape is None:
+            those[bone.name] = (), bone.length * 0.3, bone.length * 0.3
     those = {control: one for control, one in those.items() if pose[control].custom_shape is None}
     flesh = fleshing.on(rig, {bone for bones, *_ in those.values() for bone in bones}) if any(bones for bones, *_ in those.values()) else None
     for control, (bones, least, most) in those.items():
@@ -145,7 +149,7 @@ def figure(rig, seen: tuple | None = None) -> list[list[str]]:
 
 def moves(rig, bone: str) -> bool:
     """Is a control one you move, and not one you turn?"""
-    return str(rig.data.bones[bone].get(posing.PART) or "").rpartition("|")[2] in ("hold", "aim", "reach", "move", "root")
+    return str(rig.data.bones[bone].get(posing.PART) or "").rpartition("|")[2] in ("hold", "aim", "reach", "move", "root", "tip")
 
 
 def chosen(rig, bone: str) -> bool:

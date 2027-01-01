@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from hoard import animators, constraints, dressing, fbxparts, prefabs, toggles, unitymaterials, unityyaml
+from hoard import animators, constraints, dressing, fbxparts, prefabs, swinging, toggles, unitymaterials, unityyaml
 from tests.blender import sample_prefabs as sample
 from tests.blender.sample_prefabs import GUID, clip, here, ref, text
 from tests.isolation import IsolatedTestCase
@@ -403,6 +403,41 @@ class WhatHoldsItsParts(IsolatedTestCase):
             self.assertEqual(self.one(sample.held(99, 10, "rotation", (21, 1), **off)), [], off)
         for off in ({"m_Enabled": 0}, {"m_Active": 0}, {"m_Weight": 0}):
             self.assertEqual(self.one(sample.unitys(99, 10, 1818360609, "RotationConstraint", (21, 1), **off)), [], off)
+
+
+class WhatSwings(IsolatedTestCase):
+    """VRChat's PhysBones: which bones of hair, ears or a skirt go together, from where they begin to their tips."""
+    # Hair: two strands that begin in one bone, each with a bone at its end that only says where the last one points
+    HAIR = {"Head": 0, "Hair": "Head", "Left 1": "Hair", "Left 2": "Left 1", "Left end": "Left 2", "Right 1": "Hair", "Right 2": "Right 1", "Right end": "Right 2", "Hat": "Right 1"}
+
+    def strands(self, *made) -> list[str]:
+        """What's read of these, on the hair: each strand's bones, one after the other."""
+        number = {name: 10 + 10 * n for n, name in enumerate(self.HAIR)}
+        things = [part for name, above in self.HAIR.items() for part in sample.thing(number[name], name, number[above] + 1 if above else 0)]
+        made = [sample.swings(900 + n, number[on], *(number[one] + 1 if one else 0 for one in some), **more) for n, (on, some, more) in enumerate(made)]
+        prefab, _ = opened("Bare.prefab", Files({"Bare.prefab": text(*things, *made)}))
+        return [", ".join(node.name for node in way) for way in swinging.strands(prefab)]
+
+    def test_one_that_divides(self):
+        self.assertEqual(self.strands(("Hair", [], {})), ["Left 1, Left 2", "Right 2"], "one with several in it doesn't swing, nor one that's only an end")
+        self.assertEqual(self.strands(("Hair", [0, "Hat"], {})), ["Left 1, Left 2", "Right 1, Right 2"], "without what it leaves alone")
+        self.assertEqual(self.strands(("Hair", [0, "Hat"], {"several": 1})), ["Hair, Left 1, Left 2", "Right 1, Right 2"])
+        self.assertEqual(self.strands(("Hair", [0, "Hat"], {"several": 2, "past": 0.1})), ["Hair, Left 1, Left 2, Left end", "Right 1, Right 2, Right end"])
+
+    def test_where_it_begins(self):
+        self.assertEqual(self.strands(("Head", ["Left 1"], {})), ["Left 1, Left 2"], "not where it is, but what it says")
+        for two in ([("Hair", [0, "Hat"], {}), ("Head", ["Right 1", "Hat"], {})], [("Right 1", [0, "Hat"], {}), ("Hair", [], {})]):
+            self.assertEqual(sorted(self.strands(*two)), ["Left 1, Left 2", "Right 1, Right 2"], "each in one strand")
+        self.assertEqual(self.strands(("Left 1", [], {}), ("Left 1", [], {})), ["Left 1, Left 2"])
+        self.assertEqual(self.strands(("Left end", [], {"past": 0.1})), ["Left end"], "one bone, that goes on")
+
+    def test_an_outfits(self):
+        prefab, _ = opened("Swinging jacket.prefab")
+        self.assertEqual([[node.name for node in way] for way in swinging.strands(prefab)], [["Ribbon", "Ribbon end"]], "the ones in its model")
+
+    def test_ones_that_swing_nothing(self):
+        for on, some, more in (("Left 1", [], {"m_Enabled": 0}), ("Left end", [], {}), ("Left 1", [0, "Left 1"], {}), ("Left 1", [], {"m_Script": sample.HELD_BY})):
+            self.assertEqual(self.strands((on, some, more)), [], (on, some, more))
 
 
 class AsItBegins(IsolatedTestCase):

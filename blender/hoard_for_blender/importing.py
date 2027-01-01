@@ -21,7 +21,7 @@ import bpy
 from bpy.props import BoolProperty, CollectionProperty, IntProperty, StringProperty
 from mathutils import Matrix
 
-from . import assembling, constraining, contents, library, lighting, loading, materials, memory, moving, particles, posing, preparing, progressing, session, shaping, switching, unpacking, wearing
+from . import assembling, constraining, contents, library, lighting, loading, materials, memory, moving, particles, posing, preparing, progressing, session, shaping, strands, switching, unpacking, wearing
 from .shared import fbxparts
 from .words import say
 
@@ -972,6 +972,7 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
     toggles = switching.keep(work, u.dressed, avatar if worn else work.rigs[0].ob if work.rigs else objects[0], body, maker if how.unity_looks else None) if how.toggles else 0
     for rig in () if worn else work.rigs:
         posing.remember(rig.ob, u.dressed.human, rig.nodes)
+    strands.remember(u.prefab, {**gone, **{node: (rig.ob, bone) for rig in work.rigs for bone, node in rig.nodes.items()}})
     if not how.hide:
         shown_all(work, u.dressed)
     hidden = sum(1 for ob in objects if ob.hide_get())
@@ -1067,6 +1068,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
                         toggles += switching.keep(work, dressed, work.rigs[0].ob if work.rigs else made[0], maker=maker if how.unity_looks else None)
                     for rig in work.rigs:
                         posing.remember(rig.ob, dressed.human, rig.nodes)
+                    strands.remember(part, {node: (rig.ob, bone) for rig in work.rigs for bone, node in rig.nodes.items()})
                     if not how.hide:
                         shown_all(work, dressed)
                     objects += made
