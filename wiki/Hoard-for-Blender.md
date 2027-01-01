@@ -31,8 +31,7 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
   follows. Its body turns by bones that join up, from hips to head (0.12.0), its back bends by its chest (0.13.0), and there's a control for
   its head and its hips (0.15.0). Its neck, chest and forearms go along as yours do (0.16.0), its hands
-  close and its feet roll (0.17.0), and a hand can stay on a hip (0.18.0). Its eyes look where you say, and its hair, ears and
-  skirt curl (0.19.0). See [Pose controls](#pose-controls).
+  close and its feet roll (0.17.0), and a hand can stay on a hip (0.18.0). Its eyes look where you say (0.19.0). See [Pose controls](#pose-controls).
 - **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
   the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
 - **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
@@ -187,7 +186,7 @@ and each one made from such a prefab. Outfits and props are under **Prefabs**. I
 - **It starts as the avatar does in the game.** What its toggles and animators have switched off is in your file, but hidden:
   switch it on under [Toggles](#toggles), or click its eye in the Outliner. That's read from the avatar's own animator, and from VRCFury and Modular Avatar.
   Parts of a mesh that Poiyomi or lilToon don't draw (their UV tile discard) are left out by a **Mask** modifier, **Hidden in
-  Unity**, that you can switch off.
+  Unity**, that you can switch off or remove.
 - **Outfits go on the avatar.** VRCFury's and Modular Avatar's settings say which bone each goes on, and for an outfit
   with neither, the bones' names do. Bones the avatar hasn't got (a skirt's, a tail's) are added to it. Where an outfit's
   shape keys follow the body's in Unity, they do here.
@@ -235,6 +234,8 @@ hides what it does in VRChat, and sets the same shape keys, so the body under a 
 - They also resize, move and turn bones and parts, and change a material's colours, glow, matcaps and transparency (0.13.0). Your own pose
   and your own changes to a material are kept. What can't be shown in Blender is counted below them, and the ghost
   at the top lists it.
+- **Mask Modifiers** (0.20.0) removes the **Mask** modifiers that hide part of its meshes, so you can work on those. No toggle adds them again until you
+  turn it back on.
 
 ### Pose controls
 
@@ -252,18 +253,14 @@ move them.
 - **The circle on the floor** (0.16.0) moves and turns the whole avatar, its hands and feet too.
 - **What goes along** (0.16.0): the neck takes half of the head's turn, a forearm half of its hand's twist, and the chest leans a little. A
   shoulder goes with its hand (0.17.0).
-  Select the ring of a hand, a foot or the head, and the sliders for it are in **Pose Controls**.
+  Select the ring of a hand, a foot or the head, and the sliders for it are in **Selected Control**, below the rest.
 - **Hands** (0.17.0): a slider closes each hand, with its fingertips at the palm. There are six hand poses to choose, and each finger has a
   control to curl it.
 - **Feet** (0.17.0): turn the arc behind a heel, and the foot rolls over its toes, or back on its heel.
 - **What a control goes with** (0.18.0): select a hand's ring, and choose **Hips** under **Goes With** to keep it on a hip, or **Nothing** to
   keep it on a wall. The same goes for feet, elbows, knees and the head.
 - **Eyes** (0.19.0): move the ball in front of its face, and its eyes look at it. Its head can turn to it too.
-- **Hair, Ears and Clothes** (0.19.0) gives each lock of hair, ear or side of a skirt a control that curls it. Hoard finds them by what makes them
-  swing in VRChat. On FK, a tail has one too.
-- **Keyframes and IK/FK** (0.19.0) keyframes every control at once, and changes an arm, a leg, the head, the back or a tail from IK to FK, or back, over many
-  frames.
-- **Pick a Control** (0.18.0) is a small figure to select a control from, and hides the parts you don't need.
+- **Only the controls show** (0.20.0). The bones of its hair, its clothes and the rest are hidden, until you press **Other Bones** or take the controls away.
 - **Auto IK** (0.15.0), Blender's own, works on what's on FK: pull a bone, and those before it bend.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
 - **Remove Controls** takes all of it away, and the avatar keeps its pose.

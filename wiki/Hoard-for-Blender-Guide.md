@@ -6,6 +6,7 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 
 ## On this page
 
+- [What's new in 0.20.0](#whats-new-in-0200)
 - [What's new in 0.19.0](#whats-new-in-0190)
 - [What's new in 0.18.0](#whats-new-in-0180)
 - [What's new in 0.17.0](#whats-new-in-0170)
@@ -51,12 +52,18 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 
+## What's new in 0.20.0
+
+- **The tab is in sections** that fold, with **Pose Controls** above **Toggles**. See [The Hoard tab](#the-hoard-tab).
+- **Only the pose controls show while you pose.** An avatar's other bones are out of the way until you ask for them. See
+  [What shows while you pose](#what-shows-while-you-pose).
+- **Work on a mesh without its Mask modifiers,** and no toggle adds them again. See [Working on its meshes](#working-on-its-meshes).
+- **Pick a Control, Hair, Ears and Clothes, and Keyframes and IK/FK are gone:** they made the tab hard to use. An avatar that has controls for its hair
+  keeps them until you take them away. See [About all of them](#about-all-of-them).
+
 ## What's new in 0.19.0
 
-- **Hair, ears and clothes have controls.** One curls a whole strand, an ear or a side of a skirt. Hoard finds them by what makes them swing in
-  VRChat. See [Hair, ears and clothes](#hair-ears-and-clothes).
 - **Eyes that look at something.** Move a ball in front of the face, and both eyes follow it, the head too if you like. See [Eyes](#eyes).
-- **From IK to FK, or back, over a whole animation,** and a button that keyframes every control. See [Keyframes](#keyframes).
 - **One control curls a tail,** and a tail can stay where it is as the hips move. See [Tails](#tails).
 - **Turn the body round its middle,** for a flip or a fall, in place of its hips. See [The body](#the-body).
 - **The same pose on the other side,** as in a mirror, with Blender's own **Paste Pose Flipped**. See
@@ -67,7 +74,6 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - **A hand that stays where you put it.** Choose what a hand, a foot, an elbow, a knee or the head goes with: the hips, the chest, the floor or
   nothing. See [What a control goes with](#what-a-control-goes-with).
 - **The ring at the chest turns too.** See [The body](#the-body).
-- **A small figure to pick controls from,** with the parts you don't need hidden. See [Picking a control](#picking-a-control).
 - **Circles in place of bones** for what you turn (FK), so they're easy to tell from the rings you move (IK).
 
 ## What's new in 0.17.0
@@ -228,7 +234,27 @@ library, or a link to some other site than its store.
 
 ## The Hoard tab
 
-In the 3D View, press **N** to open the sidebar, and choose the **Hoard** tab. At the top:
+In the 3D View, press **N** to open the sidebar, and choose the **Hoard** tab.
+
+It's in sections (0.20.0). Click one's name to open or close it, and drag it by the dots at its right to put it somewhere else. All but **Library** are closed at first:
+
+- **Library:** your products, to import from. The one you choose is in it, under **Chosen Product**. See [The chosen product](#the-chosen-product).
+- **Pose Controls:** rings and other controls to pose the avatar you've selected. See [Pose controls](#pose-controls).
+- **Toggles:** the toggles of the avatar you've selected, once you've imported one that has some. See [Toggles](#toggles).
+- **Materials and Effects:** materials that were left plain, particles and a scene's baked lighting, when there are any. See
+  [Avatars with a lot of materials](#avatars-with-a-lot-of-materials), [Particles](#particles) and [Baked lighting](#baked-lighting).
+- **Send to Unity:** sending a model to a Unity project. It's there when Hoard has a project to send to. See [Send to Unity](#send-to-unity).
+- **In This File:** what your `.blend` file uses, with the credits list. See [In This File and your credits](#in-this-file-and-your-credits).
+
+![The Hoard tab: the library open, and a closed section for each of the rest](https://hoard.furryup.link/img/docs/blender-tab-en.webp)
+
+1. What's listed: your downloads, or your Unity projects.
+2. Search by name, creator, store or tag.
+3. Big pictures or a list, and how big the pictures are.
+4. Click a product's name to choose it.
+5. Hides products with nothing for Blender in them.
+
+More in **Library**:
 
 - **Downloads** and **Unity projects** choose what's listed: what Hoard has downloaded (with your own files in **Local**), or the
   [Unity projects](#your-unity-projects) Hoard has.
@@ -244,13 +270,6 @@ In the 3D View, press **N** to open the sidebar, and choose the **Hoard** tab. A
 - The arrows below the pictures turn to the next page or the one before, and say which you're seeing.
 - **Only what Blender may open** (on at first) hides products with no model, `.blend` file or archive in their downloads. The number
   beside it is how many are listed.
-
-Below them are four panels:
-
-- **Chosen Product:** the product you chose, and what's in it. See [The chosen product](#the-chosen-product).
-- **Toggles:** the toggles of the avatar you've selected, once you've imported one that has some. See [Toggles](#toggles).
-- **Send to Unity:** sending a model to a Unity project. It's there when Hoard has a project to send to. See [Send to Unity](#send-to-unity).
-- **In This File:** what your `.blend` file uses, with the credits list. See [In This File and your credits](#in-this-file-and-your-credits).
 
 The tab is in English, Japanese, Korean and Brazilian Portuguese, whichever Blender is set to.
 
@@ -473,7 +492,7 @@ begins, from its own animator, from VRCFury and from Modular Avatar, with every 
 - **What starts off is in your file, but hidden.** Switch it on under [Toggles](#toggles), or click its eye in the Outliner. To have it
   all shown, untick **Hide what Unity hides** in the [import settings](#import-settings).
 - **Parts a shader doesn't draw** (Poiyomi's and lilToon's UV tile discard) are left out by a **Mask** modifier called **Hidden in
-  Unity**. Switch it off to see them.
+  Unity**. To see them, switch it off or remove it. See [Working on its meshes](#working-on-its-meshes).
 - **Clothes by themselves are shown,** even when their toggle begins off.
 
 ### Bones and materials
@@ -485,8 +504,8 @@ begins, from its own animator, from VRCFury and from Modular Avatar, with every 
 
 ### Not brought in
 
-PhysBones, contacts, lights, sounds and animations stay in Unity. The avatar's animator is read only to work out how it begins, and its PhysBones
-only to find which bones are [hair, ears and clothes](#hair-ears-and-clothes).
+PhysBones, contacts, lights, sounds and animations stay in Unity. The avatar's animator is read only to work out how it
+begins.
 
 ### When it uses files from elsewhere
 
@@ -599,6 +618,16 @@ missing.
   too large to keep in your file has only the toggles that show, hide or set shape keys, and the others are counted here too.
 - Untick **With Unity's materials** in the [import settings](#import-settings), and toggles leave materials alone.
 
+### Working on its meshes
+
+**New in 0.20.0.** A toggle that leaves out part of a mesh, such as the body under a jacket, does so with a **Mask** modifier called **Hidden in Unity**. To work on
+the mesh without it:
+
+- **Press Mask Modifiers** in **Toggles** to remove them from all of the avatar's meshes. Its toggles don't add them again until you press it once more,
+  and go on doing everything else. The button is there when a toggle leaves out part of a mesh.
+- **Or remove one yourself,** as any modifier. It stays off, and **Add Them Back**, below that button, brings it back.
+- **Without them, all of the mesh shows,** and all of it goes to Unity with [Send to Unity](#send-to-unity).
+
 ## Pose controls
 
 **New in 0.9.0.** Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives it
@@ -616,8 +645,6 @@ these, and leaves you in Pose Mode:
 - **A pin over each finger** (**new in 0.17.0**) that curls it, and a bone for each of its joints. See [Hands](#hands).
 - **An arc behind each heel** (**new in 0.17.0**) that rolls the foot, and one in front of its toes. See [Feet](#feet).
 - **A ball in front of its face** (**new in 0.19.0**) that its eyes look at. See [Eyes](#eyes).
-- Hair, ears, skirts and whatever else swings have theirs when you ask for them (**new in 0.19.0**). See
-  [Hair, ears and clothes](#hair-ears-and-clothes).
 
 Only what can be moved shows. The thin lines show where a limb, the neck or a tail goes, and can't be selected.
 
@@ -634,24 +661,22 @@ that was bent slightly the wrong way goes to its usual side.
 5. Whether the body follows its controls.
 6. How much each part follows its control. An avatar with a tail has a row for it too.
 7. **IK** and **FK**, and **Off** for each limb.
-8. [What the selected ring goes with](#what-a-control-goes-with).
-9. [How much goes along](#how-much-goes-along) with it.
-10. Blender's own [Auto IK](#auto-ik).
-11. Takes the controls away.
+8. Blender's own [Auto IK](#auto-ik).
+9. Show or hide [the avatar's other bones](#what-shows-while-you-pose).
+10. Takes the controls away.
+11. [What the selected ring goes with](#what-a-control-goes-with).
+12. [How much goes along](#how-much-goes-along) with it.
 
-### Picking a control
+### What shows while you pose
 
-**New in 0.18.0.** Open **Pick a Control** under **Pose Controls**. It's a small figure of the avatar, facing you, with a button for each
-control that shows:
+**New in 0.20.0.** An avatar can have hundreds of bones. Once it has controls, only those show: the bones of its hair and its clothes, its twist bones and all its
+others are hidden.
 
-![Pick a Control: which parts show, and a button for each control](https://hoard.furryup.link/img/docs/blender-pick-en.webp)
-
-1. Show or hide the controls of its body, arms, legs, fingers or tail.
-2. Press a button to select that control. Hold **Shift** to select it as well as what's selected. A circle is a ring you move, and a bone is
-   one you turn.
-
-The parts are bone collections of the armature, **Pose Controls: Arms** and the like, so you can hide them there too. To see plain bones in place
-of the circles, untick **Shapes** in the armature's **Viewport Display**. A control you give a shape of your own keeps it.
+- **Other Bones**, at the bottom of **Pose Controls**, shows them again, and hides them when you're done. They also show again once you take the controls away.
+- **Where a part's controls are off,** the avatar's own bones show there, for you to turn. Its eyes' always do.
+- **To hide some of the controls,** open **Bone Collections** in the armature's properties: they're in **Pose Controls: Arms** and the like.
+- **To see plain bones in place of the circles,** untick **Shapes** in the armature's **Viewport Display**. A control you give a shape of your own keeps it.
+- **An avatar that had its controls before 0.20.0** still shows all its bones. Press **Other Bones** once to hide them.
 
 ### Arms and legs
 
@@ -671,7 +696,7 @@ of the circles, untick **Shapes** in the armature's **Viewport Display**. A cont
 ### What a control goes with
 
 **New in 0.18.0.** Move the hips, and a hand on IK stays where it is: that's how you keep a hand on a wall. To keep it on a hip, select its ring
-and choose **Hips** under **Goes With** in **Pose Controls**.
+and choose **Hips** under **Goes With** in **Selected Control**, below the rest of **Pose Controls**.
 
 | Control | What it can go with | At first |
 |---|---|---|
@@ -766,7 +791,7 @@ avatar's own turn as they do.
 ### How much goes along
 
 **New in 0.16.0.** Turn your head, and your neck turns too. So it does here. Select the ring of a hand, a foot or the head, and its sliders
-are in **Pose Controls**:
+are in **Selected Control**, below the rest of **Pose Controls**:
 
 | Slider | On the ring of | What it does |
 |---|---|---|
@@ -796,50 +821,18 @@ are in **Pose Controls**:
 - A tail is found by its bones' names: **Tail**, **tail_01**, **しっぽ**, **꼬리** and the like. A ponytail isn't one, and nor are a coat's
   tails. It needs two bones or more.
 
-### Hair, ears and clothes
-
-**New in 0.19.0.** Open **Hair, Ears and Clothes** under **Pose Controls**, and choose **Add Controls**. The number on it is how many strands Hoard found:
-a strand is a lock of hair, an ear, one side of a skirt, a ribbon, or anything else of a few bones in a row. Hoard goes by the avatar's PhysBones,
-which make them swing in VRChat.
-
-- **The arc at the base of each** curls all of it: select it and press **R**, **X**, **X**. Each bone takes an equal share.
-- **The circles** turn one bone each, on top of that. They join up, so [Auto IK](#auto-ik) can pull a strand by its tip.
-- **Select them from the panel,** where there's a button for each, sorted by the bone they're on. The one with a number selects all of those, to curl a
-  whole skirt or head of hair at once. Hold **Shift** to keep what's selected.
-- **Move It by Its Tip** gives the selected strand a ball at its tip, that the rest bends to. Press it again to take the ball away.
-- **Show** hides them while you pose the rest.
-- **For a strand Hoard didn't find,** or an avatar that isn't from a prefab, select its bones in Pose Mode and choose **Add Controls to the Selected
-  Bones**.
-- Strands that are already animated are left as they are. **Remove These Controls** takes only these away, and the avatar keeps its pose.
-
-They don't swing by themselves in Blender: PhysBones stay in Unity. An avatar you imported before 0.19.0 doesn't say what swings, so import it again or
-select the bones.
-
 ### Keyframes
 
-**New in 0.19.0.** Open **Keyframes and IK/FK** under **Pose Controls**:
+Select the controls you've moved and press **I**, as for any bone.
 
-![Keyframes and IK/FK: a button for every control, and IK and FK for each part](https://hoard.furryup.link/img/docs/blender-keys-en.webp)
-
-1. Keyframe every control on this frame.
-2. Change a part to IK or FK on all of the frames shown.
-3. Keyframe each of those frames, or only the ones that have a keyframe.
-
-- **Keyframe All Controls** keyframes every control on the frame you're on: where it is, how it's turned, its sliders and what it goes with. To have the
-  **I** key and **Auto Keying** do so too, choose **Hoard Pose Controls** as the keying set in the Timeline.
-- **From IK to FK, or back, over many frames.** Press **IK** or **FK** beside an arm, a leg, the head, the back or a tail, and it changes on all of the frames
-  shown, with keyframes there in the same pose. Say a walk was made on IK, and you want to swing its arms on FK.
-- **Only the frames that have a keyframe** get one at first, which leaves you few to work with. It can move a little differently between them. Tick
-  **On Every Frame** to keyframe each frame, and it moves the same there as well.
-- **Fewer frames:** set a preview range in the Timeline (press **P** there, and drag). What comes before it and after it stays as it was.
-- It does up to 2,000 frames at once, and **Ctrl+Z** undoes it.
+To keyframe all of them at once, choose **Whole Character** as the keying set, under **Keying** in the Timeline, then press **I** over the 3D View. It's Blender's own, and
+has where each control is, how it's turned, whether it follows on IK or FK, and what it goes with.
 
 ### The same pose on the other side
 
 **New in 0.19.0.** Blender can turn a pose round, as in a mirror: what the left hand did, the right one does. Select every control with **A**, press
 **Ctrl+C**, then **Ctrl+Shift+V** (**Paste Pose Flipped** in Blender's **Pose** menu), here or on another frame. It works on IK and on FK, and for the
-fingers, the head, the tail and the eyes too. Only what you can see is pasted, so change each part to IK or FK first. Hair, ears and clothes go along
-when their bones are named for a side, such as `Ear_L` and `Ear_R`.
+fingers, the head, the tail and the eyes too. Only what you can see is pasted, so change each part to IK or FK first.
 
 If an older version of Hoard gave the avatar its controls, take them away with **Remove Controls** and add them again first.
 
@@ -849,7 +842,7 @@ If an older version of Hoard gave the avatar its controls, take them away with *
 goes through bones that join up, which an avatar's own seldom do. The ones you turn on **FK** do, so it works on all of them.
 
 1. Choose **FK** for the limb or the tail, or for **Head**. The back works either way.
-2. Tick **Auto IK**, at the bottom of **Pose Controls**. It's Blender's own switch, that's also in **Tool** in the sidebar.
+2. Press **Auto IK**, at the bottom of **Pose Controls**. It's Blender's own switch, that's also in **Tool** in the sidebar.
 3. Select one of those circles and press **G**. An arm or a leg bends from its shoulder or hip to the bone you pull, and the head, the neck and the back bend
    from the hips up. What's nearest the bone you pull bends the most (0.16.0). **Page Up** and **Page Down** say how many bones go along.
 
@@ -871,7 +864,9 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
   then either. The same button puts back the controls of an arm, a leg or the body that you've deleted some of.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
-- Twist bones have none: turn their own bones.
+- Twist bones have none: show them with [Other Bones](#what-shows-while-you-pose), and turn those.
+- **Hair, ears and clothes could have controls in 0.19.0.** An avatar that has them goes on moving by them, and **Remove Controls** takes them away with the rest. To
+  pose hair or a skirt now, show its bones with **Other Bones** and turn those.
 
 ## Particles
 
@@ -1360,7 +1355,8 @@ material**. Or drag a material from the list onto it.
 ### Something's missing from an avatar
 
 - It may be hidden as it is in the game: look under [Toggles](#toggles), or for its eye in the Outliner.
-- Part of a mesh may be left out by the **Hidden in Unity** Mask modifier. Switch the modifier off.
+- Part of a mesh may be left out by the **Hidden in Unity** Mask modifier. Press **Mask Modifiers** under [Toggles](#working-on-its-meshes), or remove it.
+- Its bones may be hidden, as they are once it has pose controls. Press [Other Bones](#what-shows-while-you-pose).
 - Untick **Hide what Unity hides** in the [import settings](#import-settings) to bring it in with everything shown.
 - PhysBones, contacts, lights, sounds and animations aren't brought in.
 
@@ -1402,8 +1398,8 @@ with the picture, colour, decals, normal map, metal, roughness, glow and matcaps
 
 ### Can I pose an avatar, or animate it?
 
-Yes. Its bones are Blender's like any other's, and [Pose controls](#pose-controls) let you move it by its hands and feet, curl its hair
-and tail, and keyframe all of it. Its animations stay in Unity.
+Yes. Its bones are Blender's like any other's, and [Pose controls](#pose-controls) let you move it by its hands and feet, curl its
+tail, and keyframe all of it. Its animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 

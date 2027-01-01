@@ -92,7 +92,8 @@ blender/hoard_for_blender/  Hoard for Blender, one add-on for Blender 4.0 and ne
                        (hoard/lightmaps.py, which reads Unity's binary files by hoard/unitybinary.py) on its materials.
                        posing.py makes an avatar's pose controls, with gripping.py for its fingers, stepping.py for its
                        feet, shrugging.py for its shoulders and fleshing.py to measure them on its meshes; animated.py
-                       keeps a pose as the scene goes to other frames and back
+                       keeps a pose as the scene goes to other frames and back, and clearing.py hides an avatar's
+                       other bones while it has them
 scripts/build_blender.py   builds it into one .zip with the parts of Hoard it shares (rules.py, packagereader.py,
                        paths.py) as they are, and the listing Blender reads for its updates
 scripts/try_blender.py   tries it in real Blenders (blender.yml; tests/blender/ has what runs there)
