@@ -313,7 +313,7 @@ def tails(rig, seen: tuple | None = None) -> dict[str, dict]:
 
 def lacking(rig, seen: tuple | None = None) -> bool:
     """Has it controls, but not all it could have? (It was given them by an older Hoard for Blender: those for its body and its tail came in 0.12,
-    its chest's in 0.13, its hips', its head's and a limb's joined bones in 0.15, and the circle on the floor and what takes a share in 0.16.)"""
+    its chest's in 0.13, its hips', its head's and a limb's joined bones in 0.15, the circle on the floor and what takes a share in 0.16, and its fingers', its feet's and what its shoulders do in 0.17.)"""
     seen = seen or added(rig)
     return KEPT in rig and bool(not body(rig, seen) and body_of(rig) or not tails(rig, seen) and tails_of(rig) or any(_incomplete(rig, seen).values()))
 
@@ -362,13 +362,14 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
     """What those that are there lack: reach (a ring to bend the back by, that can be FK), move (a control the hips go with), joints (the body's controls
     that can't be pulled by themselves, or take the ring's bend), look (a ring for the head), chains ({a limb or a tail: what it has} for those
     without joined bones to turn), root (the circle on the floor), goes (what the head's ring is in), lean (what leans to it), and rolls ({a limb:
-    what it has} for those whose lower part takes no share of a twist)."""
+    what it has} for those whose lower part takes no share of a twist), and beside (what those in _beside() say it lacks of theirs)."""
     seen = seen or added(rig)
     k, bones, there, limbs = body(rig, seen), rig.data.bones, seen[0].get(BODY, {}), kept(rig, seen)
     rolls = {limb: one for limb, one in limbs.items() if not one["roll"]}
     chains = {whose: one for whose, one in {**limbs, **tails(rig, seen)}.items() if not one["fk"]}
+    beside = [one for one in _beside() if one.lacking(rig, seen, limbs)]
     if not k:
-        return {"chains": chains, "rolls": rolls}
+        return {"chains": chains, "rolls": rolls, "beside": beside}
     apart = lambda part, bone: not bone.use_connect or part in BACK or bone.parent.name == k["hold"]   # noqa: E731
     top = head(rig, seen)
     takes = bool(top) and not (alone(top) and _by_itself(rig, k, top))   # (its ring can have what goes along with it)
@@ -377,7 +378,13 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
             "joints": [part for part, (control, *_) in k["parts"].items() if part != "Hips" and f"joint {part}" not in there and apart(part, bones[control])],
             "look": "Head" in k["parts"] and not top,
             "chains": chains, "root": not k["root"], "goes": takes and not top["goes"], "lean": takes and bool(top["top"] and top["bend"]) and not top["lean"],
-            "rolls": rolls}
+            "rolls": rolls, "beside": beside}
+
+
+def _beside() -> tuple:
+    """What gives an avatar controls that go with these: its fingers'."""
+    from . import gripping   # (which has this one)
+    return (gripping,)
 
 
 def _added(rig) -> tuple[dict, dict]:
@@ -536,6 +543,8 @@ def add(context, rig) -> int:
     _complete(context, rig, forward)
     _ground(context, rig)
     _share(context, rig)
+    for beside in _beside():
+        beside.add(context, rig)
     _feel(rig)
     _asked.clear()
     rig.update_tag()
@@ -1326,11 +1335,11 @@ def _switched(rig, constraint, hold, switch: str) -> None:
     _driven(rig, constraint, ((hold, switch),))
 
 
-def _driven(rig, what, much: tuple, points: tuple = ((0.0, 0.0), (1.0, 1.0)), prop: str = "influence") -> None:
+def _driven(rig, what, much: tuple, points: tuple = ((0.0, 0.0), (1.0, 1.0)), prop: str = "influence", which: int = -1) -> None:
     """Something does as much as a number on a control says, or the least of several: [(a control, which)]. points: [(what that says, how much it does
-    then)], where it isn't the same. No Python in it, so Blender asks nobody whether it may run."""
-    what.driver_remove(prop)
-    curve = what.driver_add(prop)
+    then)], where it isn't the same. prop, which: what of it, and which of its numbers. No Python in it, so Blender asks nobody whether it may run."""
+    what.driver_remove(prop, which)
+    curve = what.driver_add(prop, which)
     for modifier in list(curve.modifiers):
         curve.modifiers.remove(modifier)
     curve.keyframe_points.clear()
@@ -1416,6 +1425,7 @@ def _cut(context, rig, names: set) -> None:
     for bone in [rig.pose.bones[n] for n in names if n in rig.pose.bones]:
         for c in bone.constraints:
             c.driver_remove("influence")
+        bone.driver_remove("location")
     view = context.view_layer
     was, hidden = view.objects.active, rig.hide_get()
     rig.hide_set(False)
