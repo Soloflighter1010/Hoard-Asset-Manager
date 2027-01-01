@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English bbf2d4e3671b). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 8d0d8a1179f9). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -470,11 +470,13 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 1. 手の輪:動かすと、腕がついてきます。
 2. 足の輪は、脚を動かします。
 3. 体:腰の四角は体ごと動かし、胸の輪は背中を曲げ、頭のまわりの輪は頭を回します。そのあいだのボーンも回せます。
-4. 体がそれについてくるかどうか。
-5. それぞれが、どれだけコントロールについてくるか。しっぽのあるアバターには、しっぽの行もあります。
-6. **IK** と **FK**。腕や脚には **オフ** もあります。
-7. Blender自身の[自動IK](#自動ik)。
-8. コントロールを取り除きます。
+4. 床の円は、アバターを丸ごと動かします。
+5. 体がコントロールについてくるかどうか。
+6. それぞれが、どれだけコントロールについてくるか。しっぽのあるアバターには、しっぽの行もあります。
+7. **IK** と **FK**。腕や脚には **オフ** もあります。
+8. 選択した輪と[どれだけ一緒に動くか](#どれだけ一緒に動くか)。
+9. Blender自身の[自動IK](#自動ik)。
+10. コントロールを取り除きます。
 
 ### 腕と脚
 

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English bbf2d4e3671b). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 8d0d8a1179f9). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -470,11 +470,13 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 1. 손의 고리: 움직이면 팔이 따라와요.
 2. 발의 고리는 다리를 움직여요.
 3. 몸: 골반의 네모는 몸 전체를 움직이고, 가슴의 고리는 등을 굽히고, 머리 둘레의 고리는 머리를 돌려요. 그 사이의 본도 돌릴 수 있어요.
-4. 몸이 그것을 따라갈지.
-5. 저마다 컨트롤을 얼마나 따라갈지. 꼬리가 있는 아바타에는 꼬리 줄도 있어요.
-6. **IK**와 **FK**. 팔다리에는 **끄기**도 있어요.
-7. Blender 자체의 [자동 IK](#자동-ik).
-8. 컨트롤을 제거해요.
+4. 바닥의 원은 아바타를 통째로 움직여요.
+5. 몸이 컨트롤을 따라갈지.
+6. 저마다 컨트롤을 얼마나 따라갈지. 꼬리가 있는 아바타에는 꼬리 줄도 있어요.
+7. **IK**와 **FK**. 팔다리에는 **끄기**도 있어요.
+8. 선택한 고리와 [얼마나 함께 움직이는지](#얼마나-함께-움직이는지).
+9. Blender 자체의 [자동 IK](#자동-ik).
+10. 컨트롤을 제거해요.
 
 ### 팔과 다리
 

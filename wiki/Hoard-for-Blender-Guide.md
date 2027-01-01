@@ -591,11 +591,13 @@ that was bent slightly the wrong way goes to its usual side.
 2. The ring at a foot, for the leg.
 3. The body: the square at its hips moves all of it, the ring at its chest bends its back, and the one round its head turns that. You can
    turn the bones between them too.
-4. Whether the body follows those.
-5. How much each part follows its control. An avatar with a tail has a row for it too.
-6. **IK** and **FK**, and **Off** for each limb.
-7. Blender's own [Auto IK](#auto-ik).
-8. Takes the controls away.
+4. The circle on the floor takes all of it along.
+5. Whether the body follows its controls.
+6. How much each part follows its control. An avatar with a tail has a row for it too.
+7. **IK** and **FK**, and **Off** for each limb.
+8. [How much goes along](#how-much-goes-along) with the ring that's selected.
+9. Blender's own [Auto IK](#auto-ik).
+10. Takes the controls away.
 
 ### Arms and legs
 

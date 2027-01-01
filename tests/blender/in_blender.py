@@ -3088,6 +3088,46 @@ def controls_from_0_15():
         bpy.data.objects.remove(rig)
 
 
+def a_head_from_0_15_with_its_body_off():
+    """In 0.15 a head went by its ring with the body off too. It still does, and what's animated stays so once it's given the rest."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    for animated in (False, True):
+        rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+        bpy.context.view_layer.objects.active = rig
+        own, size, scene = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale), bpy.context.scene
+        same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+        as_they_were_in_0_15(posing, rig)
+        top, pose = posing.head(rig), rig.pose.bones
+        ring = pose[top["hold"]]
+        same((bpy.ops.hoard.turn_body(on=False), posing.alone(top), posing._hidden(rig, ring.name), posing._hidden(rig, "Head")), ({"FINISHED"}, True, False, True))
+        ring.rotation_quaternion = Euler((0.1, 0.6, 0.2)).to_quaternion()
+        ring.location += ring.bone.matrix_local.to_3x3().inverted() @ Vector((0.03 * size, 0, 0))
+        posed = an_avatars_pose(rig, own)
+        for ik in (False, True):
+            same(bpy.ops.hoard.turn_limb(limb="Head", ik=ik), {"FINISHED"})
+            still(rig, posed, f"its head, {ik}")
+            same((posing._hidden(rig, ring.name), posing._hidden(rig, "Head")), (not ik, ik))
+        each = {}
+        for frame, much in ((1, 0.2), (20, 0.9)) if animated else ():
+            ring.rotation_quaternion = Euler((0.1, much, 0.2)).to_quaternion()
+            ring.keyframe_insert("rotation_quaternion", frame=frame)
+        for frame in (1, 8, 20):
+            scene.frame_set(frame)
+            each[frame] = an_avatars_pose(rig, own)
+        assert posing.lacks(rig, posing.added(rig))
+        same((bpy.ops.hoard.add_controls(), posing.lacks(rig, posing.added(rig)), posing.alone(posing.head(rig))), ({"FINISHED"}, False, animated), "the button's gone at once")
+        for frame, there in each.items():
+            scene.frame_set(frame)
+            still(rig, there, f"animated: {animated}, on frame {frame}")
+        # with its body on, it can have the rest as well
+        same((bpy.ops.hoard.turn_body(on=True), posing.lacking(rig), bpy.ops.hoard.add_controls(), posing.lacking(rig)), ({"FINISHED"}, animated, {"FINISHED"} if animated else {"CANCELLED"}, False))
+        for frame, there in each.items():
+            scene.frame_set(frame)
+            still(rig, there, f"animated: {animated}, its body on, on frame {frame}")
+        same((posing.alone(posing.head(rig)), bpy.ops.hoard.remove_controls(), [b.name for b in rig.data.bones]), (False, {"FINISHED"}, own))
+        bpy.data.objects.remove(rig)
+
+
 def as_they_were_in_0_14(posing, rig):
     """Turn the controls an avatar was just given into what Hoard for Blender 0.14 gave it: no joined limbs, no control for the hips or the head, and
     what the ring does taken by the back's controls themselves."""
@@ -5201,7 +5241,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_mascot_is_built_and_comes_to_life, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, controls_from_0_14, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, pictures_there_is_no_room_for, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

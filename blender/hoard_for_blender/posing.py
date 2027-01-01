@@ -346,6 +346,18 @@ def lacks(rig, seen: tuple) -> bool:
     return said
 
 
+def alone(top: dict) -> bool:
+    """Does the head go by its ring while the body's off as well? One with 0.15's controls does, until it's given the rest. top: head()'s."""
+    return bool(top) and not top["goes"]
+
+
+def _by_itself(rig, k: dict, top: dict) -> bool:
+    """Would a head with 0.15's ring lose some of its animation if it went by that only while the body's on? Then it stays as it was. k: body()'s."""
+    ring, off = _animated(rig, top["hold"]), follows(rig, k) <= 0.5
+    keyed = any(curve.data_path == _path(rig.pose.bones[k["hold"]], f'["{FOLLOW}"]') for curve in curves(rig))
+    return ring and off or keyed and (ring or follows(rig, top) > 0)
+
+
 def _incomplete(rig, seen: tuple | None = None) -> dict:
     """What those that are there lack: reach (a ring to bend the back by, that can be FK), move (a control the hips go with), joints (the body's controls
     that can't be pulled by themselves, or take the ring's bend), look (a ring for the head), chains ({a limb or a tail: what it has} for those
@@ -359,11 +371,12 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
         return {"chains": chains, "rolls": rolls}
     apart = lambda part, bone: not bone.use_connect or part in BACK or bone.parent.name == k["hold"]   # noqa: E731
     top = head(rig, seen)
+    takes = bool(top) and not (alone(top) and _by_itself(rig, k, top))   # (its ring can have what goes along with it)
     return {"reach": any(part in k["parts"] for part in BACK) and (not k["reach"] or IK not in rig.pose.bones[k["reach"]]),
             "move": not k["move"],
             "joints": [part for part, (control, *_) in k["parts"].items() if part != "Hips" and f"joint {part}" not in there and apart(part, bones[control])],
             "look": "Head" in k["parts"] and not top,
-            "chains": chains, "root": not k["root"], "goes": bool(top) and not top["goes"], "lean": bool(top and top["top"] and top["bend"]) and not top["lean"],
+            "chains": chains, "root": not k["root"], "goes": takes and not top["goes"], "lean": takes and bool(top["top"] and top["bend"]) and not top["lean"],
             "rolls": rolls}
 
 
@@ -524,6 +537,7 @@ def add(context, rig) -> int:
     _ground(context, rig)
     _share(context, rig)
     _feel(rig)
+    _asked.clear()
     rig.update_tag()
     context.view_layer.update()
     return len(made) + bool(parts or older) + len(behind)
@@ -1206,7 +1220,7 @@ def _show_body(rig) -> None:
     """Show the body's controls, or its own bones: whichever of them turn it. A ring only while it's on IK, and the neck's and head's then not."""
     k, top = body(rig), head(rig)
     following = follows(rig, k) > 0.5
-    looks = following and bool(top) and follows(rig, top) > 0.5
+    looks = bool(top) and follows(rig, top) > 0.5 and (following or alone(top))
     for bone in (*k["lines"], *([k["move"]] if k["move"] else [])):
         _hide(rig, bone, not following)
     by_reach = bool(k["reach"]) and bends(rig, k) > 0.5
@@ -1217,8 +1231,9 @@ def _show_body(rig) -> None:
     for bone in (top["hold"], *top["bend"]) if top else ():
         _hide(rig, bone, not looks)
     for control, as_it, own in k["parts"].values():
-        _stand_in(rig, own, as_it, following)
-        _hide(rig, control, not following or looks and own in top["bones"])
+        by_ring = looks and own in top["bones"]
+        _stand_in(rig, own, as_it, following or by_ring)
+        _hide(rig, control, not following or by_ring)
 
 
 def _holds_hide(rig, bone: str):
@@ -1586,11 +1601,11 @@ def _turn_head(context, rig, ik: bool) -> None:
     """turn(), for the head. Its neck's and its head's joined bones are the body's, that has its own switch: with that off, its own bones are turned, and
     this is how it'll be once it's on again."""
     k, whole, pose = head(rig), body(rig), rig.pose.bones
-    hold, top = pose[k["hold"]], k["top"] if k["lean"] else None
-    if follows(rig, whole) <= 0.5:
+    hold, top, on = pose[k["hold"]], k["top"] if k["lean"] else None, follows(rig, whole) > 0.5
+    if not on and not alone(k):
         hold[IK] = float(ik)
         return
-    links = [*([(pose[top[0]], top[1], top[2])] if top else []), *((pose[control], as_it, own) for (control, as_it), own in zip(k["fk"], k["bones"]))]
+    links = [*([(pose[top[0]], top[1], top[2])] if top else []), *((pose[control if on else own], as_it, own) for (control, as_it), own in zip(k["fk"], k["bones"]))]
     hidden = [pose[b] for b in (*k["bend"], *k["as"])]
     keyed = _keyed(context, rig, [(hold, IK)], [(hold, "location"), (hold, _way(hold)), *((b, _way(b)) for b in (*hidden, *(link for link, *_ in links)))])
     stand = {own: pose[own].matrix.copy() for *_, own in links}
@@ -1602,7 +1617,7 @@ def _turn_head(context, rig, ik: bool) -> None:
     rig.update_tag()
     context.view_layer.update()
     if not ik:
-        _turned(context, [(link, _as_it_is(rig, stand[own], as_it, link.name)) for link, as_it, own in links], keyed)
+        _turned(context, [(link, _as_it_is(rig, stand[own], as_it, link.name) if on else stand[own]) for link, as_it, own in links], keyed)
     _at_once(context, rig, [(hold, IK)], keyed)
     _show_body(rig)
 

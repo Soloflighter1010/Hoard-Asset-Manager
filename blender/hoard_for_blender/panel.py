@@ -1111,7 +1111,7 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
                 self._ways(col, rig, posing.SPINE, say("Back"), body["reach"], "IK" if posing.bends(rig, body) > 0.5 else "FK", following)
             top = posing.head(rig, seen)
             if top:
-                self._ways(col, rig, posing.HEAD, say("Head"), top["hold"], "IK" if posing.follows(rig, top) > 0.5 else "FK", following)
+                self._ways(col, rig, posing.HEAD, say("Head"), top["hold"], "IK" if posing.follows(rig, top) > 0.5 else "FK", following or posing.alone(top))
         for limb, k in [*posing.kept(rig, seen).items(), *tails.items()]:
             self._ways(col, rig, limb, names[limb], k["hold"], posing.way_of(rig, k), off=bool(k["fk"]))
         self._shares(layout, context, rig)

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English bbf2d4e3671b). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 8d0d8a1179f9). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -473,11 +473,13 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 1. O anel em uma mão: mova-o, e o braço acompanha.
 2. O anel em um pé, para a perna.
 3. O corpo: o quadrado no quadril move tudo, o anel no peito curva as costas, e o que fica em volta da cabeça a gira. Você também pode girar os ossos entre eles.
-4. Se o corpo segue esses.
-5. Quanto cada parte segue o controle dela. Um avatar com uma cauda também tem uma linha para ela.
-6. **IK** e **FK**, e **Desligado** para cada membro.
-7. O [Auto IK](#auto-ik) do próprio Blender.
-8. Tira os controles.
+4. O círculo no chão leva tudo junto.
+5. Se o corpo segue os controles dele.
+6. Quanto cada parte segue o controle dela. Um avatar com uma cauda também tem uma linha para ela.
+7. **IK** e **FK**, e **Desligado** para cada membro.
+8. [Quanto vai junto](#quanto-vai-junto) com o anel que está selecionado.
+9. O [Auto IK](#auto-ik) do próprio Blender.
+10. Tira os controles.
 
 ### Braços e pernas
 
