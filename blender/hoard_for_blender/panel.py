@@ -9,7 +9,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, seeing, sending, session, sketching, switching
+from . import contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, riding, seeing, sending, session, sketching, sorting, switching
 from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -1115,7 +1115,7 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
                 self._ways(col, rig, posing.HEAD, say("Head"), top["hold"], "IK" if posing.follows(rig, top) > 0.5 else "FK", following or posing.alone(top))
         for limb, k in [*posing.kept(rig, seen).items(), *tails.items()]:
             self._ways(col, rig, limb, names[limb], k["hold"], posing.way_of(rig, k), off=bool(k["fk"]))
-        self._shares(layout, context, rig)
+        self._selected(layout, context, rig, seen)
         if body and top and posing.too_far(rig, top):
             _wrapped(layout, context, say("The neck or the head is bent more than {}° here. It looks more natural when the chest turns too.").format(round(degrees(posing.TOO_FAR))), icon="INFO")
         if posing.lacks(rig, seen):
@@ -1124,17 +1124,28 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         layout.operator("hoard.remove_controls", icon="X")
 
     @staticmethod
-    def _shares(layout, context, rig) -> None:
-        """The numbers of the control that's selected: how much of it its forearm, its shoulder, its neck or the chest takes."""
+    def _selected(layout, context, rig, seen: tuple) -> None:
+        """The control that's selected: what it goes with, and its numbers: how much of it its forearm, its shoulder, its neck or the chest takes."""
         bone = context.active_pose_bone
-        names = posing.shares_of(bone) if bone is not None and bone.id_data == rig else []
-        if not names:
+        if bone is None or bone.id_data != rig:
+            return
+        names, places = posing.shares_of(bone), riding.controls(rig, seen).get(bone.name, {})
+        if not names and not places:
             return
         called = {posing.TWIST: say("Forearm Twist") if "arm|" in bone.bone[posing.PART] else say("Shin Twist"),
                   posing.NECK: say("Neck Share"), posing.LEAN: say("Chest Lean"), posing.AHEAD: say("Turn with the Body"),
-                  posing.SHRUG: say("Shoulder Share")}
-        col = layout.box().column(align=True)
-        col.label(text=bone.name, icon="BONE_DATA", translate=False)
+                  posing.SHRUG: say("Shoulder Share"), posing.ALONG: say("Turn with the Body")}
+        box = layout.box()
+        box.label(text=bone.name, icon="BONE_DATA", translate=False)
+        if places:
+            col = box.column(align=True)
+            col.label(text=say("Goes With"), translate=False)
+            grid = col.grid_flow(row_major=True, columns=3, even_columns=True, align=True)
+            kinds = {riding.NOTHING: say("Nothing"), riding.FLOOR: say("Floor Circle"), riding.HIPS: say("Hips"), riding.CHEST: say("Chest"), riding.FACE: say("Head"),
+                     riding.END: say("Hand") if "arm|" in bone.bone[posing.PART] else say("Foot")}
+            for to in places:
+                grid.operator("hoard.go_with", text=kinds[to], depress=bone[riding.WITH] == to, translate=False).to = to
+        col = box.column(align=True)
         for name in names:
             col.prop(bone, f'["{name}"]', text=called[name], slider=True, translate=False)
 
@@ -1156,6 +1167,37 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
                 continue
             op = part.operator("hoard.turn_limb", text=say("Off") if way == "OFF" else way, depress=way == now, translate=False)
             op.limb, op.ik, op.off = limb, way == "IK", way == "OFF"
+
+
+class HOARD_PT_picker(_Tab, bpy.types.Panel):
+    """A small figure to pick an avatar's controls from."""
+    bl_label = "Pick a Control"
+    bl_parent_id = "HOARD_PT_posing"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        """Only for an avatar with controls."""
+        rig = posing.rig_of(context.active_object)
+        return rig is not None and posing.KEPT in rig
+
+    def draw(self, context):
+        """Which parts show; and each control that does, where it is on an avatar that faces you."""
+        layout, rig = self.layout, posing.rig_of(context.active_object)
+        called = {"Body": say("Body"), "Arms": say("Arms"), "Legs": say("Legs"), "Fingers": say("Fingers"), "Tails": say("Tail")}
+        row = layout.row(align=True)
+        for part, there in sorting.parts(rig).items():
+            row.prop(there, "is_visible", text=called[part], toggle=True, translate=False)
+        col = layout.column(align=True)
+        for places in sorting.figure(rig):
+            row = col.row(align=True)
+            row.alignment = "CENTER"
+            for bone in places:
+                if not bone:
+                    row.label(text="", icon="BLANK1")
+                    continue
+                on = context.mode == "POSE" and sorting.chosen(rig, bone)
+                row.operator("hoard.pick", text="", icon="MESH_CIRCLE" if sorting.moves(rig, bone) else "BONE_DATA", depress=on).bone = bone
 
 
 class HOARD_PT_hands(_Tab, bpy.types.Panel):
@@ -1785,6 +1827,47 @@ class HOARD_OT_turn_body(_Posing, bpy.types.Operator):
         return True
 
 
+class HOARD_OT_go_with(_Posing, bpy.types.Operator):
+    """What the selected controls go with."""
+    bl_idname = "hoard.go_with"
+    bl_label = "Goes With"
+    bl_description = ("Have the selected controls go along with this from now on. They stay where they are. "
+                      "If they're animated, or Blender's Auto Keying is on, it's keyframed here, and what comes before stays as it was")
+    modes = ("POSE",)
+    to: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """All of those selected that can, and the active one."""
+        those = {bone.name for bone in (*(context.selected_pose_bones or ()), context.active_pose_bone) if bone is not None and bone.id_data == rig}
+        return riding.go(context, rig, those, self.to) > 0
+
+
+class HOARD_OT_pick(_Posing, bpy.types.Operator):
+    """Select a control, from where it is on the figure."""
+    bl_idname = "hoard.pick"
+    bl_label = "Pick"
+    modes = ("OBJECT", "POSE")
+    bone: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    too: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    @classmethod
+    def description(cls, context, properties):
+        """Which it is."""
+        return f"{properties.bone}\n{say('Select this control. Hold Shift to select it as well')}"
+
+    def invoke(self, context, event):
+        """With Shift, what's selected stays so."""
+        self.too = event.shift
+        return self.execute(context)
+
+    def do(self, context, rig) -> bool:
+        """That one."""
+        if self.bone not in rig.data.bones or posing.PART not in rig.data.bones[self.bone]:
+            return False
+        sorting.pick(rig, self.bone, self.too)
+        return True
+
+
 class HOARD_OT_turn_fingers(_Posing, bpy.types.Operator):
     """A hand's fingers by their controls, or by their own bones."""
     bl_idname = "hoard.turn_fingers"
@@ -1921,6 +2004,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_go_with, HOARD_OT_pick, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_hands, HOARD_PT_send, HOARD_PT_used)
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_picker, HOARD_PT_hands, HOARD_PT_send, HOARD_PT_used)
