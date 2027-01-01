@@ -232,7 +232,7 @@ def go(context, rig, those, to: int) -> int:
     there = [pose[control] for control, places in controls(rig).items() if control in those and to in places and pose[control][WITH] != to]
     if not there:
         return 0
-    keys, frame = _keys(rig, there), scene.frame_current
+    (keys, same), frame = _keys(rig, there), scene.frame_current
     keyed = scene.tool_settings.use_keyframe_insert_auto or any(keys.values())
     stand, later = {frame: [(bone, bone.matrix.copy()) for bone in there]}, sorted({key for its in keys.values() for key in its if key > frame})
     for key in later:
@@ -244,8 +244,8 @@ def go(context, rig, those, to: int) -> int:
         _break(rig, frame - 1, there)
     for bone in there:
         bone[WITH] = to
-        if keyed:
-            bone.keyframe_insert(f'["{WITH}"]')
+        for key in (frame, *same[bone.name]) if keyed else ():
+            bone.keyframe_insert(f'["{WITH}"]', frame=key)
     rig.update_tag()
     context.view_layer.update()
     posing._at_once(context, rig, [(bone, WITH) for bone in there], keyed)
@@ -264,20 +264,23 @@ def _moves(bone) -> tuple:
     return ("location",) if all(bone.lock_rotation) else ("location", posing._way(bone))
 
 
-def _keys(rig, those: list) -> dict[str, list]:
-    """{a control: the frames it has keyframes on}, up to where it already goes with something else."""
+def _keys(rig, those: list) -> tuple[dict, dict]:
+    """{a control: the frames it has keyframes on}, up to where it goes with something else already; and {a control: those after this frame on which what it
+    goes with is keyframed as what it is now}, up to there."""
     paths = {posing._path(bone, what): bone.name for bone in those for what in _moves(bone)}
     switches = {posing._path(bone, f'["{WITH}"]'): bone.name for bone in those}
     out: dict[str, set] = {bone.name: set() for bone in those}
-    ends: dict[str, float] = {}
+    now_with, ends, same = {bone.name: bone[WITH] for bone in those}, {}, {bone.name: [] for bone in those}
     now = bpy.context.scene.frame_current
     for curve in curves(rig):
         frames = [key.co.x for key in curve.keyframe_points]
         if curve.data_path in switches:
-            ends[switches[curve.data_path]] = min((frame for frame in frames if frame > now), default=float("inf"))
+            bone = switches[curve.data_path]
+            ends[bone] = min((key.co.x for key in curve.keyframe_points if key.co.x > now and round(key.co.y) != now_with[bone]), default=float("inf"))
+            same[bone] = [frame for frame in frames if now < frame < ends[bone]]
         elif curve.data_path in paths:
             out[paths[curve.data_path]] |= set(frames)
-    return {bone: sorted(frame for frame in its if frame < ends.get(bone, float("inf"))) for bone, its in out.items()}
+    return {bone: sorted(frame for frame in its if frame < ends.get(bone, float("inf"))) for bone, its in out.items()}, same
 
 
 def _break(rig, frame: int, those: list) -> None:

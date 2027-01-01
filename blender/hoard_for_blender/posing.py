@@ -1493,7 +1493,8 @@ def remove(context, rig) -> None:
     if BODY in added and _read(str(rig.get(KEPT) or "{}")).get(FRONT) is False:
         rig.show_in_front = False
     _cut(context, rig, {b.name for b in rig.data.bones if PART in b})
-    for there in [c for c in getattr(rig.data, "collections_all", rig.data.collections) if c.name.startswith(CONTROLS) and not c.bones]:
+    sorting = _beside()[-1]
+    for there in [c for c in getattr(rig.data, "collections_all", rig.data.collections) if c.name in (CONTROLS, WORKINGS, *map(sorting.called, sorting.PARTS)) and not c.bones]:
         rig.data.collections.remove(there)
     del rig[KEPT]
     for ob in [ob for ob in bpy.data.objects if SHAPE in ob and ob.library is None and not ob.users]:

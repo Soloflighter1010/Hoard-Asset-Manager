@@ -3847,6 +3847,13 @@ def controls_from_0_17():
                 scene.frame_set(frame)
                 still(rig, there, f"on frame {frame}, and its hand goes with its chest from 20", 1e-4)
             same([left[riding.WITH] for frame in (19, 20) if scene.frame_set(frame) is None], [riding.FLOOR, riding.CHEST])
+            for to in (riding.HIPS, riding.NOTHING, riding.FLOOR):   # (and with another before that, up to there)
+                scene.frame_set(8)
+                same(riding.go(bpy.context, rig, {left.name}, to), 1)
+                for frame, there in each.items():
+                    scene.frame_set(frame)
+                    still(rig, there, f"on frame {frame}, and its hand goes with {to} from 8", 1e-4)
+                same([left[riding.WITH] for frame in (7, 8, 19, 20, 40) if scene.frame_set(frame) is None], [riding.FLOOR, to, to, riding.CHEST, riding.CHEST])
         posed = an_avatars_pose(rig, own)
         same((bpy.ops.hoard.remove_controls(), [b.name for b in rig.data.bones]), ({"FINISHED"}, own))
         still(rig, posed, f"{case}: without them")
