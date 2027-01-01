@@ -23,7 +23,7 @@
   // Sets and Wishlists off, needs that turned on first, not Wishlists, whose own switch is greyed then).
   const firstOff = key => { let k = needsOf(key); while (needsOf(k) && !isOn(needsOf(k))) k = needsOf(k); return k; };
   // Words as Find compares them: the same width and case however they were typed.
-  const norm = s => String(s || '').normalize('NFKC').toLowerCase();
+  const norm = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase();
   // Whether a setting's piece shows: not hidden (Closing Hoard outside Hoard's window), nor a part turned off's.
   const shows = el => !el.hidden && !(el.dataset.feature || '').split(' ').some(k => k && !isOn(k));
   // What a node says that shows, for Find: its words, and its boxes' names, placeholders and tips.

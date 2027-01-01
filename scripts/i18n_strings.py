@@ -10,6 +10,7 @@ code that makes them; tests/test_i18n.py checks the states this reaches stay tra
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -35,12 +36,13 @@ STEPS = {
           "[data-pj=settings]", "[data-pj=back]", "[data-pj=backups]", "[data-pj=bkmoveold]",
           "dialog.pj-dlg button[value=no]", "[data-pj=logs]", "[data-pj=back]", "Escape", '#storeSeg [data-store="Sets"]',
           "[data-setopen] >> nth=0", ".setextra summary", '#storeSeg [data-store=""]', "#selectBtn", "#selectBtn",
-          ".slot >> nth=0", "Escape", '[data-view="archive"]', '[data-view="hidden"]', '[data-view="library"]',
+          ".slot >> nth=0", "Escape", '[data-view="archive"]', '[data-view="hidden"]',
+          "js:location.hash = 'view=removed'", '[data-view="library"]',   # (not listed while nothing is removed)
           # the setup assistant, each step up to the last (not Finish, which would start reading the stores)
           "js:openSetup()", *["#setupNext"] * 8,
           # and the steps after, from where downloads go (notifications, Apprise as Hoard's apps have it) to Hoard's ready
           "js:SETUP.step = setupSteps().indexOf('folder'); renderSetup()", "#setupNext", "#setupNext", "Escape"],
-    "/downloads": ["", ".slot >> nth=0", "Escape", '[data-view="updates"]', '[data-view="archive"]', '[data-view="removed"]',
+    "/downloads": ["", ".slot >> nth=0", "Escape", '[data-view="updates"]', "js:location.hash = 'view=archive'", "js:location.hash = 'view=removed'",
                    '[data-view="space"]', '[data-view="downloads"]', "#selectBtn", "#selectBtn", "#tasksTab", "#projectsTab",
                    # a project's Put in products from your library: Downloads, choosing for it, and Cancel
                    "[data-pj=manage] >> nth=0", "[data-pj=sub][data-sub=library]", "[data-pj=addprod]", ".slot >> nth=0",
@@ -178,7 +180,8 @@ def main(argv: list[str]) -> int:
     if lang not in i18n.LANGUAGES or lang == "en":
         print(f"Choose one of: {', '.join(k for k in i18n.LANGUAGES if k != 'en')}", file=sys.stderr)
         return 2
-    keys = collect(lang)
+    with contextlib.redirect_stdout(sys.stderr):   # (what Hoard says as it runs isn't part of the list)
+        keys = collect(lang)
     if "--json" in argv:
         print(json.dumps({k: "" for k in keys}, ensure_ascii=False, indent=1))
     else:

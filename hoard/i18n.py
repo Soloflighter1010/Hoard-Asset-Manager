@@ -12,7 +12,8 @@ from functools import lru_cache
 
 from .paths import PACKAGE
 
-LANGUAGES = {"en": "English", "ja": "日本語", "ko": "한국어"}   # each in its own words, as Settings lists them
+# each in its own words, as Settings lists them
+LANGUAGES = {"en": "English", "ja": "日本語", "ko": "한국어", "pt-BR": "Português (Brasil)"}
 SETTINGS = ("system",) + tuple(LANGUAGES)
 CATALOGS = PACKAGE / "web" / "i18n"
 # each catalog's file, fixed here: a language a window asks for only ever picks one of these, never names a path
@@ -41,8 +42,8 @@ def from_header(accept_language: str | None) -> str:
         if code and q > 0:
             asked.append((-q, i, code))
     for _, _, code in sorted(asked):
-        for known in LANGUAGES:   # Hoard's own word for it, not the window's
-            if code == known:
+        for known in LANGUAGES:   # Hoard's own word for it, not the window's (any Portuguese is Brazil's, the one it has)
+            if code == known.split("-")[0]:
                 return known
     return "en"
 

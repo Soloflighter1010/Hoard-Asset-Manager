@@ -16,7 +16,7 @@ function fmtSize(n) {
   if (n == null) return "";
   const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + " " + u[i];
+  return (i ? decimals(n, n < 10 ? 1 : 0) : n) + " " + u[i];
 }
 // A tile's letters, colour and file type, for a download with no picture.
 function placeholder(a) {
@@ -172,7 +172,7 @@ function renderViews() {
   const onDisk = DATA.assets.filter(takesSpace).reduce((t, a) => t + a.size, 0);   // Disk space: its count is the size
   HoardUI.views.show($("#views"), Object.keys(VIEWS).filter(v => v === "downloads" || v === "updates" || v === state.view || n(v)
       || (v === "hidden" && p.pin_set) || (v === "space" && onDisk)).map(v =>
-    ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: v === "space" ? sizeText(onDisk) : n(v), checked: state.view === v,
+    ({ key: v, label: viewName(VIEWS[v]), icon: VIEW_ICONS[v], count: v === "space" ? sizeText(onDisk) : n(v), checked: state.view === v,
        locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");
   bar.hidden = state.view === "downloads";
@@ -674,8 +674,8 @@ function renderIntegrity() {
   const when = !v.checked ? tr("Not checked yet.") : !v.complete ? tr("Checked {0} (stopped part way).", ago(v.checked))
     : tr("Checked {0}:", ago(v.checked));
   const found = !v.checked || !v.complete ? "" : (v.changed || v.missing || v.data_changed)
-    ? ` <strong class="warn">${esc(v.summary)}</strong> ` + (v.listed ? `<button class="linkish" data-check-open>${esc(tr("See what it found"))}</button>`
-      : esc(tr("Tasks lists which files."))) : ` ${esc(v.summary)}`;
+    ? ` <strong class="warn">${esc(tr(v.summary))}</strong> ` + (v.listed ? `<button class="linkish" data-check-open>${esc(tr("See what it found"))}</button>`
+      : esc(tr("Tasks lists which files."))) : ` ${esc(tr(v.summary))}`;
   el.innerHTML = `${esc(when)}${found} ${esc(every ? tr("Hoard checks {0} as part of its routine check (Settings).", tr(every)) : tr("Hoard checks only when you ask (Settings)."))} ` +
     `<button class="linkish" id="checkNow">Check now</button>`;
 }
