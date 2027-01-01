@@ -3,19 +3,17 @@ something about what's pointed at, goes along with you as you scroll, and is nev
 app's (hoard/web/mascot.js and mascot.css: scripts/build_site_ui.mjs takes them, and --check says when they're stale)."""
 from __future__ import annotations
 
-import functools
-import http.server
 import json
 import re
 import shutil
 import subprocess
 import tempfile
-import threading
 import unittest
 from pathlib import Path
 
 from tests.isolation import IsolatedTestCase
-from tests.test_site_languages import SITE, Quiet, _browser, site_translations
+from tests.serving import serve
+from tests.test_site_languages import SITE, _browser, site_translations
 
 REPO = Path(__file__).resolve().parent.parent
 PARTS = REPO / "site-ui"
@@ -113,8 +111,7 @@ class InABrowser(IsolatedTestCase):
         cls.root = Path(tempfile.mkdtemp(prefix="hoard-site-mascot-"))
         shutil.copytree(SITE, cls.root / "site", ignore=shutil.ignore_patterns("docs", "credits"))
         site_translations.build(cls.root / "site")
-        cls.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(cls.root / "site")))
-        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.srv = serve(cls.root / "site")
         cls.base = f"http://127.0.0.1:{cls.srv.server_port}/"
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch()
