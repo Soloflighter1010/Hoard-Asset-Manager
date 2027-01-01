@@ -73,8 +73,8 @@ def main(argv: list[str]) -> int:
         a = f'\n            <a href="{html.escape(where[0])}" rel="noopener">{where[1]}</a>' if where else ""
         rows.append(f'''        <li class="credit {p["store"]}">
           <img src="img/credits/{n:02d}.webp" width="120" height="120" loading="lazy" alt="">
-          <div><strong>{html.escape(p["name"])}</strong>
-            <span>by {html.escape(p.get("creator") or "Unknown creator")} · <span class="store">{LABELS[p["store"]]}</span></span>{a}</div>
+          <div><strong translate="no">{html.escape(p["name"])}</strong>
+            <span>by {f'<span translate="no">{html.escape(p["creator"])}</span>' if p.get("creator") else "an unknown creator"} · <span class="store">{LABELS[p["store"]]}</span></span>{a}</div>
         </li>''')
     page = PAGE.read_text("utf-8")
     start = page.index('<ul class="credits">') + len('<ul class="credits">')

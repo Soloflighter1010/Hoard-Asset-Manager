@@ -4,6 +4,7 @@
   // numbers are, and what's counted, are the page's own HTML, under this.
   import { onMount } from "svelte";
   import { read, numbers, num, dayName } from "./stats-core.js";
+  import { LANG, tr } from "./say.js";
   import StatsTrend from "./StatsTrend.svelte";
   import StatsRows from "./StatsRows.svelte";
   import StatsMonths from "./StatsMonths.svelte";
@@ -19,8 +20,8 @@
     if (missing) return "The numbers aren't available right now. Try again later.";
     if (!data) return "Reading the latest numbers…";
     const when = new Date(data.updated);
-    return isNaN(when) ? "" : `Updated ${when.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}. The numbers are rough estimates for ${n.day ? dayName(n.day) : "yesterday"}, ` +
-      "and change every 12 hours." + (verified ? " Showing verified Hoards only." : "");
+    return isNaN(when) ? "" : tr("Updated {0}. The numbers are rough estimates for {1}, and change every 12 hours.",
+      when.toLocaleString(LANG, { dateStyle: "medium", timeStyle: "short" }), n.day ? dayName(n.day) : tr("yesterday")) + (verified ? " " + tr("Showing verified Hoards only.") : "");
   });
   // Remember which are shown.
   function chosen() {

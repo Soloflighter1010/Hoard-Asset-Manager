@@ -1,11 +1,12 @@
 """Run in Blender's window (scripts/docs_pictures_blender.py): goes through Hoard for Blender as you'd use it, with Hoard's
 mascot as an avatar, and photographs what the docs show.
 
-    blender --python promo/blender/docs.py -- OUT_FOLDER en,ja,ko [toggles,pose]
+    blender --python promo/blender/docs.py -- OUT_FOLDER en,ja,ko,pt-BR [toggles,pose]
 
 Each picture is photographed plain (<name>-<language>-0.png), and again for each thing that's marked, with that alone turned
 red (-1, -2...): that's how the script finds where things are. said.json has what's marked in each, and what each is of."""
 import importlib
+import inspect
 import json
 import math
 import os
@@ -94,7 +95,8 @@ class Drawn:
         self.real, self.layout = real, Layout(real.layout, of)
 
     def __getattr__(self, name):
-        return getattr(self.real, name)
+        own = inspect.getattr_static(type(self.real), name, None)
+        return own.__get__(self) if inspect.isfunction(own) else getattr(self.real, name)   # (what one of its functions keeps, the others see)
 
 
 def watched(cls) -> None:

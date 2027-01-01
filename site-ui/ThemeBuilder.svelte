@@ -7,6 +7,7 @@
   // Everything shown from a theme (its name, a file's words) is shown as text, never as markup.
   import { onMount } from "svelte";
   import ThemePreview from "./ThemePreview.svelte";
+  import { LANG, shareable, tr } from "./say.js";
 
   const C = window.HoardThemeCore, R = C.rules, L = window.HoardThemeLink;
   const DRAFT = "hoard-theme-builder";
@@ -29,9 +30,9 @@
   const SHORT = { cave: "the page", ledge: "panels", stone: "hover", gold: "the accent" };
   const SCREENS = [["library", "Library"], ["details", "A product"], ["downloads", "Downloads"], ["settings", "Settings"]];
   const PRESETS = R.groups.map(g => ({ name: g.name, themes: R.themes.filter(x => x.group === g.id) }));
-  const name = k => (INFO[k] || [k])[0];   // a colour's name, as the page says it
+  const name = k => tr((INFO[k] || [k])[0]);   // a colour's name, as the page says it
   // a colour a check is on, in a few words
-  const onWhat = k => SHORT[k] || name(k).toLowerCase();
+  const onWhat = k => tr(SHORT[k] || (INFO[k] || [k])[0].toLowerCase());
 
   // ---- what's being made, and going back
   let theme = $state(null), mode = $state("dark"), screen = $state("library"), both = $state(false);
@@ -88,12 +89,14 @@
     const dark = found.filter(p => p.mode === "dark").length;
     return `${found.length} ${found.length === 1 ? "check doesn't" : "checks don't"} pass: ${dark} in dark, ${found.length - dark} in light.`;
   });
+  // A contrast's number, as the page's language writes it (4.5, 4,5).
+  const ratio = n => (Number.isInteger(n) ? String(n) : n.toFixed(1)).replace(".", LANG === "en" ? "." : ",");
   // What a check is, in words.
   function describe(c) {
-    if (c.like) return `${name(c.colour)} isn't taken for the accent`;
-    if (R.stores.includes(c.colour)) return `${name(c.colour)} shows on the page`;
-    if (c.colour === "gold" && c.needs === 3) return `The accent stands out on ${onWhat(c.on)}`;
-    return `${name(c.colour)} on ${onWhat(c.on)}`;
+    if (c.like) return tr("{0} isn't taken for the accent", name(c.colour));
+    if (R.stores.includes(c.colour)) return tr("{0} shows on the page", name(c.colour));
+    if (c.colour === "gold" && c.needs === 3) return tr("The accent stands out on {0}", onWhat(c.on));
+    return tr("{0} on {1}", name(c.colour), onWhat(c.on));
   }
   // What a check's pair of colours looks like, beside it.
   function pairLook(c) {
@@ -103,7 +106,7 @@
   // A colour's own line: what it doesn't pass, in the mode being changed ("" when it passes).
   function badOf(k) {
     const bad = checks.find(c => !c.ok && c.colour === k);
-    return !bad ? "" : " · " + (bad.like ? "too like the accent" : `${bad.ratio.toFixed(1)}:1 on ${onWhat(bad.on)}, needs ${bad.needs}`);
+    return !bad ? "" : " · " + (bad.like ? tr("too like the accent") : tr("{0}:1 on {1}, needs {2}", ratio(bad.ratio), onWhat(bad.on), ratio(bad.needs)));
   }
   // Point at one colour's row: scrolled to, lit for a moment, its picker ready.
   function light(k) {
@@ -120,7 +123,7 @@
   $effect(() => {
     if (!theme) return;
     const t = $state.snapshot(theme);
-    try { localStorage.setItem(DRAFT, C.fileText({ ...t, name: t.name || "My theme" })); } catch (e) { /* (a browser that keeps nothing) */ }
+    try { localStorage.setItem(DRAFT, C.fileText({ ...t, name: t.name || tr("My theme") })); } catch (e) { /* (a browser that keeps nothing) */ }
   });
   // Hoard's website in the theme (site-theme.js), while Show Hoard's website in it is on: this page in the mode being
   // changed, and every other page of the site in your computer's, until it's taken off.
@@ -151,8 +154,8 @@
   // Start from it: one of Hoard's themes
   function fromPreset() {
     const t = C.preset(preset);
-    t.name = ("My " + t.name).slice(0, R.lengths.name);
-    start(t, `Started from ${R.themes.find(x => x.id === preset).name}.${past.length ? " Undo brings back what you had." : ""}`);
+    t.name = tr("My {0}", t.name).slice(0, R.lengths.name);
+    start(t, tr("Started from {0}.", tr(R.themes.find(x => x.id === preset).name)) + (past.length ? " Undo brings back what you had." : ""));
   }
   // Make it, or Surprise me
   function make(surprise) {
@@ -163,7 +166,7 @@
       genDepth = Math.round(r(20, 90));
     }
     const t = C.generate({ accent: genAccent, tint: genTint, depth: +genDepth,
-                           name: theme && theme.name || "My theme", mood: theme && theme.mood || "", shapes: theme ? theme.shapes : "rounded" });
+                           name: theme && theme.name || tr("My theme"), mood: theme && theme.mood || "", shapes: theme ? theme.shapes : "rounded" });
     t.author = theme ? theme.author : "";
     start(t, "Made from your colours: every check passes." + (past.length ? " Undo brings back what you had." : ""));
   }
@@ -172,13 +175,13 @@
     before();
     C.flip(theme, mode);
     mode = mode === "dark" ? "light" : "dark";
-    say(`Made ${mode} from ${mode === "dark" ? "light" : "dark"}: the same colours, turned round. Change anything after.`);
+    say((mode === "dark" ? "Made dark from light" : "Made light from dark") + ": the same colours, turned round. Change anything after.");
   }
   // Fix them for me
   function fixIt() {
     before();
     const { moved } = C.fix(theme);
-    say(moved ? `Moved ${moved === 1 ? "a colour" : moved + " colours"} until every check passes.` : "Nothing to fix.");
+    say(moved ? moved === 1 ? "Moved a colour until every check passes." : `Moved ${moved} colours until every check passes.` : "Nothing to fix.");
   }
 
   // ---- saving and opening
@@ -228,7 +231,7 @@
   // Copy a link to it: a short link (theme-link.js), else the long one with the theme in it
   function link() {
     if (!fileOrSay()) return;
-    const code = C.toLink($state.snapshot(theme)), page = location.href.split("#")[0];
+    const code = C.toLink($state.snapshot(theme)), page = shareable(location.href.split("#")[0]);
     say("Making a short link...");
     const made = (short && short[0] === code ? Promise.resolve(short[1]) : L.make(code).then(s => { short = [code, s]; return s; }))
       .then(s => ({ url: page + "#t=" + s, said: "Copied a short link to your theme: whoever opens it in the next year sees it here, and can save it. Hoard's share server keeps it locked, so only the link opens it." }),
@@ -278,9 +281,9 @@
       let linked = null;
       try { linked = got.code ? C.fromLink(got.code) : null; } catch (e) { /* (said below) */ }
       if (linked) [t, said] = [linked, "Opened the theme in this link."];
-      else [said, bad] = [(got.why || "That link doesn't hold a theme.") + (t ? " Here's what you were making." : " Here's Hoard's own to start from."), true];
+      else [said, bad] = [tr(got.why || "That link doesn't hold a theme.") + (t ? " Here's what you were making." : " Here's Hoard's own to start from."), true];
     }
-    if (!t) { t = C.preset("hoard"); t.name = "My theme"; t.mood = ""; }
+    if (!t) { t = C.preset("hoard"); t.name = tr("My theme"); t.mood = ""; }
     mode = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     theme = t;
     if (said) say(said, bad);
@@ -297,7 +300,7 @@
       <div class="tb-row">
         <label class="tb-field">One of Hoard's themes
           <select id="tbPreset" bind:value={preset}>
-            {#each PRESETS as g}<optgroup label={g.name}>{#each g.themes as t}<option value={t.id}>{t.name}</option>{/each}</optgroup>{/each}
+            {#each PRESETS as g}<optgroup label={tr(g.name)}>{#each g.themes as t}<option value={t.id}>{t.name}</option>{/each}</optgroup>{/each}
           </select></label>
         <button class="ghost" id="tbUsePreset" type="button" onclick={fromPreset}>Start from it</button>
       </div>
@@ -351,7 +354,7 @@
             {#if R.percents.includes(k)}
               <!-- a percentage's row: a slider -->
               <div class="tb-pct" class:lit={lit === k} bind:this={rowEls[k]}>
-                <label for="tbc-{k}">{name(k)}: {INFO[k][1].toLowerCase()}</label>
+                <label for="tbc-{k}">{(INFO[k][0] + ": " + INFO[k][1].toLowerCase())}</label>
                 <input type="range" min="0" max="100" id="tbc-{k}" value={parseInt(theme[mode][k], 10)} bind:this={pickEls[k]}
                        oninput={e => { before(); editing = true; set(k, e.currentTarget.value + "%"); }} onchange={() => { editing = false; }}>
                 <output>{theme[mode][k]}</output>
@@ -362,7 +365,7 @@
                 <input type="color" id="tbc-{k}" value={theme[mode][k].toLowerCase()} bind:this={pickEls[k]}
                        oninput={e => { before(); editing = true; set(k, e.currentTarget.value); }} onchange={() => { editing = false; }}>
                 <label for="tbc-{k}">{name(k)}</label>
-                <input type="text" class="tb-code" maxlength="7" spellcheck="false" aria-label="{name(k)}: colour code"
+                <input type="text" class="tb-code" maxlength="7" spellcheck="false" aria-label={tr("{0}: colour code", name(k))}
                        aria-invalid={invalid[k] ? "true" : "false"} value={typing === k ? typed : theme[mode][k]}
                        oninput={e => typedCode(k, e.currentTarget.value)} onblur={() => codeDone(k)}>
                 <small>{INFO[k][1]}{#if badOf(k)}<span class="tb-bad">{badOf(k)}</span>{/if}</small>
@@ -416,7 +419,7 @@
         {#each checks as c}
           <li class={c.ok ? "ok" : "no"}><button type="button" title="Show this colour" onclick={() => light(c.colour)}><span
             class="pair" aria-hidden="true" style={pairLook(c)}>{c.like ? "" : R.stores.includes(c.colour) || (c.colour === "gold" && c.needs === 3) ? "■" : "Aa"}</span><span
-            class="what">{describe(c)}</span><span class="num">{c.like ? (c.ok ? "apart" : "too close") : `${c.ratio.toFixed(1)}:1 of ${c.needs}`}</span><span
+            class="what">{describe(c)}</span><span class="num">{c.like ? (c.ok ? "apart" : "too close") : tr("{0}:1 of {1}", ratio(+c.ratio.toFixed(1)), ratio(c.needs))}</span><span
             class="mark" aria-label={c.ok ? "passes" : "doesn't pass"}>{c.ok ? "✓" : "✕"}</span></button></li>
         {/each}
       </ul>

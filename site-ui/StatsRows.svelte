@@ -2,6 +2,7 @@
   // Bars across, one row a thing, its name on the left and its number at the bar's end (Hoard in numbers). rows: [[name,
   // count]]; unit: what's counted; total: what a row's share is of (none for no shares).
   import { num, pct } from "./stats-core.js";
+  import { tr } from "./say.js";
   import StatsTip from "./StatsTip.svelte";
   let { id, rows, unit, total = 0 } = $props();
   let width = $state(0), box, tip = $state(null);
@@ -9,7 +10,7 @@
   // A row pointed at: its number over its bar's end.
   function point(e, [name, value]) {
     const r = box.getBoundingClientRect(), b = e.currentTarget.querySelector(".row-bar").getBoundingClientRect();
-    tip = { x: b.right - r.left, y: b.top - r.top, title: name, value: `About ${num(value)} ${unit}` + (total ? ` (${pct(value / total)})` : "") };
+    tip = { x: b.right - r.left, y: b.top - r.top, title: name, value: tr(`About {0} ${unit}`, num(value)) + (total ? ` (${pct(value / total)})` : "") };
   }
 </script>
 

@@ -1,7 +1,8 @@
 """The pictures a link to the website shows (Discord, X, Bluesky, messages): one card for each page, drawn as the app
 looks, with the page's name on it. Hoard's logo, the page's tab, its title, the stores, and a shelf of tiles.
 
-    python3 scripts/make_social_cards.py      draws site/img/social*.jpg (1200 × 630, as every site shows them)
+    python3 scripts/make_social_cards.py      draws site/img/social*.jpg (1200 × 630, as every site shows them), and each
+                                              other language's in site/img/pt-br/ (its pages take them from there)
 
 Run it after changing a card's words below; the pictures are kept in the repository, so building the site needs
 nothing more. Needs Playwright (as the tests do).
@@ -15,13 +16,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from site_chrome import LOGO, REPO  # noqa: E402
+from site_translations import LANGS  # noqa: E402
 
 SITE = REPO / "site"
 OUT = SITE / "img"
 
 # file: (the tab it shows, the title, the line under it). "" is the home page's card, social.jpg.
 CARDS = {
-    "": ("Library", "Your assets and projects, in one hoard", "Downloads what you've bought, and manages your Unity projects. Free."),
+    "": ("Library", "Your assets and projects, in one hoard", "The files you already have, beside the Unity projects you use them in. Free."),
     "docs": ("Docs", "Hoard docs", "Installing, signing in, every setting, Hoard for Unity, and answers to common questions."),
     "how-it-works": ("How it works", "How Hoard works", "From signing in to your stores to bringing your assets into Unity."),
     "trust": ("Trust", "How you can trust Hoard", "Your sign-ins stay on your computer. Check every point for yourself."),
@@ -33,6 +35,21 @@ CARDS = {
     "set": ("Sets", "A shared set", "Everything in a set someone shared from Hoard, and where to buy each."),
     "press": ("Press kit", "Hoard press kit", "What Hoard is, the facts, its logo, colours and screenshots, free to use."),
 }
+# The same in the website's other languages: (the cards of the pages it has, its tiles' New and Update)
+CARDS_IN = {
+    "pt-BR": ({
+        "": ("Biblioteca", "Seus assets e projetos em um só hoard", "Os arquivos que você já tem, ao lado dos projetos do Unity em que você os usa. Grátis."),
+        "docs": ("Docs", "Documentação do Hoard", "Como instalar, cada configuração, o Hoard for Unity, o Hoard for Blender e respostas para dúvidas comuns."),
+        "how-it-works": ("Como funciona", "Como o Hoard funciona", "Das pastas que você mostra a ele até os seus projetos do Unity."),
+        "trust": ("Confiança", "Por que dá para confiar no Hoard", "Seus logins ficam no seu computador. Confira cada ponto por conta própria."),
+        "testers": ("Testers", "Os testers do Hoard", "As pessoas que testaram o Hoard antes das versões saírem."),
+        "credits": ("Créditos", "Créditos das imagens", "Quem criou os produtos que aparecem nas capturas de tela do Hoard."),
+        "ai": ("IA", "Uso de IA", "Como o Hoard é feito com a ajuda de IA, e como isso é conferido."),
+        "stores": ("Para lojas", "O Hoard e a sua loja", "O que o Hoard faz na sua loja, e como ele protege os clientes e a plataforma."),
+        "set": ("Conjuntos", "Um conjunto compartilhado", "Tudo o que há em um conjunto que alguém compartilhou do Hoard, e onde comprar cada item."),
+        "press": ("Kit de imprensa", "Kit de imprensa do Hoard", "O que é o Hoard, os fatos, o logo, as cores e as capturas de tela, livres para usar."),
+    }, {"New": "Novo", "Update": "Atualização"}),
+}
 
 STORES = [("Booth", "#FF6259"), ("Gumroad", "#FF8AD8"), ("Payhip", "#95A0FF"), ("itch.io", "#7ED67A")]   # (the stores Hoard reads)
 # the shelf: (hue of the picture, its letters, its store, a badge)
@@ -42,14 +59,15 @@ TILES = [(14, "OL", "#FF6259", "New"), (186, "UN", "#7ED67A", "Update"), (320, "
          (200, "CL", "#95A0FF", ""), (60, "GE", "#7ED67A", "")]
 
 
-def card(tab: str, title: str, line: str) -> str:
-    """One page's social card, as HTML to draw: its tab, title and line beside Hoard's logo and a shelf of tiles."""
+def card(tab: str, title: str, line: str, badges: dict[str, str]) -> str:
+    """One page's social card, as HTML to draw: its tab, title and line beside Hoard's logo and a shelf of tiles, their
+    badges in the card's language."""
     def font(name: str) -> str:   # inline: a page drawn from a string can't load files
         return "data:font/woff2;base64," + base64.b64encode((SITE / "fonts" / name).read_bytes()).decode()
     stores = "".join(f'<span class="st"><i style="background:{c}"></i>{n}</span>' for n, c in STORES)
     tiles = "".join(
         f'<div class="tile"><div class="art" style="--h:{h}"><b>{t}</b>'
-        f'{f"<span class=badge>{b}</span>" if b else ""}<i style="background:{c}"></i></div>'
+        f'{f"<span class=badge>{badges.get(b, b)}</span>" if b else ""}<i style="background:{c}"></i></div>'
         f'<div class="nm"></div><div class="cr"></div></div>' for h, t, c, b in TILES)
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face {{ font-family: Dela; src: url({font('DelaGothicOne-Regular.woff2')}); }}
@@ -101,12 +119,15 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1200, "height": 630}, device_scale_factor=1)
-        for name, words in CARDS.items():
-            page.set_content(card(*words), wait_until="load")
-            page.evaluate("document.fonts.ready")
-            out = OUT / (f"social-{name}.jpg" if name else "social.jpg")
-            page.screenshot(path=str(out), type="jpeg", quality=88)
-            print(out.relative_to(REPO), out.stat().st_size)
+        for lang, (cards, badges) in {"": (CARDS, {}), **CARDS_IN}.items():
+            folder = OUT / LANGS[lang]["folder"] if lang else OUT
+            folder.mkdir(exist_ok=True)
+            for name, words in cards.items():
+                page.set_content(card(*words, badges), wait_until="load")
+                page.evaluate("document.fonts.ready")
+                out = folder / (f"social-{name}.jpg" if name else "social.jpg")
+                page.screenshot(path=str(out), type="jpeg", quality=88)
+                print(out.relative_to(REPO), out.stat().st_size)
         browser.close()
     return 0
 

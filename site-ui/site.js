@@ -8,7 +8,7 @@
 // - the store tabs on the front page tint the glow and say what Hoard does on each store, as the app's tabs do,
 // - the front page's videos play in its player (which one, and in which language), instead of opening on their own,
 // - the docs' search box finds any section of the docs (DocSearch.svelte: docs/search.json, or docs/ja/search.json
-//   in Japanese),
+//   in Japanese, and so on),
 // - a screenshot, clicked (or chosen with the keyboard), opens bigger, with the others a key away (Lightbox.svelte),
 // - and there are a few things to find, as in the app (Confetti.svelte, and the notes Toast.svelte shows).
 import { mount, unmount } from "svelte";
@@ -18,6 +18,7 @@ import Latest from "./Latest.svelte";
 import DocSearch from "./DocSearch.svelte";
 import Lightbox from "./Lightbox.svelte";
 import Confetti from "./Confetti.svelte";
+import { UP, tr } from "./say.js";
 
 document.documentElement.classList.add("js");
 const REPO = "Soloflighter1010/Hoard-Asset-Manager";
@@ -36,10 +37,9 @@ const card = os && document.querySelector(`[data-os="${os}"]`);
 const getIt = document.getElementById("getIt");
 if (card && getIt) {
   card.classList.add("here");
-  getIt.textContent = `Download for ${names[os]}`;
+  getIt.textContent = tr("Download for {0}", names[os]);
   getIt.href = card.querySelector("a.button.primary").href;
-  document.getElementById("getItNote").textContent = "Also for " +
-    Object.keys(names).filter(k => k !== os).map(k => names[k]).join(" and ") + ".";
+  document.getElementById("getItNote").textContent = tr("Also for {0} and {1}.", ...Object.keys(names).filter(k => k !== os).map(k => names[k]));
 }
 
 // The latest release's version and files, by name: latest.json, beside this script, written from GitHub's list of
@@ -82,9 +82,9 @@ for (const copy of document.querySelectorAll("button[data-copies]")) {
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(field.value); }
     catch (e) { field.select(); document.execCommand && document.execCommand("copy"); }
-    copy.textContent = "Copied";
+    copy.textContent = tr("Copied");
     toast(copy.dataset.then);
-    setTimeout(() => { copy.textContent = "Copy"; }, 1800);
+    setTimeout(() => { copy.textContent = tr("Copy"); }, 1800);
   });
   field.addEventListener("focus", () => field.select());
 }
@@ -125,7 +125,7 @@ if (player) {
   const watch = player.closest("section"), picks = watch.querySelectorAll("[data-video], [data-lang]");
   const titles = { "promo-short": "Hoard in 40 seconds", "promo-long": "The whole tour" };
   let video = "promo-short", lang = "en";
-  const file = (v, l) => `videos/hoard-${v}-${l}-landscape`;   // a video's file, without its extension
+  const file = (v, l) => `${UP}videos/hoard-${v}-${l}-landscape`;   // a video's file, without its extension
   // Put the chosen video in the player, mark the picks, and point each pick at the video it would show.
   const show = () => {
     const playing = !player.paused;

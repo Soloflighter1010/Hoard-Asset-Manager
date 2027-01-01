@@ -196,11 +196,14 @@ const I18N = (() => {
     walk(root);
     if (observer) observer.observe(document.body, watch);
   }
-  // Translate the page, then watch it, translating what's added or changed.
-  function start() {
+  // Translate the page, then watch it, translating what's added or changed. (whole: false on the website, whose pages
+  // are in your language already, and only what their scripts draw isn't: scripts/site_translations.py)
+  function start(whole = true) {
     if (!on) return;
-    translateAll(document.body);
-    document.title = lookup(norm(document.title)) ?? document.title;
+    if (whole) {
+      translateAll(document.body);
+      document.title = lookup(norm(document.title)) ?? document.title;
+    }
     // what the script draws later (and Hoard's messages in it), as it's drawn
     observer = new MutationObserver(records => {
       observer.disconnect();
