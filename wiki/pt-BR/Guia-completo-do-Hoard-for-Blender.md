@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English a793ac0ea168). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English ea02c371620e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -480,7 +480,7 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 ![Um avatar com controles de pose, com a mão esquerda levantada pelo anel](https://hoard.furryup.link/img/docs/blender-pose-pt-BR.webp)
 
 1. O anel em uma mão: mova-o, e o braço acompanha.
-2. O anel em um pé, para a perna.
+2. O anel em um pé, para a perna. O arco atrás do calcanhar [rola o pé](#pés).
 3. O corpo: o quadrado no quadril move tudo, o anel no peito curva as costas, e o que fica em volta da cabeça a gira. Você também pode girar os ossos entre eles.
 4. O círculo no chão leva tudo junto.
 5. Se o corpo segue os controles dele.
@@ -585,7 +585,7 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 - **Os ossos do próprio avatar ficam como estão:** os nomes deles, onde repousam, e aquilo em que as malhas se apoiam. Os adicionados ficam nas coleções de ossos **Pose Controls** e **Pose Controls (workings)**, que fica escondida, e não vão com [Enviar para o Unity](#enviar-para-o-unity).
 - **Remover controles** tira tudo isso. O avatar mantém a pose em que está.
-- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), e os dos dedos, dos pés e dos ombros (0.17.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele.
+- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), e os dos dedos, dos pés e dos ombros (0.17.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele. O mesmo botão devolve os controles de um braço, de uma perna ou do corpo quando você apagou alguns deles.
 - Funciona em qualquer armação cujo corpo, braços ou pernas o Hoard reconhece, não só na de um prefab: pelas configurações do próprio Unity para o avatar, ou pelos nomes dos ossos (**UpperArm_L**, **Left elbow**, **thigh.L** e parecidos). Um membro que ele não reconhece não tem controles.
 - Orelhas e ossos de torção não têm nenhum: gire os ossos deles.
 

@@ -10,6 +10,7 @@
   other way, and the foot goes back on its heel. The toes have controls as well.
 - **A shoulder goes along with its hand:** up as you raise it, and forward as it reaches out. How far is up to you.
 - For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose, and what's animated goes on as it is.
+  The same button gives an arm, a leg or the body its controls back when you've deleted some of them.
 
 ## 0.16.0
 

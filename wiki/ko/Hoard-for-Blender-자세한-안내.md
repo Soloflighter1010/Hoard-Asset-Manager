@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English a793ac0ea168). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English ea02c371620e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -477,7 +477,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 ![포즈 컨트롤을 단 아바타. 고리로 왼손을 든 모습](https://hoard.furryup.link/img/docs/blender-pose-ko.webp)
 
 1. 손의 고리: 움직이면 팔이 따라와요.
-2. 발의 고리는 다리를 움직여요.
+2. 발의 고리는 다리를 움직여요. 뒤꿈치 뒤의 호는 [발을 굴려요](#발).
 3. 몸: 골반의 네모는 몸 전체를 움직이고, 가슴의 고리는 등을 굽히고, 머리 둘레의 고리는 머리를 돌려요. 그 사이의 본도 돌릴 수 있어요.
 4. 바닥의 원은 아바타를 통째로 움직여요.
 5. 몸이 컨트롤을 따라갈지.
@@ -582,7 +582,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 
 - **아바타의 원래 본은 그대로예요.** 이름도, 레스트 위치도, 메시가 붙은 본도 바뀌지 않아요. 추가한 본은 본 컬렉션 **Pose Controls**와 숨겨진 **Pose Controls (workings)** 에 있고, [Unity로 보내기](#unity로-보내기)로 보내지 않아요.
 - **컨트롤 제거**를 누르면 모두 없어져요. 아바타는 지금 포즈를 유지해요.
-- **이전 버전에서 단 컨트롤**은 그대로 쓸 수 있어요. **나머지 컨트롤 추가**로 그 뒤에 새로 생긴 것을 더할 수 있어요. 몸과 꼬리의 것(0.12.0), 가슴의 고리(0.13.0), 머리와 골반의 것, 팔다리의 FK 본(0.15.0), 바닥의 원과 함께 움직이는 것(0.16.0), 손가락, 발, 어깨의 것(0.17.0)이에요. 포즈가 유지되고, 애니메이션도 그대로 이어져요. 애니메이션이 있는 고리에서는 슬라이더를 움직일 때까지 아무것도 함께 움직이지 않아요.
+- **이전 버전에서 단 컨트롤**은 그대로 쓸 수 있어요. **나머지 컨트롤 추가**로 그 뒤에 새로 생긴 것을 더할 수 있어요. 몸과 꼬리의 것(0.12.0), 가슴의 고리(0.13.0), 머리와 골반의 것, 팔다리의 FK 본(0.15.0), 바닥의 원과 함께 움직이는 것(0.16.0), 손가락, 발, 어깨의 것(0.17.0)이에요. 포즈가 유지되고, 애니메이션도 그대로 이어져요. 애니메이션이 있는 고리에서는 슬라이더를 움직일 때까지 아무것도 함께 움직이지 않아요. 팔이나 다리, 몸의 컨트롤을 일부 지웠을 때도 같은 버튼으로 되돌릴 수 있어요.
 - 프리팹뿐 아니라, 몸이나 팔다리를 알 수 있는 아마추어라면 모두 쓸 수 있어요. Unity의 아바타 설정이나 본 이름(**UpperArm_L**, **Left elbow**, **thigh.L** 등)으로 찾아요. 알 수 없는 팔다리에는 컨트롤이 생기지 않아요.
 - 귀와 트위스트 본에는 없어요. 그 본을 직접 돌리세요.
 

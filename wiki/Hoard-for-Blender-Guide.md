@@ -598,7 +598,7 @@ that was bent slightly the wrong way goes to its usual side.
 ![An avatar with pose controls, its left hand raised by its ring](https://hoard.furryup.link/img/docs/blender-pose-en.webp)
 
 1. The ring at a hand: move it, and the arm follows.
-2. The ring at a foot, for the leg.
+2. The ring at a foot, for the leg. The arc behind the heel [rolls the foot](#feet).
 3. The body: the square at its hips moves all of it, the ring at its chest bends its back, and the one round its head turns that. You can
    turn the bones between them too.
 4. The circle on the floor takes all of it along.
@@ -727,8 +727,9 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
 - **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
   (0.12.0), the ring at the chest (0.13.0), the head's, the hips' and the FK bones of the limbs (0.15.0), the circle on the floor and what
-  goes along (0.16.0), and the fingers', the feet's and the shoulders' (0.17.0). It keeps its pose, and what's animated goes on as it is: nothing goes along with an animated ring until you move its
-  sliders.
+  goes along (0.16.0), and the fingers', the feet's and the shoulders' (0.17.0). It keeps its pose, and what's animated goes on as it is:
+  nothing goes along with an animated ring until you move its sliders. The same button puts back the controls of an arm, a leg or the body
+  that you've deleted some of.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
 - Ears and twist bones have none: turn their own bones.

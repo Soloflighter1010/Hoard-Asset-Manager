@@ -306,6 +306,12 @@ def lacking(rig, seen: tuple, limbs: dict) -> dict[str, list]:
     return {limb: its for limb, its in lack.items() if its}
 
 
+def off(context, rig, limbs) -> None:
+    """Take away all of this on these arms' hands, whose own controls are about to go."""
+    those = {f"{limb.split()[0]} {what}" for limb in limbs if limb.endswith("arm") for what in ("hand", *FINGERS)}
+    posing._clear(context, rig, lambda whose, part: whose in those)
+
+
 def add(context, rig) -> None:
     """Give the fingers of every hand that has controls theirs. They lie as the fingers rest, and are turned as those are now, so nothing moves. Fingers
     that are animated already go on so, until you turn their controls on."""

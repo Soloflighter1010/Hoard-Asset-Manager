@@ -39,7 +39,7 @@ def add(context, rig) -> None:
     lack = lacking(rig, posing.added(rig), posing.kept(rig))
     if not lack:
         return
-    _off(context, rig, lack)
+    off(context, rig, lack)
     limbs, bones, pose = posing.kept(rig), rig.data.bones, rig.pose.bones
     controls = {limb: posing.body(rig)["parts"][_shoulder(limb)][0] for limb in lack}
     stand = {limb: pose[control].matrix.copy() for limb, control in controls.items()}
@@ -68,9 +68,9 @@ def add(context, rig) -> None:
     posing._turned(context, [(rig.pose.bones[control], stand[limb]) for limb, control in controls.items()])
 
 
-def _off(context, rig, lack: list) -> None:
-    """Take away what's left of this on shoulders that lost some of it."""
-    those = {_whose(limb) for limb in lack}
+def off(context, rig, limbs) -> None:
+    """Take away what there is of this on these arms' shoulders."""
+    those = {_whose(limb) for limb in limbs if limb.endswith("arm")}
     left = {bone.name for bone in rig.data.bones if str(bone.get(posing.PART, "")).partition("|")[0] in those}
     under = {bone.name: bone.parent.parent.name for bone in rig.data.bones if bone.parent and bone.parent.name in left and bone.name not in left and bone.parent.parent}
     if under:

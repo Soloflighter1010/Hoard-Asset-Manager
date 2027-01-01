@@ -3618,7 +3618,9 @@ def controls_from_0_16():
 
 def fingers_feet_and_shoulders_you_deleted_some_of():
     """Whatever's gone, it's offered again, comes back, and the avatar stays in its pose."""
-    for part in ("Left hand|grip", "Left Index|curl", "Left Index|fk 2", "Left foot|roll", "Left foot|flat", "Left foot|toes", "Left shoulder|goes", "Left shoulder|reach"):
+    for part in ("Left hand|grip", "Left Index|curl", "Left Index|fk 2", "Left foot|roll", "Left foot|flat", "Left foot|toes", "Left shoulder|goes", "Left shoulder|reach",
+                 "Left leg|hold", "Left leg|low", "Left leg|as_up", "Left arm|hold", "Left arm|low", "Left arm|aim", "Body|Hips", "Body|as Hips",
+                 "Body|joint LeftShoulder", "Body|root"):
         posing, rig, names, own = one_with_paws()
         pose, limbs = rig.pose.bones, posing.kept(rig)
         reach_up(rig, limbs["Left arm"], 0.4)
@@ -3630,8 +3632,29 @@ def fingers_feet_and_shoulders_you_deleted_some_of():
         bpy.context.view_layer.update()
         posed = an_avatars_pose(rig, own)
         same((posing.lacking(rig), bpy.ops.hoard.add_controls(), posing.lacking(rig)), (True, {"FINISHED"}, False), part)
+        if part == "Body|as Hips":   # (Blender puts hips that follow nothing any more on the floor)
+            high, posed = posed["Hips"].translation.z, an_avatars_pose(rig, own)
+            assert high < 0.1 < 0.9 < posed["Hips"].translation.z, (high, posed["Hips"].translation)
         still(rig, posed, f"{part}: in its pose")
         same([b.name for b in rig.data.bones if b.get(posing.PART) == part and b.name != gone], [], part)
+        every = [b[posing.PART] for b in rig.data.bones if posing.PART in b]
+        same(len(every), len(set(every)), f"{part}: one of each")
+        pose, limbs = rig.pose.bones, posing.kept(rig)
+        roll, ring = pose[importlib.import_module(f"{NAME}.stepping").feet(rig)["Left leg"]["roll"]], pose[limbs["Left arm"]["hold"]]
+        finger = importlib.import_module(f"{NAME}.gripping").hands(rig)["Left arm"]["fingers"]["Index"]["bones"][1]
+        for bone, what, now, goes in ((roll, "rotation_euler", (0.6, 0, 0), limbs["Left leg"]["bones"][2]), (ring, "location", (0, 0.2, 0.2), "Lower Arm_L"),
+                                      (ring, "location", (0, 0.2, 0.2), "Shoulder_L"), (ring, '["Fist"]', 1.0 - ring["Fist"], finger)):
+            was, before = bone.path_resolve(what), an_avatars_pose(rig, own)[goes]
+            was = was if what == '["Fist"]' else tuple(was)
+            for to in (now if what == '["Fist"]' else tuple(a + b for a, b in zip(was, now)), was):
+                if what == '["Fist"]':
+                    bone["Fist"] = to
+                else:
+                    setattr(bone, what, to)
+                rig.update_tag()
+                bpy.context.view_layer.update()
+                turned = an_avatars_pose(rig, own)[goes].to_quaternion().rotation_difference(before.to_quaternion()).angle
+                assert (turned > 0.02) == (to != was), f"{part}: {bone.name} moves {goes}"
         same((bpy.ops.hoard.remove_controls(), [b.name for b in rig.data.bones], [n for n in own if posing._hidden(rig, n)], [c.name for b in rig.pose.bones for c in b.constraints]), ({"FINISHED"}, own, [], []), part)
         still(rig, posed, f"{part}: without them")
         bpy.data.objects.remove(rig)

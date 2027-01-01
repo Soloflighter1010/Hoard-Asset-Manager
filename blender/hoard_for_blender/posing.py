@@ -319,9 +319,10 @@ def tails(rig, seen: tuple | None = None) -> dict[str, dict]:
 def lacking(rig, seen: tuple | None = None) -> bool:
     """Has it controls, but not all it could have? (It was given them by an older Hoard for Blender: those for its body and its tail came in 0.12,
     its chest's in 0.13, its hips', its head's and a limb's joined bones in 0.15, the circle on the floor and what takes a share in 0.16, and its
-    fingers', its feet's and what its shoulders do in 0.17.)"""
+    fingers', its feet's and what its shoulders do in 0.17.) Or you've deleted some of a limb's."""
     seen = seen or added(rig)
-    return KEPT in rig and bool(not body(rig, seen) and body_of(rig) or not tails(rig, seen) and tails_of(rig) or any(_incomplete(rig, seen).values()))
+    had, there = _read(str(rig.get(KEPT) or "{}")), kept(rig, seen)
+    return KEPT in rig and bool(any(limb in had and limb not in there for limb in limbs_of(rig)) or not body(rig, seen) and body_of(rig) or not tails(rig, seen) and tails_of(rig) or any(_incomplete(rig, seen).values()))
 
 
 def shares_of(bone) -> list[str]:
@@ -388,8 +389,8 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
 
 
 def _beside() -> tuple:
-    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's. Each has lacking(), add(), steady(), show()
-    and forget()."""
+    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's. Each has lacking(), add(), off(), steady(),
+    show() and forget()."""
     from . import gripping, shrugging, stepping   # (which have this one)
     return shrugging, gripping, stepping
 
@@ -482,6 +483,7 @@ def add(context, rig) -> int:
         rig.data = rig.data.copy()
     rig.data.pose_position = "POSE"
     context.view_layer.update()
+    _tidy(context, rig, limbs, whole, {bone for its in behind.values() for bone in its})
     forward, taken, new, sets, made = _forward(rig, every), {b.name for b in rig.data.bones}, [], {CONTROLS: [], WORKINGS: []}, {}
 
     def fresh(name: str) -> str:
@@ -557,6 +559,37 @@ def add(context, rig) -> int:
     rig.update_tag()
     context.view_layer.update()
     return len(made) + bool(parts or older) + len(behind)
+
+
+def _tidy(context, rig, limbs: dict, whole: dict, behind: set) -> None:
+    """Take away what's left of controls that you've deleted some of, and all that goes with them, before their limbs, body or tail get new ones. The
+    avatar stays in its pose. limbs: limbs_of()'s, of those. whole: body_of()'s, if it's that. behind: the tails' own bones, if it's those."""
+    (found, _), pose = added(rig), rig.pose.bones
+    those = {whose for whose in found if whose in limbs or whole and whose in (BODY, HEAD) or behind and whose.startswith(TAIL)}
+    if not those:
+        return
+    stand = {bone.name: bone.matrix.copy() for bone in pose if any(c.influence > 0 and c.subtarget in rig.data.bones for c in _followed(bone))}   # (one that
+    #   follows nothing any more is where the avatar itself is, which is no pose to keep)
+    shoulders = [control for part, (control, *_) in body(rig).get("parts", {}).items() if part.endswith("Shoulder")]   # (they go with their hands)
+    gone = {bone for whose in those for bone in found[whose].values()}
+    left = [bone.name for bone in rig.data.bones if PART in bone and bone.name not in gone and bone.parent and bone.parent.name in gone]   # (a ring on the circle)
+    were = {name: pose[name].matrix.copy() for name in (*shoulders, *left)}
+    for one in _beside():
+        one.off(context, rig, limbs)
+    if whole:
+        _beside()[0].off(context, rig, LIMBS)   # (every shoulder is on the body)
+    _clear(context, rig, lambda whose, part: whose in those)
+    pose = rig.pose.bones   # (by their names: those from before may be gone)
+    for bone in [pose[name] for name in {*behind, *whole.values(), *(name for its in limbs.values() for name in its)}]:
+        for c in [c for c in _followed(bone) if c.subtarget not in rig.data.bones]:
+            c.driver_remove("influence")
+            bone.constraints.remove(c)
+            _hide(rig, bone.name, False)
+    context.view_layer.update()
+    for name in [name for name in were if name in pose]:
+        pose[name].matrix = were[name]
+        context.view_layer.update()
+    _turned(context, [(pose[name], there) for name, there in stand.items() if not _followed(pose[name])], moved={whole.get("Hips")})
 
 
 def _behind(rig, bones: list, forward: Vector, fresh, new: list, joined: set) -> dict:
@@ -1440,9 +1473,9 @@ def remove(context, rig) -> None:
     stand = [(bone, bone.matrix.copy()) for bone in held if any(c.influence > 0 for c in _followed(bone))]
     moved = {bone.name for bone, _ in stand if any(c.type == "COPY_LOCATION" for c in _followed(bone))}
     added, own = _added(rig)
-    for bone in rig.data.bones:   # (whatever of its controls you've deleted since)
-        if bone.get(HID) and bone.name in own:
-            _hide(rig, own[bone.name], False)
+    for name, its in own.items():   # (whatever of its controls you've deleted since)
+        if name not in rig.data.bones or rig.data.bones[name].get(HID):
+            _hide(rig, its, False)
     for bone in held:
         for c in _followed(bone):
             c.driver_remove("influence")

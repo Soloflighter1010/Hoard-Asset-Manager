@@ -175,6 +175,11 @@ def add(context, rig) -> None:
         show(rig, limb)
 
 
+def off(context, rig, limbs) -> None:
+    """Take away all of this on these legs, whose own controls are about to go."""
+    posing._clear(context, rig, lambda whose, part: whose in {_whose(limb) for limb in limbs if limb.endswith("leg")})
+
+
 def _forth(lies: Matrix) -> Matrix:
     """The same place, its Y the other way: along the foot, as its toes point."""
     return lies @ Matrix.Rotation(radians(180), 4, "X")
