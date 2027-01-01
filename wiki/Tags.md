@@ -11,7 +11,7 @@ tagged in the other. Filter by any tag from the sidebar; filters combine.
 
 - **One item:** open it, then type a tag under **Tags**, or click a suggestion to add it. Remove a tag with the
   **×** next to it. A tag you add applies to every copy of that product you own on other stores.
-- **Its creator's tags** (5.2.0): on Booth and itch.io, the tags a creator gave a product on its store's
+- **Its creator's tags**: on Booth and itch.io, the tags a creator gave a product on its store's
   page show in its details, under its suggestions: click one to make it your tag on it. They're among the suggested
   tags beside the grid too, to filter by, and the search finds them (`tag:`). They never change your own tags.
   Hoard reads a few products' pages each time it reads a store, until each one has been read once; turn it off in
@@ -38,12 +38,12 @@ tagged in the other. Filter by any tag from the sidebar; filters combine.
 ## Product types
 
 What a product is (**Avatar**, **Clothing**, **Accessory**, **Hair**, **Texture**, **Shader**, **Gimmick**,
-**Script**, **Tool**, **Animation**, **World** or **Other**) is a field of its own, not a tag (5.2.0). Hoard guesses
+**Script**, **Tool**, **Animation**, **World** or **Other**) is a field of its own, not a tag. Hoard guesses
 it from the product's name and its creator's tags on its store. Set it yourself in a product's details, under
 **Product type**; **Let Hoard guess** goes back. Filter by it with **Product type** beside the grid, or search for
 `type:avatar`. [Mix and match](Sets#mix-and-match) picks by it. Your tags stay for your own words.
 
-Tags no longer have kinds of their own. From 5.0 a tag could say what it was about (**Avatar**, **Clothing**...);
+Tags no longer have kinds of their own. A tag could say what it was about (**Avatar**, **Clothing**...);
 the first time Hoard starts after that changed, each kind you gave a tag became the product type of the products that
 had the tag (by hand, or by its matched word), wherever you hadn't set one yourself, so nothing you set is lost.
 

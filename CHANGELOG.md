@@ -28,6 +28,8 @@
 - **Leave them where they are** comes first now, and **Copy them into Hoard** second. Hoard still remembers what you chose
   last time.
 - Dropping a folder on Hoard's window opens the same window, with that folder in it.
+- **Help opens the guides on Hoard's website**, in the language Hoard is in. They were a few very long pages. Each subject has
+  a short page of its own now, with a menu beside it and a search.
 - **Searches don't mind accents.** "cafe" finds "Café", and "configuracoes" finds "Configurações", in your products,
   projects and settings.
 - **The privacy policy says what the website keeps in your browser**: a few of your choices there, such as a theme you made

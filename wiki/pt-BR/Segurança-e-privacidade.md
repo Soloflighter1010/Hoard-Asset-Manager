@@ -1,4 +1,4 @@
-<!-- Translated from Security-and-Privacy (English f4a1a37759b8). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Security-and-Privacy (English 1d0c1edada01). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Security-and-Privacy">English</a> · <a href="セキュリティとプライバシー">日本語</a> · <a href="보안과-개인정보">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Em palavras simples, isto é o que protege você. Os detalhes técnicos estão em
@@ -51,7 +51,7 @@ Em palavras simples, isto é o que protege você. Os detalhes técnicos estão e
   você desligue isso), a página de um produto em uma loja quando você adiciona um produto a um conjunto ou lista de desejos pelo link (como qualquer pessoa a vê, sem o seu login), um site de fotos quando você adiciona uma
   [foto](Conjuntos#fotos) de um conjunto pela página dela lá, e o servidor de compartilhamento do Hoard quando você cria ou abre um [link curto](Conjuntos#links-curtos) de um conjunto, que ele não consegue ler: o conjunto é trancado antes
   no seu computador. O criador de temas do site também fala com ele, só quando você copia um link para o seu tema ou abre um (6.0), e o tema é trancado antes na página, do mesmo jeito.
-- **As notificações pelo Apprise só vão para onde você diz** (5.2.0, desligadas até você adicionar um endereço em Configurações). O Hoard envia as notícias que você marca aos serviços cujos endereços você deu, diretamente (ao seu
+- **As notificações pelo Apprise só vão para onde você diz** (desligadas até você adicionar um endereço em Configurações). O Hoard envia as notícias que você marca aos serviços cujos endereços você deu, diretamente (ao seu
   próprio ntfy na sua rede também). Os endereços levam os tokens desses serviços, então são guardados como as chaves de API: o Windows os criptografa com a sua conta, o macOS os guarda nas suas Chaves, o Linux no seu
   chaveiro. As notícias sobre a sua biblioteca dizem quantos (3 produtos novos, uma tarefa pronta), nunca o nome de um produto. Uma queda de preço nas suas listas de desejos diz o nome do produto, com os preços, a imagem e o link da
   loja, a não ser que você marque **Só quantidades**, que envia apenas quantos.

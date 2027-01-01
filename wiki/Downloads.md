@@ -1,18 +1,18 @@
 Hoard keeps local copies of what you own on Booth, Gumroad and itch.io, and keeps them up to date when creators
-update their files. Payhip is listed, not downloaded: see [Payhip](#payhip). From 5.2.1 Hoard no longer reaches
+update their files. Payhip is listed, not downloaded: see [Payhip](#payhip). Hoard no longer reaches
 Jinxxy: your downloads from it stay, and you add new ones by hand (see [Jinxxy](Stores#jinxxy)).
 
 ## Downloading
 
 - **Sync** (top right in the Library) reads what you own from each store you use, then downloads anything new,
-  as one job. It says what it does, and on which stores, and starts when you choose **Start** (5.2.0).
+  as one job. It says what it does, and on which stores, and starts when you choose **Start**.
 - **The routine check** (in **Settings**: off unless you choose every 6 or 12 hours, once a day, once a week or
   once a month) runs by itself while Hoard is open: it reads your stores, checks your downloads (see [Checking
   your downloads](#checking-your-downloads)) and checks for updates. It downloads nothing itself: when it found
   something new or updated, both pages say so, with **Choose what to download** (the list **Download new** shows)
   and **Not now**. It leaves Payhip out (Payhip needs you there for its bot check), waits for any other job to
   finish, and when you're offline it tries again 15 minutes later instead of marking your stores as unreachable.
-  Hoard doesn't run it while it's closed. From 3.1, with Hoard in the background, a notification from your system
+  Hoard doesn't run it while it's closed. With Hoard in the background, a notification from your system
   says how many new products and updates it found (never their names): once, and again only when it finds more.
   Turn that off in [Settings](Settings).
 - **Your tasks go first.** Start something while the routine check runs and the check stops safely to make way;
@@ -23,7 +23,7 @@ Jinxxy: your downloads from it stay, and you add new ones by hand (see [Jinxxy](
   what's in your library with nothing on disk yet, and the updates the last check found. Untick anything you
   don't want this time; left all ticked, it downloads everything new as before. Where Hoard knows a product's
   files before downloading (an update's new and changed files, and a Booth product's files), **Choose files**
-  under it lists them to untick one by one; what you leave out is listed as skipped, and Hoard remembers it (5.2.0):
+  under it lists them to untick one by one; what you leave out is listed as skipped, and Hoard remembers it:
   it's left out of that product's downloads from then on, Sync and the routine check included, and comes unticked
   in this list, to tick again whenever you like. Files your rules leave out (**Files to leave out**, in
   [Settings](Settings): PSDs, say, or files named with Quest) come unticked too. **Always skip** leaves a product
@@ -44,16 +44,16 @@ yours.
 ### Which files to save
 
 Before one product downloads (**Download** in its details, **Update** in Downloads), Hoard asks **What files do
-you want to save?** (5.2.0). It says what the product contains, such as "2 Unity packages, 1 Substance Painter
+you want to save?**. It says what the product contains, such as "2 Unity packages, 1 Substance Painter
 project, and 3 compressed files", then:
 
-- Its files, listed by kind and all ticked (5.2.0 beta 11: open from the start, so you see what you can choose), to
+- Its files, listed by kind and all ticked (open from the start, so you see what you can choose), to
   untick what you don't want this time; **Download these** gets the rest.
 - **Download everything** gets all of it.
 
 Where the store doesn't list a product's files before downloading (Gumroad and itch.io, and Booth when
 your library list doesn't have them), Hoard looks at its download page first, as a short task of its own (**See
-what's in it** in Tasks). Nothing is downloaded. From 5.2.0 beta 11 you can download once its whole list is in, so
+what's in it** in Tasks). Nothing is downloaded. You can download once its whole list is in, so
 you choose from all of it. When that task waits its turn behind another (a download that's running), **Download
 everything** works meanwhile and waits its turn too.
 
@@ -64,8 +64,8 @@ a downloaded product's details in Downloads, lists only the files it has that ar
 same way. To download straight away instead, turn off **Ask which files to save, before a product downloads** in
 [Settings](Settings): what your rules and earlier choices leave out still stays out.
 
-A check for updates doesn't list a file you've left out (5.2.0), new on the store or changed: **Update** wouldn't
-download it either. From 5.2.0, a downloaded product's details in Downloads also have **Delete** beside each of its
+A check for updates doesn't list a file you've left out, new on the store or changed: **Update** wouldn't
+download it either. A downloaded product's details in Downloads also have **Delete** beside each of its
 files, to delete just that one (after you confirm; its previous versions go with it) while the rest stays
 downloaded. It's left out of the product from then on, as if you'd unticked it, so Sync doesn't bring it back. The
 details list it under **Left out**, with the others you left out, each with **Download** to get just it again.
@@ -81,7 +81,7 @@ couldn't be downloaded, **Failed** or **Stopped**), how long it took, any proble
 that can't read any of your stores (offline, say, or signed out of them all) fails and says which, without trying
 to download. A store that stops answering partway through (your connection drops, or the store goes down) is
 stopped once three of its downloads in a row have failed and Hoard can't reach it: the sync says so at the top of its
-problems and goes on to your other stores, what came before is kept, and the next sync tries the rest. While a download runs, its panel tucks itself away after 10 seconds (5.2.0 beta 11), so **Stop** isn't
+problems and goes on to your other stores, what came before is kept, and the next sync tries the rest. While a download runs, its panel tucks itself away after 10 seconds, so **Stop** isn't
 always under your hand: what's downloading stays in the bar, and choosing it there brings the panel back. The panel
 closes by itself a few seconds after a job that went well; one with problems comes back, and stays until you close
 it. Take a
@@ -91,7 +91,7 @@ sign-in window or the browser download straight away, and keeps what finished. W
 kept between runs (the last 60), in `tasks.json`. While your hidden library is locked, hidden products' names are
 left out of it.
 
-**Tasks side by side** (5.2.0 beta 11). A small task runs beside what's running when they don't use the same
+**Tasks side by side**. A small task runs beside what's running when they don't use the same
 thing: reading a product's list of files, adding to Local (and rescanning or taking out), bringing in from KonoAsset,
 deleting downloaded files and checking downloads. Each shows in Tasks with its own progress, **Stop** and **Force
 stop**. Two that use the same thing still take turns: a product's files are read beside a download from another
@@ -131,6 +131,8 @@ turn, asks what to do:
   and Hoard closes as soon as it has.
 - **Minimize, and keep working** (in Hoard's own window): the window goes to the taskbar and Hoard carries on.
 - **Close now:** Hoard closes at once, ending any store browser it has open. Use it if stopping takes too long.
+
+### While it works
 
 While a file downloads, the download panel and Tasks show a progress bar with how much has come in, how fast,
 and how long is left (for a file coming through the browser, how much and how fast: the browser doesn't say how
@@ -219,9 +221,9 @@ selection bar (or right-click) makes a set of them or adds them to one; a produc
 
 ### Previous versions
 
-From 4.0, when an update replaces a file (the same name, new contents), the old one is kept: it goes to
+When an update replaces a file (the same name, new contents), the old one is kept: it goes to
 `_Previous versions/<date and time>/` beside it, in the product's own folder (or the subfolder of it the file is in,
-as some Gumroad products have; from 4.2.0 these are listed too). A product's details in Downloads list them under
+as some Gumroad products have; these are listed too). A product's details in Downloads list them under
 **Previous versions**, with when each was replaced and **Restore**, which puts it back as the current file and keeps
 the one it replaces there in turn, so you can change your mind. Hoard keeps the last one of each file unless you
 choose otherwise in [Settings](Settings) (**Previous versions**: none, or the last 1, 2, 3 or 5); older ones are
@@ -233,15 +235,14 @@ along.
 
 **Check for updates** (in Downloads, under **Asset updates** on the left) reads your stores the way a download
 would, but downloads nothing. It lists each thing you've downloaded that has newer files on its store: files
-the creator **added** since you downloaded it, and files they **changed**. They show in the **Asset updates** view (so named from
-5.2.0 beta 4, apart from **Hoard updates**, which are new versions of Hoard itself),
+the creator **added** since you downloaded it, and files they **changed**. They show in the **Asset updates** view (apart from **Hoard updates**, which are new versions of Hoard itself),
 and with an **Update** badge on the card. Choose **Update all** there, or open one and choose **Update** to
 download just that one. Each item's details also have **Check for updates**, to check only it. In the Library,
 an item with updates says **Update available**, with a link to it in Downloads.
 
 What counts as changed depends on what each store shows: a new file, size or file link on Booth and Gumroad,
 itch.io's checksum (or else the name, size and date it shows). A file you deleted from your computer isn't counted as an update; **Download new** fetches it again. Payhip isn't
-checked, because Hoard doesn't download from it, and nor is Jinxxy, which Hoard no longer reaches (5.2.1).
+checked, because Hoard doesn't download from it, and nor is Jinxxy, which Hoard no longer reaches.
 
 ## Resuming
 
@@ -264,65 +265,13 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
 - **Search** matches names, creators, tags and file names, with the Library's prefixes (`type:zip` is a kind of
   file here: see [Finding things](Library#finding-things)). Filter by store, creator, tag or **File types**, and
   sort by name, creator, store, **Recently added** or **Largest first**. The sort you choose is the Library's too, and Hoard
-  remembers it next time it starts (5.0); **Largest first** is only here, so the Library sorts by name meanwhile.
+  remembers it next time it starts; **Largest first** is only here, so the Library sorts by name meanwhile.
 - Open a product to see its files, sizes and folder. **Open folder** opens it in Explorer (or Finder), **Show in
   folder** shows one file there, and **Copy path** copies the folder's location.
 - A file that's been moved or deleted since it was downloaded shows as missing. **Rescan** (in the **Menu**) checks the
   folder again, say after you've tidied it yourself. A product with something wrong (files missing or changed, a
   download that didn't finish, a Local folder that's gone) has a mark on its tile, and the **Problems** view
-  (5.2, while there are any) lists them: see [Something wrong with a product](Library#something-wrong-with-a-product).
-- **Look inside** (from 4.0, beside each `.unitypackage` and `.zip`) shows what it holds without importing
-  anything, and takes nothing out until you choose **Extract** (below). A Unity package's files are listed in their folders (each opens as you choose it), with
-  their sizes and the preview pictures Unity keeps inside the package; **Search in it** finds a file wherever it
-  is. A `.zip` lists its files, and what each Unity package in it holds. One locked with a password says so (the
-  store page usually gives the password), and one that isn't what its name says, or is damaged, says that. Hoard
-  keeps what it read (in its `cache` folder) for the 40 files you looked inside most recently, so a second look
-  is instant: up to 64 MB of preview pictures for one file (past that, the rest show their kind), and 512 MB in all.
-- **Pictures of its images** (6.0 beta 10, in **Look inside**). An image Unity left no picture of has one too: Hoard makes
-  it as you scroll to it, from the `.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.tga` and `.psd` files in a package or loose in a `.zip`.
-  Press any picture to see it larger. Hoard keeps the small copies with the rest of what it read, and leaves out an image over
-  48 MB or 72 million pixels.
-- **What's in a prefab** (6.0 beta 10, in **Look inside**). **What's in it**, beside a `.prefab`, lists its parts as you'd see
-  them in Unity: each thing you can see, what it's in, the model it's from, its materials with a picture of each, and whether it's
-  **Hidden** at first. Hoard works that out as the avatar does, from the prefabs inside it, its animators, and VRCFury's and
-  Modular Avatar's toggles. It also says what the prefab uses that isn't in the download, such as the avatar an outfit is for.
-  To see it in 3D, [Hoard for Blender](Hoard-for-Blender#prefabs) imports it.
-- **Code in it** (5.2.0 beta 5, in **Look inside**). Unity compiles and loads a package's scripts (`.cs`, and old
-  `.js`) and its DLLs and other plugins (`.dll`, `.so`, `.dylib`, `.bundle`) as soon as they're imported, so Look
-  inside says what code a package holds, above its files: how many of each, how many run in the editor (in an
-  `Editor` folder, under an editor-only assembly definition, or a plugin whose import settings load it there), which
-  are from a tool Hoard knows by its GUIDs (lilToon, Poiyomi Toon, Modular Avatar, VRCFury, NDMF, Avatar Optimizer,
-  the VRChat SDK), so the rest stands out, and where the rest goes. Each is marked in the list (**Script** or
-  **DLL**, and **Editor**), and **Only code** lists just them. A package with none says "No scripts or DLLs". In a
-  `.zip`, the same for each package in it, and for scripts and DLLs loose in it. A file with code has a **Code** mark
-  in its product's details, saying what when you point at it, once Hoard has read it in the background (as it does
-  for what it needs). It's information, not a verdict: Hoard doesn't judge whether a package is safe, and sends nothing
-  anywhere to be checked. Most code is what a product needs (lilToon's, Modular Avatar's); it's worth knowing what's
-  there before importing, from any creator.
-- **Extract** (from 5.1.1, in **Look inside**) takes files out. Tick the files and folders you want (a folder brings
-  everything in it, and searching lets you tick what it finds), then **Extract the N chosen files**, or **Extract
-  everything**. Hoard writes them into a new folder named after the product and the package, in **Extracted** in your folder for
-  editable copies (**Hoard Edits** beside your downloads folder, or the one `edits_root` names), and opens it. A Unity
-  package's files go where their paths say (`Assets/...`); tick **With Unity's .meta files** to have each one's
-  `.meta` beside it, a folder's too, under the name Unity looks for even when a file was renamed " (2)" for a name
-  already taken (from 5.1.2). A material (`.mat`) brings the
-  images it uses, wherever they are in the package, unless you untick **With the images their materials use** (6.0 beta 10); beside
-  it, Hoard says how many more files that is, and whether some of them aren't in the download. A zip's files go where their names say, and the files from a Unity package in a zip
-  go in a folder named after that package, where it is in the zip, so two of the same name stay apart. Nothing is
-  written outside that folder, whatever a package's paths say, nothing already there is written over, a name no
-  system allows is changed to one that works, and files get the permissions any new file does. Hoard checks
-  there's room first, and stops if the disk fills. A file it can't write (a path too long for your system, or a
-  file of the same name where a folder should go), one a zip locks with a password, and one whose path leads
-  outside the folder are left out, and Hoard says which and why; the rest still come out.
-- **What it needs** (from 4.0, in a product's details) lists what its packages use that isn't in them: tools such
-  as lilToon, Poiyomi Toon (with the version its materials were made with), Modular Avatar, VRCFury, NDMF, Avatar
-  Optimizer and the VRChat SDK, each with **Get it** (its own website); and whether it also uses files from other
-  products (often a base avatar or a paid shader). Hoard works it out by reading each package once, in the background
-  while nothing else is running, and again only when it changes: Unity names everything an asset uses by an ID, so
-  the IDs a package's materials and prefabs name, less its own, are what it needs from elsewhere. Hoard knows the
-  tools' IDs from their own published releases. (4.0.0 to 4.0.2 also named which of your other products those files
-  are in; from 4.0.3 they aren't named, as creators share and reuse files too often to tell a real need from noise.)
-  Hoard for Unity uses the same list to warn you before importing.
+  (while there are any) lists them: see [Something wrong with a product](Library#something-wrong-with-a-product).
 
 ![A downloaded product's details, with its files](https://hoard.furryup.link/img/docs/downloads-details-en.webp)
 
@@ -332,6 +281,16 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
 4. **Check for updates** for this product alone.
 5. **Download more of it...**: the files you left out.
 
+## Look inside
+
+**Look inside** (beside each `.unitypackage` and `.zip`) shows what it holds without importing
+anything, and takes nothing out until you choose **Extract** (below). A Unity package's files are listed in their folders (each opens as you choose it), with
+their sizes and the preview pictures Unity keeps inside the package; **Search in it** finds a file wherever it
+is. A `.zip` lists its files, and what each Unity package in it holds. One locked with a password says so (the
+store page usually gives the password), and one that isn't what its name says, or is damaged, says that. Hoard
+keeps what it read (in its `cache` folder) for the 40 files you looked inside most recently, so a second look
+is instant: up to 64 MB of preview pictures for one file (past that, the rest show their kind), and 512 MB in all.
+
 ![Look inside, open on a package of textures](https://hoard.furryup.link/img/docs/look-inside-en.webp)
 
 1. Search in the package.
@@ -339,7 +298,66 @@ ETag, date and size, in `.part-info`), and only resumes when the store says it's
 3. Extract the ones you ticked.
 4. Or **Extract everything**.
 
-### Checking your downloads
+### Pictures of its images
+
+An image Unity left no picture of has one too: Hoard makes
+it as you scroll to it, from the `.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.tga` and `.psd` files in a package or loose in a `.zip`.
+Press any picture to see it larger. Hoard keeps the small copies with the rest of what it read, and leaves out an image over
+48 MB or 72 million pixels.
+
+### What's in a prefab
+
+**What's in it**, beside a `.prefab`, lists its parts as you'd see
+them in Unity: each thing you can see, what it's in, the model it's from, its materials with a picture of each, and whether it's
+**Hidden** at first. Hoard works that out as the avatar does, from the prefabs inside it, its animators, and VRCFury's and
+Modular Avatar's toggles. It also says what the prefab uses that isn't in the download, such as the avatar an outfit is for.
+To see it in 3D, [Hoard for Blender](Hoard-for-Blender-Guide#prefabs) imports it.
+
+### Code in it
+
+Unity compiles and loads a package's scripts (`.cs`, and old
+`.js`) and its DLLs and other plugins (`.dll`, `.so`, `.dylib`, `.bundle`) as soon as they're imported, so Look
+inside says what code a package holds, above its files: how many of each, how many run in the editor (in an
+`Editor` folder, under an editor-only assembly definition, or a plugin whose import settings load it there), which
+are from a tool Hoard knows by its GUIDs (lilToon, Poiyomi Toon, Modular Avatar, VRCFury, NDMF, Avatar Optimizer,
+the VRChat SDK), so the rest stands out, and where the rest goes. Each is marked in the list (**Script** or
+**DLL**, and **Editor**), and **Only code** lists just them. A package with none says "No scripts or DLLs". In a
+`.zip`, the same for each package in it, and for scripts and DLLs loose in it. A file with code has a **Code** mark
+in its product's details, saying what when you point at it, once Hoard has read it in the background (as it does
+for what it needs). It's information, not a verdict: Hoard doesn't judge whether a package is safe, and sends nothing
+anywhere to be checked. Most code is what a product needs (lilToon's, Modular Avatar's); it's worth knowing what's
+there before importing, from any creator.
+
+### Taking files out
+
+**Extract** (in **Look inside**) takes files out. Tick the files and folders you want (a folder brings
+everything in it, and searching lets you tick what it finds), then **Extract the N chosen files**, or **Extract
+everything**. Hoard writes them into a new folder named after the product and the package, in **Extracted** in your folder for
+editable copies (**Hoard Edits** beside your downloads folder, or the one `edits_root` names), and opens it. A Unity
+package's files go where their paths say (`Assets/...`); tick **With Unity's .meta files** to have each one's
+`.meta` beside it, a folder's too, under the name Unity looks for even when a file was renamed " (2)" for a name
+already taken. A material (`.mat`) brings the
+images it uses, wherever they are in the package, unless you untick **With the images their materials use** (6.0 beta 10); beside
+it, Hoard says how many more files that is, and whether some of them aren't in the download. A zip's files go where their names say, and the files from a Unity package in a zip
+go in a folder named after that package, where it is in the zip, so two of the same name stay apart. Nothing is
+written outside that folder, whatever a package's paths say, nothing already there is written over, a name no
+system allows is changed to one that works, and files get the permissions any new file does. Hoard checks
+there's room first, and stops if the disk fills. A file it can't write (a path too long for your system, or a
+file of the same name where a folder should go), one a zip locks with a password, and one whose path leads
+outside the folder are left out, and Hoard says which and why; the rest still come out.
+
+## What it needs
+
+**What it needs** (in a product's details) lists what its packages use that isn't in them: tools such
+as lilToon, Poiyomi Toon (with the version its materials were made with), Modular Avatar, VRCFury, NDMF, Avatar
+Optimizer and the VRChat SDK, each with **Get it** (its own website); and whether it also uses files from other
+products (often a base avatar or a paid shader). Hoard works it out by reading each package once, in the background
+while nothing else is running, and again only when it changes: Unity names everything an asset uses by an ID, so
+the IDs a package's materials and prefabs name, less its own, are what it needs from elsewhere. Hoard knows the
+tools' IDs from their own published releases.
+Hoard for Unity uses the same list to warn you before importing.
+
+## Checking your downloads
 
 When you choose **Check now**, and as part of the routine check if you've turned it on in Settings, Hoard checks
 that your downloads are as it downloaded them: every file there, the size it was downloaded at, and unchanged
@@ -348,7 +366,7 @@ size or modified time changed, so they're quick. A file downloaded since the las
 next one: it was checked as it came in. It also checks the seal on Hoard's own records.
 
 The Downloads sidebar says when it last checked and what it found, with **Check now**. When it found files changed
-or missing, **See what it found** (5.2.0) lists them by product, each with what you can do about it:
+or missing, **See what it found** lists them by product, each with what you can do about it:
 
 - **Download again** gets it again as the store has it. A changed file is first moved to the product's
   `_Previous versions` folder, so nothing of yours is lost. Several at once go as one task.
@@ -362,13 +380,13 @@ Products you've removed aren't checked: their files are yours to keep or delete.
 sync, so Tasks lists it too, with its log. A file that changed may be your own edit; see the next section for
 editing safely.
 
-### Disk space
+## Disk space
 
-**Disk space** (beside Downloads, Updates and the rest; from 3.1) lists every download biggest first, with how much
+**Disk space** (beside Downloads, Updates and the rest) lists every download biggest first, with how much
 it takes, and how much they take in all. You can sort it another way there too. That sort is Disk space's own: the
 sort you chose for the rest of Downloads stays as it was.
 
-**At a glance** (from 5.3), above the downloads, counts the same downloads in four ways. Its totals are those of the
+**At a glance**, above the downloads, counts the same downloads in four ways. Its totals are those of the
 downloads below it.
 
 - **What takes the room:** the biggest kinds of file, stores or creators, as bars, biggest first. Choose which with the
@@ -397,7 +415,7 @@ Ways to narrow the downloads down:
   This uses the fingerprints [Checking your downloads](#checking-your-downloads) keeps, so it reads nothing
   itself: a file the check hasn't fingerprinted yet, or that changed since, isn't compared, and the view says how
   many there are, with **Check now**.
-- **From more than one store** (from 4.1): products you have from several stores, each downloaded (copies of one
+- **From more than one store**: products you have from several stores, each downloaded (copies of one
   product, as Hoard stacks them: the same name by the same creator, or the same picture). Choose which store's copy
   each keeps, one by one or for all at once (**Keep the copy from** a store, **In every one**), then **Remove**: the
   other copies leave your library, so a sync doesn't download them again, and their downloaded files are deleted
@@ -408,7 +426,7 @@ Ways to narrow the downloads down:
   it would take that with it.
 - **Not in any Unity project:** downloads none of your projects use, as Hoard for Unity reports them (see
   [Projects](Hoard-for-Unity#projects-in-hoard)).
-- **Archived** (from 5.3): downloads of what you archived in the Library. Their files are still on disk.
+- **Archived**: downloads of what you archived in the Library. Their files are still on disk.
 
 Choose several (tick their boxes, Ctrl- or Shift-click, or **Select** on a touch screen), then use the selection
 bar or right-click: **Tags**, **Sets**, **Projects** (put them in a Unity project, or start a new one with them: see
@@ -418,12 +436,12 @@ stays, and what's in your library can be downloaded again). For your own in Loca
 too: see [Your Own Packages](Your-Own-Packages). Those work in every view, not just this one. Your own folders listed
 in Local where they are aren't counted: they aren't Hoard's to free.
 
-### Changing a download: make an editable copy
+## Changing a download: make an editable copy
 
 Hoard keeps the downloads folder as the stores sent it: a sync replaces a file there that was changed, so edits
 made there are lost. To change a texture or anything else, open the product and choose **Make an editable copy**.
 Hoard copies its files into a folder of their own, in **Hoard Edits** beside your downloads folder (or the folder
-`edits_root` names in `config.json`). From 5.2 the copy is added to **Local**, listed where it is, as
+`edits_root` names in `config.json`). The copy is added to **Local**, listed where it is, as
 "<name> (editable copy)", and its details open there; before, Hoard opened the folder. A read-me there says what it is.
 
 - Hoard never checks, updates or replaces the copy, and each copy is a new folder (`Rusk (2)` beside an earlier

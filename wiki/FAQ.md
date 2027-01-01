@@ -39,7 +39,7 @@ where you download the files yourself from each product's download page. See [St
 
 ## What about Jinxxy?
 
-From 5.2.1, Hoard no longer reaches Jinxxy: Jinxxy doesn't allow apps to sign in to, read or download from its
+Hoard no longer reaches Jinxxy: Jinxxy doesn't allow apps to sign in to, read or download from its
 customers' accounts. What you have from Jinxxy stays in your library, and you add new purchases by hand: download
 them on Jinxxy in your own browser, then add their files to Local. See [Jinxxy](Stores#jinxxy).
 
@@ -94,7 +94,7 @@ Hoard: see [Using Hoard on other devices](Using-Hoard-on-Other-Devices).
 When you ask it to. In **Settings**, **Hoard updates**: **Check now** asks GitHub whether there's a newer version, and
 in the installed Windows app **Update to** downloads it, checks it, closes Hoard, installs it and opens Hoard
 again. With **Check for updates automatically** on, Hoard checks in the background each time it starts and once a
-day while it's open, and shows **Update to** at the top of the page, beside Hoard's version, when there's a new version. From 5.1 it's on
+day while it's open, and shows **Update to** at the top of the page, beside Hoard's version, when there's a new version. It's on
 to begin with in a new Hoard (one you had before keeps your choice). See
 [Installing Hoard](Installing-Hoard#updating).
 

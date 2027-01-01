@@ -9,6 +9,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -110,18 +111,39 @@ class ThePages(IsolatedTestCase):
         self.assertEqual(to("trust.html"), "pt-br/trust.html")
         self.assertEqual(to("./#download"), "pt-br/#download")
         self.assertEqual(to("demo/downloads#store=Local"), "demo/pt-br/downloads#store=Local")
-        self.assertEqual(to("docs/Stores.html#jinxxy"), "docs/pt-br/Stores.html#jinxxy")
-        self.assertEqual(to("docs/Installing-Hoard.html#moving-to-the-new-hoard"),
-                         "docs/pt-br/Installing-Hoard.html#como-passar-para-o-novo-hoard")
+        self.assertEqual(to("docs/store-jinxxy.html"), "docs/pt-br/store-jinxxy.html")
+        self.assertEqual(to("docs/moving-to-the-new-hoard.html#coming-from-hoard-1x"),
+                         "docs/pt-br/moving-to-the-new-hoard.html#quem-vem-do-hoard-1x")
         self.assertEqual(to("changelog.html"), "changelog.html" if "changelog.html" not in site_translations.pages() else "pt-br/changelog.html")
         self.assertEqual(to("docs/Development.html"), "docs/Development.html", "only in English")
         with self.assertRaises(ValueError):
-            to("docs/Stores.html#no-such-heading")
+            to("docs/store-jinxxy.html#no-such-heading")
         for lang, folder in LANGS.items():
             page = translated("index.html", lang)
             self.assertIn('href="../styles.css"', page)
             self.assertNotRegex(page, rf'<a [^>]*href="(?:\.\./)*docs/(?!{folder}|Development|Releasing)', f"{lang}: every docs link is to the docs in it")
             self.assertEqual(site_translations.in_language("trust.html", lang), f"{folder}trust.html")
+
+    def test_hoards_own_links_to_the_website_are_in_its_language(self):
+        """Help, the theme builder and the rest open on the website in the language Hoard is in, and each of those pages is
+        there in every language."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs Node.js")
+        web = REPO / "hoard" / "web"
+        links = re.findall(r'href="https://hoard\.furryup\.link/([^"#]*)', (web / "library.html").read_text("utf-8"))
+        self.assertIn("docs/", links)
+        self.assertIn("theme-builder.html", links)
+        code = re.search(r"^const SITE = .*?^}$", (web / "shared.js").read_text("utf-8"), re.S | re.M).group(0)
+        script = ('const document = { documentElement: { lang: "en" } };\n' + code +
+                  f"\nconst out = {{}};\nfor (const l of {json.dumps(['en', *LANGS])}) out[l] = {json.dumps(links)}.map(p => sitePage(SITE + p, l));\n"
+                  'console.log(JSON.stringify([out, sitePage("https://example.com/docs/", "ja")]));')
+        out, other = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(other, "https://example.com/docs/", "another site's address stays")
+        self.assertEqual(out["en"], [f"https://hoard.furryup.link/{link}" for link in links])
+        for lang, folder in LANGS.items():
+            for link, to in zip(links, out[lang]):
+                self.assertEqual(to, "https://hoard.furryup.link/" + site_translations.in_language(link, lang))
 
     def test_its_pictures_are_in_the_language(self):
         """The screenshots of Hoard are of it in the page's language, at every size the page asks for, and so is the card a

@@ -4,7 +4,7 @@ The **Library** shows everything you own on the stores you use, whether or not y
 The bar at the top has the pages beside the logo (**Library**, **Downloads**, **Local**, **Sets and Wishlists**,
 **Tasks**, **Projects**), then the search, then Hoard's own links before **Menu** and **Sync**: its version,
 **GitHub**, **Discord**, **Hoard updates** (new versions of Hoard itself; your assets' updates are **Asset updates**,
-in Downloads) and **Report a problem**. In a window without room for them, they're in the **Menu** (5.2.0 beta 4).
+in Downloads) and **Report a problem**. In a window without room for them, they're in the **Menu**.
 **Privacy**, **Terms** and **Made with AI** stay at the bottom of the page.
 
 ![The Library, with its parts numbered](https://hoard.furryup.link/img/docs/library-en.webp)
@@ -16,7 +16,7 @@ in Downloads) and **Report a problem**. In a window without room for them, they'
 5. How it's sorted, and **Stack copies**, which shows copies of the same product as one tile.
 6. **Sync** reads your stores, then downloads what's new.
 
-The logo is the Heap (5.2.0 beta 4): a box for each store you use, in its colour, the Projects box with a small cube on
+The logo is the Heap: a box for each store you use, in its colour, the Projects box with a small cube on
 it, and Hoard's gold box with its sparkle on top. It stacks itself again when you switch a store on or off in
 [Settings](Settings). Point at it and its boxes fall over and build themselves up again. With **Reduce motion**, it
 stays still.
@@ -40,13 +40,13 @@ while Hoard opens. With **Reduce motion**, it stays still in each pose, and none
 ## Finding things
 
 - **Search** (at the top: after the logo and the pages, or in the middle of a wide window) matches names, creators, stores, variants, tags and your notes. A prefix
-  searches one kind of thing (5.2.0): `creator:` (or `by:`), `tag:` (or `#`), `store:` (or `on:`) and `type:` (or
+  searches one kind of thing: `creator:` (or `by:`), `tag:` (or `#`), `store:` (or `on:`) and `type:` (or
   `kind:`: a product type, such as avatar, or in Downloads a kind of file) narrow the products; `set:` (or `in:`)
-  narrows them to a set's and offers to go to it; `note:` finds words in your notes alone (5.2.0 beta 5); `project:` (or `pj:`) opens a project, and `settings:` (or `s:`)
+  narrows them to a set's and offers to go to it; `note:` finds words in your notes alone; `project:` (or `pj:`) opens a project, and `settings:` (or `s:`)
   a setting: `settings:language` opens Settings at Language. Put a name with spaces in quotes, as in
   `creator:"Kitsu Studio"`. Click in the empty box, or press **/**, to see them all with an example: choose one and
   it goes in the box, then what it could be is offered under it (the arrow keys and Enter work there too).
-- **Another site's search** (5.2.0 beta 4): `nexyy:` searches [Nexyy](https://nexyy.com) (which searches the stores
+- **Another site's search**: `nexyy:` searches [Nexyy](https://nexyy.com) (which searches the stores
   at once), and `booth:`, `gumroad:`, `jinxxy:` and `itch:` each store's own search, for everything typed after it
   (`nexyy:soft hoodie`). Press Enter, or choose it under the box: it opens in your browser, and your own products
   aren't filtered by it. They're the sites a wishlist's **Find more to add** offers.
@@ -57,43 +57,46 @@ while Hoard opens. With **Reduce motion**, it stays still in each pose, and none
   **New**) and creators (**Find a creator** to search a long list). Filters combine; **Clear filters** starts
   again. Each section folds away by its heading, and **Hide filters** folds the whole sidebar to a thin strip;
   both stay as you left them.
-- **Sort** by name, creator, store, **Recently added** (the newest first) or **Seasonal** (5.2.0 beta 2: the season's
+- **Sort** by name, creator, store, **Recently added** (the newest first) or **Seasonal** (the season's
   products first, by their names and tags in English, Japanese, Korean or Portuguese, then the rest as Recently added: spring's
   from March (flowers, sakura, pastels, Easter), summer's from June (swimwear, beaches, festivals, yukata), autumn's in
   September (maple, fallen leaves, harvest), Halloween's in October, Christmas's and winter's from November until early
   January, then winter's until March; the sort's name says which), beside the store tabs. Hoard remembers
-  the sort you choose, on this page and in Downloads, and next time it starts (5.0).
-- **Stack copies:** copies of the same product show as one tile with a count on it (×3): bought more than once,
-  in several versions, or on two stores (from 3.1). Hoard knows copies by:
-  - **the same picture**, byte for byte, when no other creator uses it: "Hair Pack 1" and "Hair Pack 2" stay
-    apart, as their pictures differ;
-  - **the same name by the same creator**, on any store (case, spacing, punctuation and 【store】 [labels] aside,
-    but not numbers or (variants)). Labels that name different things keep them apart: "Horns [Moe]" isn't a copy of
-    "Horns [Manuka]" (6.0);
-  - **the same name, and a picture that looks the same**, when a creator's shops have different names (say,
-    their Gumroad and Jinxxy). Each store saves a picture its own way, so Hoard compares how the pictures look:
-    the page works that out once and Hoard keeps it in `picture-looks.json`. Two creators' products with the same
-    name and different pictures stay apart;
-  - **a picture several creators use and a name nearly the same** (a word more or less, the same numbers);
-  - **names alike, by the same creator on two stores** (5.2.0): alike once what listings add around a name is left
-    out ([Asset], versions such as v2 or 1.0.3, "for VRChat", Free, emoji), so "[Asset] Fox Tail v2" on Gumroad
-    and "Fox Tail" on Booth stack. Their other numbers still have to match, and a hoodie "for" one avatar isn't
-    the one for another.
-
-  A picture several creators use for different names (a store's default banner) stacks nothing. Choose a stack to
-  see every copy. A stack counts its copies in the view you're in whatever you've filtered by, so on one store's
-  tab it still stands for its copy on another; a copy you've archived, removed or hidden isn't in it. A copy's details say why it's shown with the others; if it isn't one, choose **Not a copy** and
-  it's shown on its own from then on (**Show it with its copies again** undoes it). Downloads stacks the same copies, and lists the others in a copy's details. Turn off **Stack
-  copies** (a button beside **Sort** on either page, pressed while it's on) to show each on its own; Hoard remembers. While you're choosing
-  several, and in Disk space, each copy shows.
+  the sort you choose, on this page and in Downloads, and next time it starts.
 - **New:** something that appeared in your library after a refresh has a **New** badge for a week (**New in your
   library** in Settings). What was already there when Hoard first read a store isn't new.
 
 Your search, filters and sort are kept in the page's address, so going back returns you to the same view. Each
-place you go is a step back and forward (5.2.0): a store's tab, Sets and Wishlists, a set or wishlist, a view of
+place you go is a step back and forward: a store's tab, Sets and Wishlists, a set or wishlist, a view of
 Downloads, a product's details, and Settings, Tasks, Projects (and a project in it), Stores and Tags. The mouse's
 back and forward buttons, or Alt+Left and Alt+Right, go through them, so Back closes a panel before it leaves the
 page.
+
+### Copies of the same product
+
+**Stack copies:** copies of the same product show as one tile with a count on it (×3): bought more than once,
+in several versions, or on two stores. Hoard knows copies by:
+- **the same picture**, byte for byte, when no other creator uses it: "Hair Pack 1" and "Hair Pack 2" stay
+  apart, as their pictures differ;
+- **the same name by the same creator**, on any store (case, spacing, punctuation and 【store】 [labels] aside,
+  but not numbers or (variants)). Labels that name different things keep them apart: "Horns [Moe]" isn't a copy of
+  "Horns [Manuka]" (6.0);
+- **the same name, and a picture that looks the same**, when a creator's shops have different names (say,
+  their Gumroad and Jinxxy). Each store saves a picture its own way, so Hoard compares how the pictures look:
+  the page works that out once and Hoard keeps it in `picture-looks.json`. Two creators' products with the same
+  name and different pictures stay apart;
+- **a picture several creators use and a name nearly the same** (a word more or less, the same numbers);
+- **names alike, by the same creator on two stores**: alike once what listings add around a name is left
+  out ([Asset], versions such as v2 or 1.0.3, "for VRChat", Free, emoji), so "[Asset] Fox Tail v2" on Gumroad
+  and "Fox Tail" on Booth stack. Their other numbers still have to match, and a hoodie "for" one avatar isn't
+  the one for another.
+
+A picture several creators use for different names (a store's default banner) stacks nothing. Choose a stack to
+see every copy. A stack counts its copies in the view you're in whatever you've filtered by, so on one store's
+tab it still stands for its copy on another; a copy you've archived, removed or hidden isn't in it. A copy's details say why it's shown with the others; if it isn't one, choose **Not a copy** and
+it's shown on its own from then on (**Show it with its copies again** undoes it). Downloads stacks the same copies, and lists the others in a copy's details. Turn off **Stack
+copies** (a button beside **Sort** on either page, pressed while it's on) to show each on its own; Hoard remembers. While you're choosing
+several, and in Disk space, each copy shows.
 
 ## An item's details
 
@@ -111,10 +114,10 @@ you can see where it is.
 
 Something you own on more than one store has a striped spine along the bottom of its tile, in both stores'
 colours (the tile's label says so too, for screen readers). Point at a tile, or move to it with the keyboard, and
-its picture names every store you own it on (5.2.0 beta 2).
+its picture names every store you own it on.
 
 A gift someone sent you on Booth shows wrapped in Booth's colours, with a ribbon and a bow, until you first open its
-details (5.2.0 beta 2). Hoard remembers the gifts you've opened.
+details. Hoard remembers the gifts you've opened.
 
 In the details:
 
@@ -122,13 +125,13 @@ In the details:
   folder), or **Show in Downloads** when you do, with **See the update** when its store has newer files. Payhip
   products have **Open on Payhip** instead: Hoard lists them and doesn't download them.
 - **Open on** the store (its download page) and **Store page** open the product on its store, in your web browser.
-  These buttons only ever go to that item's own store. **Copy store link** (5.2) copies its public page's address, to
+  These buttons only ever go to that item's own store. **Copy store link** copies its public page's address, to
   paste anywhere (in Downloads too).
 - **Organise:** **Archive**, **Hide**, **Remove from library** and **Delete downloaded files**, each with what it
   does under its name. See below.
 - **You also own this on ...**: Hoard spots the same product bought on more than one store. **Show all copies**
   lists them together.
-- **Note** (5.2.0 beta 5): your own note on the product: what it's for, which avatar it's set up for, what you
+- **Note**: your own note on the product: what it's for, which avatar it's set up for, what you
   changed. **Add a note...** opens a box for it, and nothing is kept until **Save**; **Edit** changes it later, and
   saving it empty takes it off. It's plain text, kept with your tags in Hoard's app-data folder (`tags.json`), on the
   product and its copies, so a refresh never clears it. A product with a note has a small note mark on its tile (in
@@ -140,7 +143,7 @@ In the details:
 
 ## Products for adults
 
-From 5.2, a product that's for adults has an **18+** mark on its tile (and says so to a screen reader), and its
+A product that's for adults has an **18+** mark on its tile (and says so to a screen reader), and its
 picture is blurred, on its tile and in its details, where clicking the picture shows it (and clicking again blurs
 it). Hoard knows a product is for adults when:
 
@@ -163,9 +166,9 @@ see [Sets](Sets#sharing-a-set).
 
 ## Something wrong with a product
 
-From 5.2, a product with something wrong has a mark on its tile, here and in Downloads, saying what on hover and to
+A product with something wrong has a mark on its tile, here and in Downloads, saying what on hover and to
 a screen reader. It's a red triangle for an error, and a blue circle with a pencil when all that's different is a file
-changed after it was downloaded, which is often your own edit (5.2.0 beta 11):
+changed after it was downloaded, which is often your own edit:
 
 - files of it are missing on disk (moved or deleted since they were downloaded);
 - the last [check of your downloads](Downloads#checking-your-downloads) found files of it changed;
@@ -173,7 +176,7 @@ changed after it was downloaded, which is often your own edit (5.2.0 beta 11):
 - a product of your own in **Local**, listed where it is, whose folder isn't there any more;
 - one whose folder is on a drive or a network share (a NAS) that isn't connected now. Hoard waits a few seconds at
   most for such a drive, all of them at once, and then lists the rest of your library without it: nothing on it is
-  read until it's connected again, and its products, tags and places in sets are kept (5.2.0 beta 10).
+  read until it's connected again, and its products, tags and places in sets are kept.
 
 Its details list each, with what to do: download it again, deal with it in **Check downloads**, take it out of
 Local and add it again from where it is now, or connect its drive. Downloads has a **Problems** view of them all.

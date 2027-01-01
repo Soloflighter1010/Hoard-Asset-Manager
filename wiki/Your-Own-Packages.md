@@ -117,7 +117,7 @@ to Hoard** (on Windows 11, under **Show more options**): a file is copied into t
 here where it is. Right-click the sync folder for **Sync with Hoard now** or **Open in Hoard**. Settings' **Show it in
 File Explorer** turns them off.
 
-On a Mac (5.2.0) it's the same in Finder: the sync folder has Hoard's icon, and **Add to Hoard**, **Sync with
+On a Mac it's the same in Finder: the sync folder has Hoard's icon, and **Add to Hoard**, **Sync with
 Hoard now** and **Open in Hoard** are Quick Actions, under **Quick Actions** when you right-click. On Linux, Hoard puts
 its icon on the folder in GNOME Files, Dolphin and Nemo, and its options in whichever of them you have: in GNOME Files
 they're under **Scripts**, and Dolphin and Nemo show them with their own. In the Flatpak, only Dolphin shows the icon
@@ -127,7 +127,7 @@ time you choose one.
 
 ### Make a Unity package
 
-**Make a Unity package** (5.2.0), in a Local item's details, makes a `.unitypackage` of it without opening Unity, in
+**Make a Unity package**, in a Local item's details, makes a `.unitypackage` of it without opening Unity, in
 **Unity packages** in your folder for editable copies, and shows it in its folder. Its files go under
 `Assets/<its name>/`. A file with its own `.meta` beside it (copied out of a Unity project) keeps it, so whatever
 refers to it still finds it; one without gets a new ID, and Unity gives it its usual import settings. Hoard says
@@ -172,7 +172,7 @@ lists as KonoAsset 1.0 and later write them.
 Switching from [BB's Library Manager](https://github.com/BunBnnuy/BBLM)? Choose **Bring in from BB's Library
 Manager...** in Settings, under Bring in from another tool, and choose its root folder: the one with a folder for each
 product in it, each with its `meta.json` (its Settings say where it is). It needn't be running, or installed. Before
-anything changes, Hoard says what bringing it in will do; then **Bring in** or **Cancel** (5.2.0 beta 13).
+anything changes, Hoard says what bringing it in will do; then **Bring in** or **Cancel**.
 
 - A product whose BOOTH item is in your Hoard library is matched to that product, and one whose folder is in Local
   already (added with **Add your own**, say) to that one. The rest become Local products, listed where they are:
@@ -201,7 +201,7 @@ for an item listed where it is, **Use one of its own pictures**) goes back to on
 
 ## Changing it
 
-**Edit...**, in an item's details, changes its name, who made it, its note, and its page on a store (5.2.0 beta 13):
+**Edit...**, in an item's details, changes its name, who made it, its note, and its page on a store:
 a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io, such as a free BOOTH item you downloaded yourself.
 Renamed, its tags, its note, your choices for it (hidden, 18+) and its places in your sets go with it. Its files and
 its folder aren't touched. Its details then open that page (**Open on Booth**, or its store's). Each item in Local
@@ -230,7 +230,7 @@ Local's records, so they're there after a restart.
 ## Using it
 
 - Local items are in Downloads under **Local**, with your tags, search and **Make an editable copy**. Once one has a
-  page on a store, Local has a tab for each store, and one for those with no page (5.2.0 beta 13).
+  page on a store, Local has a tab for each store, and one for those with no page.
 - **Hoard for Unity** lists them under **Local** (0.4.0 and newer), and imports their `.unitypackage` files like
   any download. Its credits list includes them when they're in the project.
 - An item listed where it is is only trusted from Hoard's own sealed records on this computer: if

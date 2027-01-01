@@ -1,5 +1,5 @@
 Hoard reads your purchases from **Booth**, **Gumroad**, **Payhip** and **itch.io**, signed in as you or from pages
-you save yourself, and keeps copies of your files from all of them but Payhip. From 5.2.1, Hoard no longer reaches
+you save yourself, and keeps copies of your files from all of them but Payhip. Hoard no longer reaches
 **Jinxxy**: what you buy there, you add by hand (see [Jinxxy](#jinxxy)). Everything here
 happens in the **Stores** panel (in the **Menu**, top right).
 
@@ -28,14 +28,14 @@ Each store you use has a row:
 At the top, **Refresh all stores** and **Download new** do every store at once. **Sync** (top
 right in the Library, outside the panel) does both in one go: it reads what you own, then downloads anything new.
 
-**Quick refresh** (5.2.0 beta 4) looks for what's new without reading every page. It reads only the start of each
+**Quick refresh** looks for what's new without reading every page. It reads only the start of each
 library: the first 2 pages, or the first 50 products, whichever is fewer. Each listing counts on its own, such as
 Booth's gifts or each Payhip shop. Then it reads the start of the wishlists you keep from those
 stores the same way. A store whose wishlists you've never read isn't started on. What it doesn't reach stays as it
 was, so it never takes a product out of your library or a wishlist: only **Refresh** does that, when a product is
 gone from the store. It's a task of its own in Tasks, **Quick refresh**.
 
-Each store's row has a **Quick refresh** of its own too (5.2), beside its **Refresh**: the start of that store's
+Each store's row has a **Quick refresh** of its own too, beside its **Refresh**: the start of that store's
 library, then of the wishlists you keep from it. A wishlist has one for itself alone, on its page: see
 [Wishlists](Sets#wishlists).
 
@@ -46,7 +46,7 @@ Hoard only shows and reads the stores you use. Switch stores on or off in [Setti
 You sign in to each store once, in a browser window that belongs to Hoard alone, never your everyday browser.
 The Library and Downloads share those sign-ins.
 
-**Sign in with Google, Discord or X works.** From 2.11, the sign-in window is the browser's own, not one Hoard
+**Sign in with Google, Discord or X works.** The sign-in window is the browser's own, not one Hoard
 controls, so Google and the others accept it (they refuse browsers a program is driving). Sign in however you
 normally do on that store, then close the window (on a Mac, quit the browser with Command-Q); Hoard then reads
 the store. If that window ever gives you trouble, `"automated_sign_in": true` in `config.json` brings back the
@@ -91,9 +91,8 @@ and your library list stays as it is.
 - Your free downloads are listed without their files, so for those Hoard opens the item's own page and takes the
   download buttons from there.
 - A purchase whose library entry shows no files has them read from its order page instead: when nothing of it is
-  downloaded yet, or you chose it (to download, or to see its files before downloading). In 5.2.0 beta 1, Hoard could
-  miss a Booth product's files, so there was nothing to choose from and downloads stalled; from 5.2.0 beta 2 it reads
-  them however Booth names its buttons, and from the order page when the library shows none.
+  downloaded yet, or you chose it (to download, or to see its files before downloading). It reads them
+  however Booth names its buttons.
 - Booth signs you in through pixiv.
 
 ## Gumroad
@@ -103,7 +102,7 @@ and your library list stays as it is.
 - Each product's own page (what a [set you share](Sets#sharing-a-set) and Hoard for Unity's credits link to) comes
   from its purchase's download page, because Gumroad's library names only the creator: a refresh reads the
   download page of each purchase whose page it hasn't found yet, at most 150 in one refresh, with the usual pause
-  between pages, and keeps what it finds (5.2.0). Until then a product links to its creator's page.
+  between pages, and keeps what it finds. Until then a product links to its creator's page.
 - A purchase with no download page (refunded, or a membership that ended) is skipped and listed in the
   summary. So are files Gumroad only streams.
 - Some creators put their product in the download page itself, as pictures (a set of PNG textures, say), with no
@@ -112,7 +111,7 @@ and your library list stays as it is.
 
 ## Jinxxy
 
-From 5.2.1, Hoard no longer reaches Jinxxy at all. Asked for permission, Jinxxy said that automated access to its
+Hoard no longer reaches Jinxxy at all. Asked for permission, Jinxxy said that automated access to its
 customers' accounts, including reading their inventory, scheduled checks and automated downloads, isn't allowed on
 Jinxxy. So Hoard doesn't sign in to it, read your inventory, gifts or wishlists, read a product's page or picture, or
 download or check files there, from the app, the command line or the routine check. Hoard's saved Jinxxy sign-in is
@@ -187,7 +186,7 @@ also offered in **Stores**: choose **Review** to add them all. Then refresh Payh
 
 ## itch.io
 
-- New in 2.5.0. If you set Hoard up before then, turn itch.io on in [Settings](Settings) first: Hoard keeps the
+- If you set Hoard up before 2.5.0, turn itch.io on in [Settings](Settings) first: Hoard keeps the
   stores you chose, so it starts switched off.
 - **itch.io signs in with an API key,** not your password: its website doesn't let automated browsers sign in
   (it shows a check that never lets them through), so Hoard uses the API itch.io's own app uses.

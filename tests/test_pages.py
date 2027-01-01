@@ -3792,7 +3792,7 @@ class WindowsTabsAndTasks(IsolatedTestCase):
             self.assertIn("This is the last Hoard built this way.", note.inner_text())
             self.assertIn("in Windows Settings, go to Apps, then Installed apps", note.inner_text())
             self.assertIn("Your library, settings, sign-ins and downloads stay", note.inner_text())
-            self.assertIn("#moving-to-the-new-hoard", page.get_attribute("#movingHow", "href"))
+            self.assertTrue(page.get_attribute("#movingHow", "href").endswith("/docs/moving-to-the-new-hoard.html"))
             page.click("#movingOk")
             self.assertTrue(note.is_hidden())
             page.evaluate("uiFlush()")

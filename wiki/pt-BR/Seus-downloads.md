@@ -1,21 +1,20 @@
-<!-- Translated from Downloads (English dcc86fd9e156). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Downloads (English 472acab6c250). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Downloads">English</a> · <a href="ダウンロード">日本語</a> · <a href="다운로드">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O Hoard guarda cópias locais do que você tem no Booth, no Gumroad e no itch.io, e as mantém atualizadas quando os criadores
-atualizam os arquivos. O Payhip é listado, não baixado: veja [Payhip](#payhip). Desde a 5.2.1, o Hoard não acessa mais o
+atualizam os arquivos. O Payhip é listado, não baixado: veja [Payhip](#payhip). O Hoard não acessa mais o
 Jinxxy: seus downloads de lá ficam, e você adiciona os novos à mão (veja [Jinxxy](Lojas#jinxxy)).
 
 ## Como baixar
 
 - **Sincronizar** (no alto à direita, na Biblioteca) lê o que você tem em cada loja que usa e depois baixa o que houver de novo, em
-  uma tarefa só. Ele diz o que faz, e em quais lojas, e começa quando você escolhe **Começar** (5.2.0).
+  uma tarefa só. Ele diz o que faz, e em quais lojas, e começa quando você escolhe **Começar**.
 - **A verificação de rotina** (em **Configurações**: desligada, a não ser que você escolha a cada 6 ou 12 horas, uma vez por dia, por
   semana ou por mês) roda sozinha enquanto o Hoard está aberto: lê as suas lojas, confere os seus downloads (veja
   [Como verificar seus downloads](#como-verificar-seus-downloads)) e procura atualizações. Ela mesma não baixa nada: quando encontra algo novo
   ou atualizado, as duas páginas avisam, com **Escolha o que baixar** (a lista que **Baixar novidades** mostra) e **Agora não**. Ela deixa o
   Payhip de fora (o Payhip precisa de você ali para a verificação dele), espera qualquer outra tarefa terminar e, quando você está sem
-  internet, tenta de novo 15 minutos depois, em vez de marcar suas lojas como fora do ar. O Hoard não a faz enquanto está fechado. Desde a
-  3.1, com o Hoard em segundo plano, uma notificação do seu sistema diz quantos produtos novos e atualizações ela encontrou (nunca os
+  internet, tenta de novo 15 minutos depois, em vez de marcar suas lojas como fora do ar. O Hoard não a faz enquanto está fechado. Com o Hoard em segundo plano, uma notificação do seu sistema diz quantos produtos novos e atualizações ela encontrou (nunca os
   nomes): uma vez, e de novo só quando encontra mais. Desligue isso em [Configurações](Configurações).
 - **Suas tarefas vêm primeiro.** Comece algo enquanto a verificação de rotina roda e ela para com segurança para dar lugar; Tarefas diz
   isso, e ela continua depois da sua. O que você começa também espera na frente das automáticas em Tarefas.
@@ -24,7 +23,7 @@ Jinxxy: seus downloads de lá ficam, e você adiciona os novos à mão (veja [Ji
   sua biblioteca sem nada no disco ainda, e as atualizações que a última verificação encontrou. Desmarque o que você não quer desta vez; com
   tudo marcado, ele baixa tudo o que há de novo, como antes. Onde o Hoard sabe os arquivos de um produto antes de baixar (os arquivos novos e
   mudados de uma atualização, e os de um produto do Booth), **Escolher arquivos**, embaixo dele, os lista para desmarcar um por um; o que você
-  deixa de fora aparece como pulado, e o Hoard lembra (5.2.0): fica fora dos downloads daquele produto dali em diante, inclusive de Sincronizar e
+  deixa de fora aparece como pulado, e o Hoard lembra: fica fora dos downloads daquele produto dali em diante, inclusive de Sincronizar e
   da verificação de rotina, e já vem desmarcado nesta lista, para você marcar de novo quando quiser. Arquivos que as suas regras deixam de fora
   (**Arquivos para deixar de fora**, em [Configurações](Configurações): PSDs, por exemplo, ou arquivos com Quest no nome) também vêm desmarcados.
   **Sempre pular** deixa um produto fora de todo download e sincronização, inclusive os automáticos, até você escolher **Parar de pular** (em
@@ -40,16 +39,14 @@ ser baixado, com o motivo. Um arquivo que falha é tentado de novo antes (duas v
 
 ### Quais arquivos salvar
 
-Antes de baixar um produto (**Baixar** nos detalhes dele, **Atualizar** em Downloads), o Hoard pergunta **Quais arquivos você quer salvar?**
-(5.2.0). Ele diz o que o produto contém, como "2 pacotes do Unity, 1 projeto do Substance Painter e 3 arquivos compactados", e depois:
+Antes de baixar um produto (**Baixar** nos detalhes dele, **Atualizar** em Downloads), o Hoard pergunta **Quais arquivos você quer salvar?**. Ele diz o que o produto contém, como "2 pacotes do Unity, 1 projeto do Substance Painter e 3 arquivos compactados", e depois:
 
-- Os arquivos dele, listados por tipo e todos marcados (5.2.0 beta 11: abertos desde o começo, para você ver o que pode escolher), para
+- Os arquivos dele, listados por tipo e todos marcados (abertos desde o começo, para você ver o que pode escolher), para
   desmarcar o que não quer desta vez; **Baixar estes** pega o resto.
 - **Baixar tudo** pega tudo.
 
 Onde a loja não lista os arquivos de um produto antes de baixar (Gumroad e itch.io, e o Booth quando a lista da sua biblioteca não os tem), o
-Hoard olha primeiro a página de download, em uma tarefa curta só para isso (**Ver o que há nele**, em Tarefas). Nada é baixado. Desde a 5.2.0
-beta 11, você pode baixar quando a lista inteira chega, para escolher entre tudo. Quando essa tarefa espera a vez atrás de outra (um download em
+Hoard olha primeiro a página de download, em uma tarefa curta só para isso (**Ver o que há nele**, em Tarefas). Nada é baixado. Beta 11, você pode baixar quando a lista inteira chega, para escolher entre tudo. Quando essa tarefa espera a vez atrás de outra (um download em
 andamento), **Baixar tudo** já funciona enquanto isso, e também espera a vez.
 
 O Hoard lembra o que você deixa de fora de cada produto, e pergunta de novo sempre que você baixa algo dele depois ou ele recebe uma atualização: o
@@ -58,8 +55,7 @@ desmarcado. Marque tudo e o Hoard esquece a escolha. **Baixar mais dele...**, no
 dele que não estão no disco, para escolher do mesmo jeito. Para baixar direto, desligue **Perguntar quais arquivos salvar antes de baixar um
 produto** em [Configurações](Configurações): o que as suas regras e escolhas anteriores deixam de fora continua de fora.
 
-Uma procura por atualizações não lista um arquivo que você deixou de fora (5.2.0), novo na loja ou mudado: **Atualizar** também não o baixaria. Desde a
-5.2.0, os detalhes de um produto baixado, em Downloads, também têm **Apagar** ao lado de cada arquivo, para apagar só aquele (depois de você confirmar;
+Uma procura por atualizações não lista um arquivo que você deixou de fora, novo na loja ou mudado: **Atualizar** também não o baixaria. Os detalhes de um produto baixado, em Downloads, também têm **Apagar** ao lado de cada arquivo, para apagar só aquele (depois de você confirmar;
 as versões anteriores dele vão junto) enquanto o resto continua baixado. Ele fica fora do produto dali em diante, como se você o tivesse desmarcado, então
 Sincronizar não o traz de volta. Os detalhes o listam em **Fica de fora**, com os outros que você deixou de fora, cada um com **Baixar** para pegar só ele de
 novo.
@@ -74,7 +70,7 @@ cada um com o resultado (**Pronto**, **Feito em parte** quando uma loja não pô
 demorou, os problemas e o progresso completo. Uma sincronização que não consegue ler nenhuma das suas lojas (sem internet, por exemplo, ou fora de todas elas)
 falha e diz quais, sem tentar baixar. Uma loja que deixa de responder no meio (a sua conexão cai, ou a loja sai do ar) é parada depois que três downloads
 seguidos dela falham e o Hoard não consegue acessá-la: a sincronização diz isso no alto dos problemas e segue para as suas outras lojas, o que veio antes fica, e
-a próxima sincronização tenta o resto. Enquanto um download roda, o painel dele se recolhe depois de 10 segundos (5.2.0 beta 11), para que **Parar** não fique
+a próxima sincronização tenta o resto. Enquanto um download roda, o painel dele se recolhe depois de 10 segundos, para que **Parar** não fique
 sempre embaixo da sua mão: o que está sendo baixado fica na barra, e escolher ali traz o painel de volta. O painel se fecha sozinho alguns segundos depois de uma
 tarefa que deu certo; uma com problemas volta, e fica até você fechá-la. Tire uma tarefa da fila com o **×** dela, ou todas com **Limpar**; **Parar** para um
 download ou uma sincronização em alguns segundos. **Forçar parada** encerra qualquer tarefa na hora (uma recarga ou um login também): fecha o navegador da loja, a
@@ -82,7 +78,7 @@ janela de login ou o download do navegador na mesma hora, e guarda o que termino
 abrir Tarefas. A lista de tarefas terminadas fica guardada entre uma abertura e outra (as últimas 60), em `tasks.json`. Enquanto a sua biblioteca oculta está
 bloqueada, os nomes dos produtos ocultos ficam fora dela.
 
-**Tarefas lado a lado** (5.2.0 beta 11). Uma tarefa pequena roda ao lado do que está em andamento quando as duas não usam a mesma coisa: ler a lista de arquivos de
+**Tarefas lado a lado**. Uma tarefa pequena roda ao lado do que está em andamento quando as duas não usam a mesma coisa: ler a lista de arquivos de
 um produto, adicionar ao Local (e verificar pastas ou tirar), trazer do KonoAsset, apagar arquivos baixados e verificar downloads. Cada uma aparece em Tarefas com o
 próprio progresso, **Parar** e **Forçar parada**. Duas que usam a mesma coisa ainda esperam a vez: os arquivos de um produto são lidos ao lado de um download de outra
 loja, não da mesma, e uma verificação dos seus downloads espera por um download, que ela leria pela metade. Uma configuração que uma tarefa em andamento usa também
@@ -114,6 +110,8 @@ Com isso desligado, fechar a janela do Hoard (ou **Encerrar o Hoard**, em Config
 - **Parar e depois fechar:** o que espera sai da fila, o que está em andamento é parado como em **Parar**, e o Hoard fecha assim que isso acontece.
 - **Minimizar e continuar trabalhando** (na janela do próprio Hoard): a janela vai para a barra de tarefas e o Hoard continua.
 - **Fechar agora:** o Hoard fecha na hora, encerrando qualquer navegador de loja que tenha aberto. Use se parar estiver demorando demais.
+
+### Enquanto ele trabalha
 
 Enquanto um arquivo é baixado, o painel de download e Tarefas mostram uma barra de progresso com quanto já chegou, em que velocidade e quanto falta (para um arquivo que vem
 pelo navegador, quanto e em que velocidade: o navegador não diz o tamanho). Um download que para de chegar (a loja para de enviar, mas não desliga) é abandonado depois de 2
@@ -192,8 +190,8 @@ produtos baixados de um conjunto (veja [Hoard for Unity](Como-usar-o-Hoard-for-U
 
 ### Versões anteriores
 
-Desde a 4.0, quando uma atualização substitui um arquivo (o mesmo nome, conteúdo novo), o antigo é guardado: vai para `_Previous versions/<date and time>/`, ao lado dele, na pasta do
-próprio produto (ou na subpasta em que o arquivo está, como em alguns produtos do Gumroad; desde a 4.2.0 esses também são listados). Os detalhes de um produto, em Downloads, as
+Quando uma atualização substitui um arquivo (o mesmo nome, conteúdo novo), o antigo é guardado: vai para `_Previous versions/<date and time>/`, ao lado dele, na pasta do
+próprio produto (ou na subpasta em que o arquivo está, como em alguns produtos do Gumroad; esses também são listados). Os detalhes de um produto, em Downloads, as
 listam em **Versões anteriores**, com quando cada uma foi substituída e **Restaurar**, que a põe de volta como o arquivo atual e guarda ali, por sua vez, a que ela substitui, então você
 pode mudar de ideia. O Hoard guarda a última de cada arquivo, a não ser que você escolha outra coisa em [Configurações](Configurações) (**Versões anteriores**: nenhuma, ou as últimas 1, 2, 3
 ou 5); as mais antigas são apagadas. Elas ficam fora de todo o resto: os arquivos que o Hoard verifica, Espaço em disco e o Hoard for Unity só veem os arquivos atuais. **Apagar arquivos
@@ -203,13 +201,13 @@ baixados** apaga também as versões anteriores de um produto, e **Mover para** 
 
 **Procurar atualizações** (em Downloads, em **Atualizações de assets**, à esquerda) lê as suas lojas como um download faria, mas não baixa nada. Lista cada coisa que você baixou e que tem
 arquivos mais novos na loja: arquivos que o criador **adicionou** depois que você baixou, e arquivos que **mudou**. Eles aparecem na visão **Atualizações de assets** (com esse nome
-desde a 5.2.0 beta 4, separada de **Atualizações do Hoard**, que são versões novas do próprio Hoard), e com um selo **Atualizar** no quadro. Escolha **Atualizar todos** ali, ou abra um e
+separada de **Atualizações do Hoard**, que são versões novas do próprio Hoard), e com um selo **Atualizar** no quadro. Escolha **Atualizar todos** ali, ou abra um e
 escolha **Atualizar** para baixar só ele. Os detalhes de cada item também têm **Procurar atualizações**, para verificar só ele. Na Biblioteca, um item com atualizações diz
 **Atualização disponível**, com um link para ele em Downloads.
 
 O que conta como mudado depende do que cada loja mostra: um arquivo, tamanho ou link de arquivo novo no Booth e no Gumroad, a soma de verificação do itch.io (ou então o nome, o tamanho e a data
 que ele mostra). Um arquivo que você apagou do seu computador não conta como atualização; **Baixar novidades** o pega de novo. O Payhip não é verificado, porque o Hoard não baixa dele, nem o
-Jinxxy, que o Hoard não acessa mais (5.2.1).
+Jinxxy, que o Hoard não acessa mais.
 
 ## Como continuar um download
 
@@ -229,49 +227,13 @@ guarda o que a loja disse sobre o arquivo quando começou (o ETag, a data e o ta
 
 - **Buscar** procura em nomes, criadores, tags e nomes de arquivo, com os prefixos da Biblioteca (`type:zip` é um tipo de arquivo aqui: veja
   [Como encontrar as coisas](Sua-biblioteca#como-encontrar-as-coisas)). Filtre por loja, criador, tag ou **Tipos de arquivo**, e ordene por nome, criador, loja, **Adicionados recentemente** ou **Maiores
-  primeiro**. A ordem que você escolhe também é a da Biblioteca, e o Hoard a lembra na próxima vez que abre (5.0); **Maiores primeiro** só existe aqui, então a Biblioteca ordena por nome
+  primeiro**. A ordem que você escolhe também é a da Biblioteca, e o Hoard a lembra na próxima vez que abre; **Maiores primeiro** só existe aqui, então a Biblioteca ordena por nome
   enquanto isso.
 - Abra um produto para ver os arquivos, os tamanhos e a pasta dele. **Abrir pasta** a abre no Explorador (ou no Finder), **Mostrar na pasta** mostra um arquivo ali, e **Copiar caminho** copia
   o lugar da pasta.
 - Um arquivo que foi movido ou apagado depois de baixado aparece como faltando. **Verificar pastas** (no **Menu**) confere a pasta de novo, por exemplo depois que você mesmo a arrumou. Um
-  produto com algo errado (arquivos faltando ou mudados, um download que não terminou, uma pasta do Local que sumiu) tem uma marca no quadro, e a visão **Problemas** (5.2, enquanto houver
+  produto com algo errado (arquivos faltando ou mudados, um download que não terminou, uma pasta do Local que sumiu) tem uma marca no quadro, e a visão **Problemas** (enquanto houver
   algum) os lista: veja [Algo errado com um produto](Sua-biblioteca#algo-errado-com-um-produto).
-- **Ver o conteúdo** (desde a 4.0, ao lado de cada `.unitypackage` e `.zip`) mostra o que ele tem sem importar nada, e não tira nada até você escolher **Extrair** (abaixo). Os arquivos de um
-  pacote do Unity são listados nas pastas deles (cada uma se abre quando você a escolhe), com os tamanhos e as imagens de prévia que o Unity guarda dentro do pacote; **Buscar nele** encontra um
-  arquivo onde quer que esteja. Um `.zip` lista os arquivos dele, e o que cada pacote do Unity dentro dele tem. Um trancado com senha diz isso (a página da loja costuma dar a senha), e um que não é
-  o que o nome diz, ou está danificado, também. O Hoard guarda o que leu (na pasta `cache` dele) dos 40 arquivos que você viu por dentro mais recentemente, então olhar de novo é imediato: até
-  64 MB de imagens de prévia por arquivo (depois disso, o resto mostra o tipo), e 512 MB no total.
-- **Imagens das imagens dele** (6.0 beta 10, em **Ver o conteúdo**). Uma imagem de que o Unity não deixou prévia também tem uma: o Hoard a faz quando você chega até ela, a partir dos arquivos
-  `.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.tga` e `.psd` de um pacote ou soltos em um `.zip`. Aperte qualquer imagem para vê-la maior. O Hoard guarda as cópias pequenas com o resto do que leu, e
-  deixa de fora uma imagem com mais de 48 MB ou 72 milhões de pixels.
-- **O que há em um prefab** (6.0 beta 10, em **Ver o conteúdo**). **O que há nele**, ao lado de um `.prefab`, lista as partes como você as veria no Unity: cada coisa visível, onde ela está, o modelo
-  de que vem, os materiais dela com uma imagem de cada, e se ela começa **Oculta**. O Hoard descobre isso como o avatar faz, pelos prefabs dentro dele, pelos animators e pelas opções do VRCFury e
-  do Modular Avatar. Ele também diz o que o prefab usa e que não está no download, como o avatar para o qual uma roupa foi feita. Para vê-lo em 3D, o
-  [Hoard for Blender](Como-usar-o-Hoard-for-Blender#prefabs) o importa.
-- **Código nele** (5.2.0 beta 5, em **Ver o conteúdo**). O Unity compila e carrega os scripts de um pacote (`.cs`, e `.js` antigos) e as DLLs e outros plugins (`.dll`, `.so`, `.dylib`, `.bundle`)
-  assim que são importados, então Ver o conteúdo diz que código um pacote tem, acima dos arquivos: quantos de cada, quantos rodam no editor (em uma pasta `Editor`, em uma definição de assembly só
-  do editor, ou um plugin cujas configurações de importação o carregam ali), quais são de uma ferramenta que o Hoard conhece pelos GUIDs (lilToon, Poiyomi Toon, Modular Avatar, VRCFury, NDMF,
-  Avatar Optimizer, o SDK do VRChat), para que o resto se destaque, e para onde o resto vai. Cada um é marcado na lista (**Script** ou **DLL**, e **Editor**), e **Só código** lista só eles. Um
-  pacote sem nenhum diz "Nenhum script ou DLL". Em um `.zip`, o mesmo para cada pacote dentro dele, e para scripts e DLLs soltos nele. Um arquivo com código tem uma marca **Código** nos detalhes do
-  produto, que diz o que é quando você aponta para ela, depois que o Hoard o lê em segundo plano (como faz com aquilo de que ele precisa). É uma informação, não um veredito: o Hoard não julga se um
-  pacote é seguro, e não envia nada a lugar nenhum para ser conferido. A maior parte do código é o que um produto precisa (o do lilToon, o do Modular Avatar); vale saber o que há ali antes de
-  importar, de qualquer criador.
-- **Extrair** (desde a 5.1.1, em **Ver o conteúdo**) tira arquivos de dentro. Marque os arquivos e as pastas que quiser (uma pasta traz tudo o que há nela, e buscar deixa você marcar o que
-  encontra), depois **Extrair os N arquivos escolhidos**, ou **Extrair tudo**. O Hoard os escreve em uma pasta nova com o nome do produto e do pacote, em **Extracted**, na sua pasta de cópias
-  editáveis (**Hoard Edits**, ao lado da pasta de downloads, ou a que `edits_root` diz), e a abre. Os arquivos de um pacote do Unity vão para onde os caminhos deles dizem (`Assets/...`); marque **Com
-  os arquivos .meta do Unity** para ter o `.meta` de cada um ao lado, o de uma pasta também, com o nome que o Unity procura mesmo quando um arquivo foi renomeado para " (2)" porque o nome já existia
-  (desde a 5.1.2). Um material (`.mat`) traz as imagens que usa, onde quer que estejam no pacote, a não ser que você desmarque **Com as imagens que os materiais deles usam** (6.0 beta 10); ao lado, o Hoard
-  diz quantos arquivos a mais isso dá, e se alguns deles não estão no download. Os arquivos de um zip vão para onde os nomes deles dizem, e os de um pacote do Unity em um zip vão para uma pasta com o nome
-  daquele pacote, onde ele está no zip, então dois com o mesmo nome ficam separados. Nada é escrito fora dessa pasta, digam o que disserem os caminhos de um pacote, nada que já está lá é
-  sobrescrito, um nome que nenhum sistema permite é trocado por um que funciona, e os arquivos recebem as permissões de qualquer arquivo novo. O Hoard confere antes se há espaço, e para se o disco
-  encher. Um arquivo que ele não consegue escrever (um caminho longo demais para o seu sistema, ou um arquivo com o mesmo nome onde deveria ir uma pasta), um que um zip tranca com senha e um cujo caminho
-  leva para fora da pasta ficam de fora, e o Hoard diz quais e por quê; o resto ainda sai.
-- **Do que precisa** (desde a 4.0, nos detalhes de um produto) lista o que os pacotes dele usam e que não está neles: ferramentas como lilToon, Poiyomi Toon (com a versão em que os materiais foram
-  feitos), Modular Avatar, VRCFury, NDMF, Avatar Optimizer e o SDK do VRChat, cada uma com **Pegar** (o próprio site dela); e se ele também usa arquivos de outros produtos (muitas vezes um avatar base ou
-  um shader pago). O Hoard descobre isso lendo cada pacote uma vez, em segundo plano, quando nada mais está em andamento, e de novo só quando ele muda: o Unity dá um ID a tudo o que um asset usa, então
-  os IDs que os materiais e prefabs de um pacote citam, menos os dele próprio, são o que ele precisa de outro lugar. O Hoard conhece os IDs das ferramentas pelos lançamentos publicados por elas mesmas.
-  (Da 4.0.0 à 4.0.2, ele também dizia em quais dos seus outros produtos esses arquivos estão; desde a 4.0.3 eles não são citados, porque os criadores compartilham e reaproveitam arquivos com tanta
-  frequência que não dá para separar uma necessidade real do ruído.) O Hoard for Unity usa a mesma lista para avisar você antes de importar.
 
 ![Os detalhes de um produto baixado, com os arquivos dele](https://hoard.furryup.link/img/docs/downloads-details-pt-BR.webp)
 
@@ -281,6 +243,14 @@ guarda o que a loja disse sobre o arquivo quando começou (o ETag, a data e o ta
 4. **Procurar atualizações** só deste produto.
 5. **Baixar mais dele...**: os arquivos que você deixou de fora.
 
+## Ver o conteúdo
+
+**Ver o conteúdo** (ao lado de cada `.unitypackage` e `.zip`) mostra o que ele tem sem importar nada, e não tira nada até você escolher **Extrair** (abaixo). Os arquivos de um
+pacote do Unity são listados nas pastas deles (cada uma se abre quando você a escolhe), com os tamanhos e as imagens de prévia que o Unity guarda dentro do pacote; **Buscar nele** encontra um
+arquivo onde quer que esteja. Um `.zip` lista os arquivos dele, e o que cada pacote do Unity dentro dele tem. Um trancado com senha diz isso (a página da loja costuma dar a senha), e um que não é
+o que o nome diz, ou está danificado, também. O Hoard guarda o que leu (na pasta `cache` dele) dos 40 arquivos que você viu por dentro mais recentemente, então olhar de novo é imediato: até
+64 MB de imagens de prévia por arquivo (depois disso, o resto mostra o tipo), e 512 MB no total.
+
 ![Ver o conteúdo, aberto em um pacote de texturas](https://hoard.furryup.link/img/docs/look-inside-pt-BR.webp)
 
 1. Busque no pacote.
@@ -288,14 +258,57 @@ guarda o que a loja disse sobre o arquivo quando começou (o ETag, a data e o ta
 3. Extraia os que marcou.
 4. Ou **Extrair tudo**.
 
-### Como verificar seus downloads
+### Imagens das imagens dele
+
+Uma imagem de que o Unity não deixou prévia também tem uma: o Hoard a faz quando você chega até ela, a partir dos arquivos
+`.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.tga` e `.psd` de um pacote ou soltos em um `.zip`. Aperte qualquer imagem para vê-la maior. O Hoard guarda as cópias pequenas com o resto do que leu, e
+deixa de fora uma imagem com mais de 48 MB ou 72 milhões de pixels.
+
+### O que há em um prefab
+
+**O que há nele**, ao lado de um `.prefab`, lista as partes como você as veria no Unity: cada coisa visível, onde ela está, o modelo
+de que vem, os materiais dela com uma imagem de cada, e se ela começa **Oculta**. O Hoard descobre isso como o avatar faz, pelos prefabs dentro dele, pelos animators e pelas opções do VRCFury e
+do Modular Avatar. Ele também diz o que o prefab usa e que não está no download, como o avatar para o qual uma roupa foi feita. Para vê-lo em 3D, o
+[Hoard for Blender](Guia-completo-do-Hoard-for-Blender#prefabs) o importa.
+
+### Código nele
+
+O Unity compila e carrega os scripts de um pacote (`.cs`, e `.js` antigos) e as DLLs e outros plugins (`.dll`, `.so`, `.dylib`, `.bundle`)
+assim que são importados, então Ver o conteúdo diz que código um pacote tem, acima dos arquivos: quantos de cada, quantos rodam no editor (em uma pasta `Editor`, em uma definição de assembly só
+do editor, ou um plugin cujas configurações de importação o carregam ali), quais são de uma ferramenta que o Hoard conhece pelos GUIDs (lilToon, Poiyomi Toon, Modular Avatar, VRCFury, NDMF,
+Avatar Optimizer, o SDK do VRChat), para que o resto se destaque, e para onde o resto vai. Cada um é marcado na lista (**Script** ou **DLL**, e **Editor**), e **Só código** lista só eles. Um
+pacote sem nenhum diz "Nenhum script ou DLL". Em um `.zip`, o mesmo para cada pacote dentro dele, e para scripts e DLLs soltos nele. Um arquivo com código tem uma marca **Código** nos detalhes do
+produto, que diz o que é quando você aponta para ela, depois que o Hoard o lê em segundo plano (como faz com aquilo de que ele precisa). É uma informação, não um veredito: o Hoard não julga se um
+pacote é seguro, e não envia nada a lugar nenhum para ser conferido. A maior parte do código é o que um produto precisa (o do lilToon, o do Modular Avatar); vale saber o que há ali antes de
+importar, de qualquer criador.
+
+### Como tirar arquivos
+
+**Extrair** (em **Ver o conteúdo**) tira arquivos de dentro. Marque os arquivos e as pastas que quiser (uma pasta traz tudo o que há nela, e buscar deixa você marcar o que
+encontra), depois **Extrair os N arquivos escolhidos**, ou **Extrair tudo**. O Hoard os escreve em uma pasta nova com o nome do produto e do pacote, em **Extracted**, na sua pasta de cópias
+editáveis (**Hoard Edits**, ao lado da pasta de downloads, ou a que `edits_root` diz), e a abre. Os arquivos de um pacote do Unity vão para onde os caminhos deles dizem (`Assets/...`); marque **Com
+os arquivos .meta do Unity** para ter o `.meta` de cada um ao lado, o de uma pasta também, com o nome que o Unity procura mesmo quando um arquivo foi renomeado para " (2)" porque o nome já existia. Um material (`.mat`) traz as imagens que usa, onde quer que estejam no pacote, a não ser que você desmarque **Com as imagens que os materiais deles usam** (6.0 beta 10); ao lado, o Hoard
+diz quantos arquivos a mais isso dá, e se alguns deles não estão no download. Os arquivos de um zip vão para onde os nomes deles dizem, e os de um pacote do Unity em um zip vão para uma pasta com o nome
+daquele pacote, onde ele está no zip, então dois com o mesmo nome ficam separados. Nada é escrito fora dessa pasta, digam o que disserem os caminhos de um pacote, nada que já está lá é
+sobrescrito, um nome que nenhum sistema permite é trocado por um que funciona, e os arquivos recebem as permissões de qualquer arquivo novo. O Hoard confere antes se há espaço, e para se o disco
+encher. Um arquivo que ele não consegue escrever (um caminho longo demais para o seu sistema, ou um arquivo com o mesmo nome onde deveria ir uma pasta), um que um zip tranca com senha e um cujo caminho
+leva para fora da pasta ficam de fora, e o Hoard diz quais e por quê; o resto ainda sai.
+
+## Do que ele precisa
+
+**Do que precisa** (nos detalhes de um produto) lista o que os pacotes dele usam e que não está neles: ferramentas como lilToon, Poiyomi Toon (com a versão em que os materiais foram
+feitos), Modular Avatar, VRCFury, NDMF, Avatar Optimizer e o SDK do VRChat, cada uma com **Pegar** (o próprio site dela); e se ele também usa arquivos de outros produtos (muitas vezes um avatar base ou
+um shader pago). O Hoard descobre isso lendo cada pacote uma vez, em segundo plano, quando nada mais está em andamento, e de novo só quando ele muda: o Unity dá um ID a tudo o que um asset usa, então
+os IDs que os materiais e prefabs de um pacote citam, menos os dele próprio, são o que ele precisa de outro lugar. O Hoard conhece os IDs das ferramentas pelos lançamentos publicados por elas mesmas. O Hoard for Unity usa a mesma lista para avisar você antes de importar.
+
+## Como verificar seus downloads
 
 Quando você escolhe **Verificar agora**, e na verificação de rotina se você a ligou em Configurações, o Hoard confere se os seus downloads estão como ele os baixou: cada arquivo no lugar, com o tamanho
 que tinha ao ser baixado, e sem mudanças desde então. A primeira verificação lê cada arquivo inteiro e guarda a impressão digital dele (SHA-256) nos registros do Hoard; as seguintes só leem um arquivo
 de novo se o tamanho ou a data de modificação mudou, então são rápidas. Um arquivo baixado depois da última verificação só é lido na próxima: ele foi conferido ao chegar. Ela também confere o lacre dos
 registros do próprio Hoard.
 
-A barra lateral de Downloads diz quando foi a última verificação e o que ela encontrou, com **Verificar agora**. Quando encontra arquivos mudados ou faltando, **Ver o que encontrou** (5.2.0) os lista por
+A barra lateral de Downloads diz quando foi a última verificação e o que ela encontrou, com **Verificar agora**. Quando encontra arquivos mudados ou faltando, **Ver o que encontrou** os lista por
 produto, cada um com o que você pode fazer:
 
 - **Baixar de novo** o pega como a loja o tem. Um arquivo mudado vai antes para a pasta `_Previous versions` do produto, então nada seu se perde. Vários de uma vez vão em uma tarefa só.
@@ -307,12 +320,12 @@ produto, cada um com o que você pode fazer:
 Produtos que você removeu não são verificados: os arquivos deles são seus para guardar ou apagar. **Manter todas as mudanças** e **Baixar todos de novo** fazem o mesmo com todos eles. A verificação é uma
 tarefa como uma sincronização, então Tarefas também a lista, com o registro dela. Um arquivo que mudou pode ser uma edição sua; veja na próxima seção como editar com segurança.
 
-### Espaço em disco
+## Espaço em disco
 
-**Espaço em disco** (ao lado de Downloads, Atualizações e o resto; desde a 3.1) lista cada download, do maior ao menor, com quanto ocupa, e quanto todos ocupam juntos. Você também pode ordenar de outro
+**Espaço em disco** (ao lado de Downloads, Atualizações e o resto) lista cada download, do maior ao menor, com quanto ocupa, e quanto todos ocupam juntos. Você também pode ordenar de outro
 jeito ali. Essa ordem é só de Espaço em disco: a que você escolheu para o resto de Downloads fica como estava.
 
-**Resumo** (desde a 5.3), acima dos downloads, conta os mesmos downloads de quatro jeitos. Os totais dele são os dos downloads abaixo.
+**Resumo**, acima dos downloads, conta os mesmos downloads de quatro jeitos. Os totais dele são os dos downloads abaixo.
 
 - **O que ocupa espaço:** os maiores tipos de arquivo, lojas ou criadores, em barras, do maior ao menor. Escolha qual com as abas acima do gráfico (ou com as setas, quando uma está em foco). Pacotes do
   Unity, modelos 3D, imagens em camadas e o resto são os tipos que a escolha de arquivos usa. Depois do oitavo, o resto é somado embaixo do gráfico.
@@ -334,13 +347,13 @@ Jeitos de filtrar os downloads:
   pastas da biblioteca. Ele diz quanto você liberaria ficando com um de cada. Abra um produto para ver quais arquivos dele estão em outro lugar, e onde. Isso usa as impressões digitais que
   [Como verificar seus downloads](#como-verificar-seus-downloads) guarda, então não lê nada: um arquivo de que a verificação ainda não tirou a impressão digital, ou que mudou depois, não é comparado, e a página
   diz quantos são, com **Verificar agora**.
-- **De mais de uma loja** (desde a 4.1): produtos que você tem de várias lojas, cada um baixado (cópias de um produto, como o Hoard as agrupa: o mesmo nome do mesmo criador, ou a mesma imagem). Escolha a cópia
+- **De mais de uma loja**: produtos que você tem de várias lojas, cada um baixado (cópias de um produto, como o Hoard as agrupa: o mesmo nome do mesmo criador, ou a mesma imagem). Escolha a cópia
   de qual loja cada um mantém, um por um ou todos de uma vez (**Manter a cópia do**, com uma loja, **Em todos**), depois **Remover**: as outras cópias saem da sua biblioteca, para que uma sincronização
   não as baixe de novo, e os arquivos baixados delas são apagados (qualquer coisa sua nas pastas delas fica). **Restaurar**, em **Removidos**, na [Biblioteca](Sua-biblioteca), traz uma de volta, para ser baixada
   de novo. Nada é removido até você escolher e confirmar. Uma cópia é removida pela chave do produto (a loja e o nome dela sem versões nem etiquetas, como as tags usam), então uma que tem a mesma chave da
   cópia que você mantém, ou de outro dos seus produtos ("Hair Pack 1" e "Hair Pack 2" do Booth), não é oferecida para remover: isso levaria o outro junto.
 - **Em nenhum projeto do Unity:** downloads que nenhum dos seus projetos usa, como o Hoard for Unity informa (veja [Projetos](Como-usar-o-Hoard-for-Unity#os-projetos-no-hoard)).
-- **Arquivado** (desde a 5.3): downloads do que você arquivou na Biblioteca. Os arquivos deles ainda estão no disco.
+- **Arquivado**: downloads do que você arquivou na Biblioteca. Os arquivos deles ainda estão no disco.
 
 Escolha vários (marque as caixas, use Ctrl ou Shift com o clique, ou **Selecionar** em uma tela de toque) e depois use a barra da seleção ou o botão direito: **Tags**, **Conjuntos**, **Projetos** (colocá-los
 em um projeto do Unity, ou começar um novo com eles: veja [Projetos](Projetos#de-qualquer-lugar-da-sua-biblioteca)), **Mover** (para outra pasta da biblioteca) e, em **Mais**, **Arquivar** (como na Biblioteca; os
@@ -348,11 +361,11 @@ arquivos ficam) ou **Apagar arquivos baixados** (depois de você confirmar; qual
 **Remover do Local** ali: veja [Seus próprios pacotes](Seus-próprios-pacotes). Isso funciona em todas as visões, não só nesta. Suas próprias pastas listadas no Local onde estão não são contadas: não cabe ao
 Hoard liberá-las.
 
-### Como mudar um download: faça uma cópia editável
+## Como mudar um download: faça uma cópia editável
 
 O Hoard mantém a pasta de downloads como as lojas a enviaram: uma sincronização substitui um arquivo que foi mudado ali, então edições feitas nela se perdem. Para mudar uma textura ou qualquer outra coisa,
 abra o produto e escolha **Fazer uma cópia editável**. O Hoard copia os arquivos dele para uma pasta própria, em **Hoard Edits**, ao lado da pasta de downloads (ou na pasta que `edits_root` diz no
-`config.json`). Desde a 5.2, a cópia é adicionada ao **Local**, listada onde está, como "<name> (editable copy)", e os detalhes dela se abrem ali; antes, o Hoard abria a pasta. Um leia-me ali diz o que ela é.
+`config.json`). A cópia é adicionada ao **Local**, listada onde está, como "<name> (editable copy)", e os detalhes dela se abrem ali; antes, o Hoard abria a pasta. Um leia-me ali diz o que ela é.
 
 - O Hoard nunca verifica, atualiza ou substitui a cópia, e cada cópia é uma pasta nova (`Rusk (2)` ao lado de uma anterior), então as suas edições continuam suas.
 - Só são copiados arquivos que ainda são iguais ao que o Hoard baixou. Um que foi mudado ou substituído depois fica de fora, e o leia-me o cita, para que um arquivo que outra pessoa mudou não seja passado

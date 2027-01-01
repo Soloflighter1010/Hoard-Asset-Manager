@@ -2,23 +2,10 @@ This is the whole of [Hoard for Blender](Hoard-for-Blender), a part at a time: e
 does to your file, and what the messages mean. For a quick look at what it does, the [Hoard for Blender](Hoard-for-Blender) page
 is shorter.
 
-What's new is marked with the version it came in: **New in 0.14.0**, or **New in 0.13.0**.
+What each version added is on [its own page](Hoard-for-Blender-Updates).
 
 ## On this page
 
-- [What's new in 0.20.0](#whats-new-in-0200)
-- [What's new in 0.19.0](#whats-new-in-0190)
-- [What's new in 0.18.0](#whats-new-in-0180)
-- [What's new in 0.17.0](#whats-new-in-0170)
-- [What's new in 0.16.0](#whats-new-in-0160)
-- [What's new in 0.15.0](#whats-new-in-0150)
-- [What's new in 0.14.0](#whats-new-in-0140)
-- [What's new in 0.13.0](#whats-new-in-0130)
-- [What's new in 0.12.0](#whats-new-in-0120)
-- [What's new in 0.11.0](#whats-new-in-0110)
-- [What's new in 0.10.0](#whats-new-in-0100)
-- [What's new in 0.9.0](#whats-new-in-090)
-- [What's new in 0.8.0](#whats-new-in-080)
 - [What you need](#what-you-need)
 - [Installing and updating](#installing-and-updating)
 - [Finding your library](#finding-your-library)
@@ -51,114 +38,6 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
-
-## What's new in 0.20.0
-
-- **The tab is in sections** that fold, with **Pose Controls** above **Toggles**. See [The Hoard tab](#the-hoard-tab).
-- **Only the pose controls show while you pose.** An avatar's other bones are out of the way until you ask for them. See
-  [What shows while you pose](#what-shows-while-you-pose).
-- **Work on a mesh without its Mask modifiers,** and no toggle adds them again. See [Working on its meshes](#working-on-its-meshes).
-- **Pick a Control, Hair, Ears and Clothes, and Keyframes and IK/FK are gone:** they made the tab hard to use. An avatar that has controls for its hair
-  keeps them until you take them away. See [About all of them](#about-all-of-them).
-
-## What's new in 0.19.0
-
-- **Eyes that look at something.** Move a ball in front of the face, and both eyes follow it, the head too if you like. See [Eyes](#eyes).
-- **One control curls a tail,** and a tail can stay where it is as the hips move. See [Tails](#tails).
-- **Turn the body round its middle,** for a flip or a fall, in place of its hips. See [The body](#the-body).
-- **The same pose on the other side,** as in a mirror, with Blender's own **Paste Pose Flipped**. See
-  [The same pose on the other side](#the-same-pose-on-the-other-side).
-
-## What's new in 0.18.0
-
-- **A hand that stays where you put it.** Choose what a hand, a foot, an elbow, a knee or the head goes with: the hips, the chest, the floor or
-  nothing. See [What a control goes with](#what-a-control-goes-with).
-- **The ring at the chest turns too.** See [The body](#the-body).
-- **Circles in place of bones** for what you turn (FK), so they're easy to tell from the rings you move (IK).
-
-## What's new in 0.17.0
-
-- **Fingers.** Close a hand with a slider, curl one finger by itself, or choose one of six hand poses. See [Hands](#hands).
-- **Feet that roll.** One control at the heel lifts a foot over its toes, or sets it down on its heel. The toes have controls too. See
-  [Feet](#feet).
-- **Shoulders go along.** Raise a hand, and its shoulder goes up a little. See [How much goes along](#how-much-goes-along).
-
-## What's new in 0.16.0
-
-- **The neck, the chest and the forearms go along.** Turn the head, and the neck takes half of it. Twist a hand, and its forearm twists too.
-  How much is up to you. See [How much goes along](#how-much-goes-along).
-- **A circle on the floor** moves and turns the whole avatar, its hands and feet too. See [The body](#the-body).
-- **Posing is smoother.** The rings stay under your mouse, and Blender keeps up with Hoard's tab open.
-- **Brazilian Portuguese,** when Blender is in it.
-
-## What's new in 0.15.0
-
-- **A control for the head and one for the hips.** Move the ring round the head, and the neck follows. Move the square round the hips, and
-  the whole body goes along. See [The body](#the-body).
-- **Blender's Auto IK works** on an avatar's arms, legs, back, head and tail. See [Auto IK](#auto-ik).
-- **IK, FK and Off** for each arm, leg and tail. See [Arms and legs](#arms-and-legs).
-- **Toggles that swap a material** put on the other one with its pictures, where the part could turn blank.
-- **Materials of a shader Hoard doesn't know** come in by what their pictures and colours are called, not white. See
-  [Unity materials](#unity-materials).
-
-## What's new in 0.14.0
-
-- **The mascot shows how far an import has got.** It's built as an avatar while you wait, in place of a bar. See
-  [Importing a model](#importing-a-model).
-- **All of an avatar's menus, folded away.** Each menu opens and closes, there's a search, a star is on what's on by default, and what was
-  missing from some menus is there. See [Finding your way in its menus](#finding-your-way-in-its-menus).
-- **Decals.** Poiyomi's decals, and lilToon's second and third colours, come in with the material. See
-  [Unity materials](#unity-materials).
-- **An avatar with a lot of materials** no longer freezes Blender, or has it closed. See
-  [Avatars with a lot of materials](#avatars-with-a-lot-of-materials).
-- **Particles are right at any frame,** and still face you once a file is saved and opened again. See [Particles](#particles).
-
-## What's new in 0.13.0
-
-- **An avatar's whole menu.** Its toggles and sliders work out together, as in VRChat, and also resize, move and turn bones, and change a
-  material's colours, glow and transparency. See [Toggles](#toggles).
-- **Bend the back by the chest.** Move the ring at an avatar's chest, and its back bends from the hips up. See [The body](#the-body).
-- **Twist bones are yours to pose.** A bone that one of the avatar's constraints turns can be posed by hand too. See
-  [Constraints](#constraints).
-
-## What's new in 0.12.0
-
-- **Pose controls that join up.** An avatar's body gets bones that go from joint to joint, from its hips to its head, with a line to each
-  shoulder, leg and tail. See [Pose controls](#pose-controls).
-- **Tails.** Move the tip of a tail, and the tail follows (IK), or turn it bone by bone (FK). See [Tails](#tails).
-- **Particles are Blender's own.** Unity's particle systems become Blender's particle emitters rather than geometry nodes, so Blender's
-  **Particles** settings work on them, they're lighter, and they go nearer to where Unity's do. See [Particles](#particles).
-
-## What's new in 0.11.0
-
-- **A scene's baked lighting.** A Unity scene comes in lit as it was baked in Unity. Hoard's tab turns that off and on, and sets how strong
-  it is. See [Baked lighting](#baked-lighting).
-
-## What's new in 0.10.0
-
-- **Particle systems.** The fire, sparks, smoke and rain of a prefab or a scene come in too, and play with the timeline. Hoard's tab lists
-  them, to show or hide. See [Particles](#particles).
-
-## What's new in 0.9.0
-
-- **Avatars have a list of their own,** apart from outfits and props, in a download and in your Unity projects. See
-  [Looking inside a download](#looking-inside-a-download).
-- **A bar you can't miss** says how far an import has got. See [Importing a model](#importing-a-model).
-- **Pose controls.** Move an avatar's hand or foot, and its arm or leg follows. See [Pose controls](#pose-controls).
-
-## What's new in 0.8.0
-
-- **Scenes.** Import a whole Unity scene, with every model and prefab in it where the scene has it. See [Scenes](#scenes).
-- **Install it so updates come.** Add Hoard's repository to Blender, and install from there. A copy installed by dragging the `.zip` in
-  never updates. See [Installing and updating](#installing-and-updating).
-- **Packages, `.zip`s and Assets stand out** in the folders, each with its own icon. See [Folders](#folders).
-- **Drag a material by its picture,** as well as by its name. See [Dragging a material onto a part](#dragging-a-material-onto-a-part).
-- **Big prefabs no longer stop with "Singular matrix".** See [Prefabs](#prefabs).
-- **Shape keys a prefab sets come in as it sets them,** where some came in at 0. See [Shape keys](#shape-keys).
-- **Your Unity projects are listed with any Hoard,** not only Hoard 6.0 beta 10 and newer, and a project the Creator Companion or ALCOM
-  wrote with `/` or a slash at the end is no longer left out. See [Your Unity projects](#your-unity-projects).
-- **Settings before each import:** how big it comes in, where, and what comes with it, kept from one import to the next. See
-  [Import settings](#import-settings).
 
 ## What you need
 
@@ -196,8 +75,7 @@ choose the `.zip`, then tick **Hoard**. Install each new version the same way.
 ### Why a `.zip` dragged in doesn't update
 
 When you drag the `.zip` into Blender 4.2 or newer, Blender keeps that copy in its own **Local** repository. **Local** has nowhere to
-get updates from, so Blender never offers one, even once Hoard's repository is added. **New in 0.8.0:** the website, this wiki and
-every release's notes give the repository first.
+get updates from, so Blender never offers one, even once Hoard's repository is added.
 
 To move a copy you installed from the `.zip`:
 
@@ -236,7 +114,7 @@ library, or a link to some other site than its store.
 
 In the 3D View, press **N** to open the sidebar, and choose the **Hoard** tab.
 
-It's in sections (0.20.0). Click one's name to open or close it, and drag it by the dots at its right to put it somewhere else. All but **Library** are closed at first:
+It's in sections. Click one's name to open or close it, and drag it by the dots at its right to put it somewhere else. All but **Library** are closed at first:
 
 - **Library:** your products, to import from. The one you choose is in it, under **Chosen Product**. See [The chosen product](#the-chosen-product).
 - **Pose Controls:** rings and other controls to pose the avatar you've selected. See [Pose controls](#pose-controls).
@@ -275,6 +153,14 @@ The tab is in English, Japanese, Korean and Brazilian Portuguese, whichever Blen
 
 ## The chosen product
 
+![A chosen product, with the files in its download](https://hoard.furryup.link/img/docs/blender-product-en.webp)
+
+1. What's in the download, by kind.
+2. Click a file's name to choose it. The button beside it imports it.
+3. **Import** brings the chosen one in.
+4. The gear shows the [import settings](#import-settings).
+5. **What's in It** lists its parts, without importing it.
+
 Choose a product, by its picture's name or its line in the list, and **Chosen Product** shows:
 
 - **Its name,** and its creator and store. For one of your Unity projects, where the project is.
@@ -295,9 +181,9 @@ The buttons above the files are the kinds it found, each with how many:
 
 | Button | What it lists |
 |---|---|
-| **Avatars** | Unity prefabs (`.prefab`) with VRChat's Avatar Descriptor, and those made from one (its variants). **New in 0.9.0.** See [Prefabs](#prefabs) |
+| **Avatars** | Unity prefabs (`.prefab`) with VRChat's Avatar Descriptor, and those made from one (its variants). See [Prefabs](#prefabs) |
 | **Prefabs** | Every other Unity prefab: an outfit or a prop as it's set up in Unity, with its materials. See [Prefabs](#prefabs) |
-| **Scenes** | Unity scenes (`.unity`). **New in 0.8.0.** See [Scenes](#scenes) |
+| **Scenes** | Unity scenes (`.unity`). See [Scenes](#scenes) |
 | **Models** | `.fbx`, `.obj`, `.glb`, `.gltf`, `.vrm`, `.stl`, `.ply`, `.usd` (`.usda`, `.usdc`, `.usdz`), `.abc` and `.dae` |
 | **Blend files** | Blender's own `.blend` files |
 | **Materials** | Unity materials (`.mat`), made into Blender's |
@@ -316,7 +202,7 @@ When there are more than 12 files, you see them in the folders they're in, a fol
 Click a folder to open it, and the line above them to go back out. A folder that holds nothing but one other is opened straight
 through. The folder button beside the search turns this off, for one long list.
 
-**New in 0.8.0:** where the files came from has its own icon. A Unity package has a box, a `.zip` a zip, and the **Assets** and
+Where the files came from has its own icon. A Unity package has a box, a `.zip` a zip, and the **Assets** and
 **Packages** that a project or a package keeps its files in a drive, with each package in a project's **Packages** a box too. The
 folder they're all in is in a frame at the top, and hovering over one says what it is.
 
@@ -370,7 +256,7 @@ Some kinds need more:
 
 The images are packed into your `.blend` file, so it has them wherever you take it. A picture two models use is in your file once.
 
-**New in 0.14.0:** Hoard's mascot shows how far an import has got, near the bottom of every 3D View. It begins hollow and grey, gets its
+Hoard's mascot shows how far an import has got, near the bottom of every 3D View. It begins hollow and grey, gets its
 armature bone by bone, and then its colours from its feet up. Once everything is in, it opens its eyes, hops and waves, and goes. Beside
 it are what's coming in, what Hoard is doing now, and how much of all of it is done, from reading it to its last texture. The mascot is
 at the top of the Hoard tab too, with an **X** to stop the import. **Esc** stops it too. Once Blender has begun to bring something in, the **X** waits, and **Esc** is what stops it.
@@ -428,11 +314,11 @@ with:
 - what glows, and how strongly;
 - its matcaps: Poiyomi's four and lilToon's two, with their masks, colours and how they're blended. Each is in a frame with its name
   in the Shader Editor;
-- its decals (**new in 0.14.0**): Poiyomi's four, and lilToon's second and third colours. Each is where its shader puts it, with its size,
+- its decals: Poiyomi's four, and lilToon's second and third colours. Each is where its shader puts it, with its size,
   turn, mirroring, UV map, masks, colour, blending and glow, in a frame of its own in the Shader Editor. A decal that moves by itself
   keeps still.
 
-**A shader Hoard doesn't know** (**new in 0.15.0**) says nothing about what its settings are for, so Hoard goes by what they're called: the
+**A shader Hoard doesn't know** says nothing about what its settings are for, so Hoard goes by what they're called: the
 likeliest picture or colour is the main one. Layers that each have a switch, a picture and a colour come in one over the other. It may
 look plainer than in Unity.
 
@@ -443,7 +329,7 @@ itself from that one. When a picture it uses isn't in the download, the message 
 
 You can put a material straight onto the part of something where you want it.
 
-1. Press on the material's name, or **new in 0.8.0**, on its picture.
+1. Press on the material's name, or on its picture.
 2. Move the pointer, out of Hoard's tab and into the 3D View. A card with its picture and name goes along with the pointer.
 3. The faces it would go on light up as you pass over them, and the card says which part that is.
 4. Let go, and it's imported onto that part: into the material slot of the face you let go over. It comes in with the
@@ -518,14 +404,13 @@ is in the package.
 A prefab with many parts takes a while. Beside the mascot it says which model it's on, and **Esc** stops it. A prefab is all or nothing:
 stopped partway, or when one of its models won't open, nothing of it stays in your file.
 
-**New in 0.8.0:** a big prefab no longer stops with "Singular matrix". That happened when the first bone an outfit's mesh is on was
-scaled to nothing in Unity, as parts that are switched off often are. Now those points are fitted on the other bones they're on, or
-as near as Hoard can, the rest comes in as before, and the message names the parts.
+Parts that are switched off in Unity are often on a bone that's scaled to nothing. Their points are fitted on the other bones they're on, or
+as near as Hoard can, and the message names the parts.
 
 ### Avatars with a lot of materials
 
-**New in 0.14.0.** A picture takes many times its file's size once Blender shows it, in your computer's memory and on its graphics card. An
-avatar with a lot of materials could freeze Blender for minutes, or have it closed.
+A picture takes many times its file's size once Blender shows it, in your computer's memory and on its graphics card. An
+avatar with a lot of materials could freeze Blender for minutes, or have it closed, so Hoard loads them with care.
 
 - **One material at a time.** In a 3D View that shows materials, those with a lot of pictures are loaded one at a time, beside the
   mascot. **Esc** stops there, and the rest stay one plain colour.
@@ -553,7 +438,7 @@ An outfit goes on an avatar's own bones, so posing the avatar moves its clothes 
 - **Bones the avatar hasn't got** (a skirt's, a tail's, a jacket's strings) are added to it.
 - **Something with no bones of its own,** a hat or glasses, goes on the bone it's for, such as the head.
 - **Shape keys that follow the body.** Where an outfit's shape keys follow the body's in Unity (VRCFury's Blendshape Link), they do in
-  Blender: each has a driver, so moving the body's moves the outfit's. **New in 0.8.0:** a shape key the outfit's own prefab sets
+  Blender: each has a driver, so moving the body's moves the outfit's. A shape key the outfit's own prefab sets
   otherwise is kept as it sets it, and doesn't follow.
 - **A whole character isn't put on another.** Something with eyes that move or a mouth that speaks is someone, not something to wear.
 
@@ -586,7 +471,7 @@ something with another on is listed too. A two-axis puppet is a slider for each 
 
 ### Finding your way in its menus
 
-**New in 0.14.0.** An avatar's menus are as they are in VRChat, each in the menu it's in.
+An avatar's menus are as they are in VRChat, each in the menu it's in.
 
 - **Click a menu's name** to open or close it. Beside it is how many of its toggles are on, such as 2 / 9. **Shift**-click does the same with
   the menus in it. An avatar with more than 14 toggles begins with its menus closed.
@@ -600,8 +485,6 @@ An avatar that came in with an earlier version has the menus and the search. Imp
 missing.
 
 ### What toggles and sliders change
-
-**New in 0.13.0**, but for the first row:
 
 | They change | How it goes in Blender |
 |---|---|
@@ -620,7 +503,7 @@ missing.
 
 ### Working on its meshes
 
-**New in 0.20.0.** A toggle that leaves out part of a mesh, such as the body under a jacket, does so with a **Mask** modifier called **Hidden in Unity**. To work on
+A toggle that leaves out part of a mesh, such as the body under a jacket, does so with a **Mask** modifier called **Hidden in Unity**. To work on
 the mesh without it:
 
 - **Press Mask Modifiers** in **Toggles** to remove them from all of the avatar's meshes. Its toggles don't add them again until you press it once more,
@@ -630,21 +513,21 @@ the mesh without it:
 
 ## Pose controls
 
-**New in 0.9.0.** Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives it
+Select an avatar you've imported, or any part of it, and open **Pose Controls**. **Add IK and FK Controls** gives it
 these, and leaves you in Pose Mode:
 
 - **A ring** at each hand and foot. Move it, and the limb follows. Turn it, and the hand or foot turns.
 - **A small ball** behind each elbow, and in front of each knee. It's where the elbow or knee points.
-- **A ball** at the tip of its tail, if it has one (**new in 0.12.0**). Move it, and the tail bends to it.
-- **A square at its hips** (**new in 0.15.0**). Move or turn it, and the whole body goes along.
-- **A ring at its chest** (**new in 0.13.0**). Move it, and the back bends. Turn it, and the chest turns (**new in 0.18.0**).
-- **A ring round its head** (**new in 0.15.0**). Turn it, and the head turns. Move it, and the neck follows.
-- **A circle on the floor** (**new in 0.16.0**). Move or turn it, and the avatar goes with its hands and feet.
-- **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body. Each is a thin circle with
-  a line through it (0.18.0).
-- **A pin over each finger** (**new in 0.17.0**) that curls it, and a bone for each of its joints. See [Hands](#hands).
-- **An arc behind each heel** (**new in 0.17.0**) that rolls the foot, and one in front of its toes. See [Feet](#feet).
-- **A ball in front of its face** (**new in 0.19.0**) that its eyes look at. See [Eyes](#eyes).
+- **A ball** at the tip of its tail, if it has one. Move it, and the tail bends to it.
+- **A square at its hips**. Move or turn it, and the whole body goes along.
+- **A ring at its chest**. Move it, and the back bends. Turn it, and the chest turns.
+- **A ring round its head**. Turn it, and the head turns. Move it, and the neck follows.
+- **A circle on the floor**. Move or turn it, and the avatar goes with its hands and feet.
+- **Bones that join up** from its hips to its head, and to its shoulders. Turn them to turn the body. Each is a thin circle with
+  a line through it.
+- **A pin over each finger** that curls it, and a bone for each of its joints. See [Hands](#hands).
+- **An arc behind each heel** that rolls the foot, and one in front of its toes. See [Feet](#feet).
+- **A ball in front of its face** that its eyes look at. See [Eyes](#eyes).
 
 Only what can be moved shows. The thin lines show where a limb, the neck or a tail goes, and can't be selected.
 
@@ -669,7 +552,7 @@ that was bent slightly the wrong way goes to its usual side.
 
 ### What shows while you pose
 
-**New in 0.20.0.** An avatar can have hundreds of bones. Once it has controls, only those show: the bones of its hair and its clothes, its twist bones and all its
+An avatar can have hundreds of bones. Once it has controls, only those show: the bones of its hair and its clothes, its twist bones and all its
 others are hidden.
 
 - **Other Bones**, at the bottom of **Pose Controls**, shows them again, and hides them when you're done. They also show again once you take the controls away.
@@ -683,19 +566,19 @@ others are hidden.
 | For each limb | What it does |
 |---|---|
 | **IK** | It follows its ring. Move the hips, and the feet stay where they are |
-| **FK** | You turn it bone by bone. The bones you turn join up (**new in 0.15.0**), and the avatar's own turn as they do |
-| **Off** (**new in 0.15.0**) | You turn each of its own bones, as without controls |
+| **FK** | You turn it bone by bone. The bones you turn join up, and the avatar's own turn as they do |
+| **Off** | You turn each of its own bones, as without controls |
 | The slider | Anything between IK and the other one, 1 being IK. Right-click it to keyframe it |
 
-- **It keeps the pose it's in** when you go from one to another, how far it's twisted too (0.15.0).
+- **It keeps the pose it's in** when you go from one to another, how far it's twisted too.
 - With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
 - On **FK**, a limb turns with the body. Select the first of its circles and lower **Turn with the Body**, and it goes on pointing where it did
-  (**new in 0.18.0**).
+ .
 - An arm or a leg that's already animated starts **Off**, so its animation goes on as it is.
 
 ### What a control goes with
 
-**New in 0.18.0.** Move the hips, and a hand on IK stays where it is: that's how you keep a hand on a wall. To keep it on a hip, select its ring
+Move the hips, and a hand on IK stays where it is: that's how you keep a hand on a wall. To keep it on a hip, select its ring
 and choose **Hips** under **Goes With** in **Selected Control**, below the rest of **Pose Controls**.
 
 | Control | What it can go with | At first |
@@ -705,8 +588,8 @@ and choose **Hips** under **Goes With** in **Selected Control**, below the rest 
 | The ball at an elbow | As its hand's, but for **Head**; or **Hand** | **Floor Circle** |
 | The ball at a knee | As its foot's; or **Foot** | **Floor Circle** |
 | The ring round the head | **Floor Circle** or **Chest** | **Chest** |
-| The ball at the tip of a tail (**new in 0.19.0**) | **Nothing**, **Floor Circle** or **Hips** | **Hips** |
-| The ball the eyes look at (**new in 0.19.0**) | **Nothing**, **Floor Circle**, **Hips**, **Chest** or **Head** | **Head** |
+| The ball at the tip of a tail | **Nothing**, **Floor Circle** or **Hips** | **Hips** |
+| The ball the eyes look at | **Nothing**, **Floor Circle**, **Hips**, **Chest** or **Head** | **Head** |
 
 - **Nothing moves when you choose.** Several controls can be changed at once: select them all first.
 - **It can change partway through an animation:** the hand picks up a cup, and goes with the head from then on. If the control is animated, or
@@ -716,7 +599,7 @@ and choose **Hips** under **Goes With** in **Selected Control**, below the rest 
 
 ### Hands
 
-**New in 0.17.0.** An avatar whose fingers Hoard knows has **Hands** under **Pose Controls**, with a column for each hand:
+An avatar whose fingers Hoard knows has **Hands** under **Pose Controls**, with a column for each hand:
 
 | In each column | What it does |
 |---|---|
@@ -735,7 +618,7 @@ and choose **Hips** under **Goes With** in **Selected Control**, below the rest 
 
 ### Feet
 
-**New in 0.17.0.** Each foot has an arc behind its heel. Select it and press **R**, **X**, **X**, and the foot rolls, while its ring stays where
+Each foot has an arc behind its heel. Select it and press **R**, **X**, **X**, and the foot rolls, while its ring stays where
 it is:
 
 - **One way,** the heel comes up over the ball of the foot, and the toes stay flat on the floor. Past 45° it goes on over the tips of the toes.
@@ -747,36 +630,36 @@ on **FK** too. A foot whose toes are already animated keeps that, and has neithe
 
 ### The body
 
-**New in 0.12.0.** An avatar's own hips, spine, chest, neck and head often end short of each other, or point another way: Unity has no use
+An avatar's own hips, spine, chest, neck and head often end short of each other, or point another way: Unity has no use
 for where a bone ends. The yellow bones go exactly from joint to joint instead, with a line to each shoulder, leg and tail, and the
 avatar's own turn as they do.
 
 - **Turn them** to turn the body.
-- **Move or turn the square at the hips** (**new in 0.15.0**), and all of it goes along: the feet stay where they are, and so do the hands,
+- **Move or turn the square at the hips**, and all of it goes along: the feet stay where they are, and so do the hands,
   while they're on IK. The circle at the hips, turned by itself, turns only them and what's on them.
-- **The square can turn the body round its middle** (**new in 0.19.0**), for a flip, a fall or a lean. Select it, and under **Turns Round** choose
+- **The square can turn the body round its middle**, for a flip, a fall or a lean. Select it, and under **Turns Round** choose
   **Body's Middle** in place of **Hips**. Nothing moves as you choose, and it can change partway through an animation, as
   [Goes With](#what-a-control-goes-with) does.
-- **Move or turn the circle on the floor** (**new in 0.16.0**) to take the avatar somewhere else, its hands and feet too. The triangle on it
+- **Move or turn the circle on the floor** to take the avatar somewhere else, its hands and feet too. The triangle on it
   points the way the avatar faces.
-- **Move the ring at the chest** (**new in 0.13.0**), and the back bends from the hips up. The head and shoulders go with it, and the hips stay
+- **Move the ring at the chest**, and the back bends from the hips up. The head and shoulders go with it, and the hips stay
   where they are. To straighten it, clear the ring's place (**Alt+G**).
-- **Turn the ring at the chest** (**new in 0.18.0**), and the chest turns as far, each part of the back an equal share of it. The ring stays round
+- **Turn the ring at the chest**, and the chest turns as far, each part of the back an equal share of it. The ring stays round
   the chest as you move it, and goes on with your mouse past where the back reaches. Clear its turn with **Alt+R**.
 - **Both work together** with the circles of the spine and the chest: turn those on top of it, whichever way the back is bent.
-- **Move the ring round the head** (**new in 0.15.0**), and the neck follows. Turn it, and the head turns. The neck and the chest
+- **Move the ring round the head**, and the neck follows. Turn it, and the head turns. The neck and the chest
   [go along](#how-much-goes-along) a little.
 - **Back** and **Head** have IK and FK too. On FK their ring is hidden, and you turn each bone. A head on IK shows its ring instead of the
   bones of the neck and head.
 - The avatar's own bones there are hidden meanwhile, as they'd be in the way. Its bones show in front of its meshes, as the controls are
   inside it.
 - **Body** has two buttons, **On** and **Off**. Off, the yellow bones are hidden and you turn the avatar's own. It keeps the pose it's in, and
-  is keyframed as a limb is. The head's ring is off with it (0.16.0).
+  is keyframed as a limb is. The head's ring is off with it.
 - A body that's already animated begins with it off.
 
 ### Eyes
 
-**New in 0.19.0.** An avatar whose eye bones Hoard knows has a ball in front of its face. Move it, and both eyes look at it.
+An avatar whose eye bones Hoard knows has a ball in front of its face. Move it, and both eyes look at it.
 
 | Slider, with the ball selected | What it does |
 |---|---|
@@ -790,14 +673,14 @@ avatar's own turn as they do.
 
 ### How much goes along
 
-**New in 0.16.0.** Turn your head, and your neck turns too. So it does here. Select the ring of a hand, a foot or the head, and its sliders
+Turn your head, and your neck turns too. So it does here. Select the ring of a hand, a foot or the head, and its sliders
 are in **Selected Control**, below the rest of **Pose Controls**:
 
 | Slider | On the ring of | What it does |
 |---|---|---|
 | **Forearm Twist** | a hand | How much of the hand's twist its forearm takes: half at first, as in Unity |
 | **Shin Twist** | a foot | The same for its shin: a quarter at first, as more of it turns the knee outwards |
-| **Shoulder Share** (**new in 0.17.0**) | a hand | How far the shoulder goes with the hand: up as you raise it, and forward as it reaches out. Half at first |
+| **Shoulder Share** | a hand | How far the shoulder goes with the hand: up as you raise it, and forward as it reaches out. Half at first |
 | **Neck Share** | the head | How much of the head's turn the neck takes: half at first |
 | **Chest Lean** | the head | How far the chest leans to where you move the head: a quarter at first |
 | **Turn with the Body** | the head | At 1 the head turns with the body. At 0 it goes on facing where it did |
@@ -808,14 +691,14 @@ are in **Selected Control**, below the rest of **Pose Controls**:
 
 ### Tails
 
-**New in 0.12.0.** Each tail on an avatar's hips gets a ball at its tip.
+Each tail on an avatar's hips gets a ball at its tip.
 
 - **IK:** move the ball, and the tail bends to it. The ball goes along when you move or turn the hips.
 - **FK:** you turn it bone by bone, with bones that join up. **Off** has you turn the tail's own. It keeps the pose it's in when you go from
   one to another, and in IK it bends from that shape: to curl a tail your way, turn its bones in FK, choose IK, then move the ball.
-- **The arc at its base** (**new in 0.19.0**) curls all of it on FK: select it and press **R**, **X**, **X**. Each bone takes an equal share, and its
+- **The arc at its base** curls all of it on FK: select it and press **R**, **X**, **X**. Each bone takes an equal share, and its
   tip turns twice as far as the arc. Turn the bones one by one on top of that.
-- **It can stay as the hips move** (**new in 0.19.0**). On IK, select the ball and choose **Floor Circle** or **Nothing** under
+- **It can stay as the hips move**. On IK, select the ball and choose **Floor Circle** or **Nothing** under
   [Goes With](#what-a-control-goes-with). On FK, select its first circle and lower **Turn with the Body**.
 - An avatar with several tails has a ball and a row for each: **Tail 1**, **Tail 2** and so on.
 - A tail is found by its bones' names: **Tail**, **tail_01**, **しっぽ**, **꼬리** and the like. A ponytail isn't one, and nor are a coat's
@@ -836,7 +719,7 @@ one keyframe to the next, and the arm or leg drifts.
 
 ### The same pose on the other side
 
-**New in 0.19.0.** Blender can turn a pose round, as in a mirror: what the left hand did, the right one does. Select every control with **A**, press
+Blender can turn a pose round, as in a mirror: what the left hand did, the right one does. Select every control with **A**, press
 **Ctrl+C**, then **Ctrl+Shift+V** (**Paste Pose Flipped** in Blender's **Pose** menu), here or on another frame. It works on IK and on FK, and for the
 fingers, the head, the tail and the eyes too. Only what you can see is pasted, so change each part to IK or FK first.
 
@@ -844,15 +727,15 @@ If an older version of Hoard gave the avatar its controls, take them away with *
 
 ### Auto IK
 
-**New in 0.15.0.** Blender has an IK of its own, that needs no controls: with **Auto IK** on, pull a bone, and those before it bend. It only
+Blender has an IK of its own, that needs no controls: with **Auto IK** on, pull a bone, and those before it bend. It only
 goes through bones that join up, which an avatar's own seldom do. The ones you turn on **FK** do, so it works on all of them.
 
 1. Choose **FK** for the limb or the tail, or for **Head**. The back works either way.
 2. Press **Auto IK**, at the bottom of **Pose Controls**. It's Blender's own switch, that's also in **Tool** in the sidebar.
 3. Select one of those circles and press **G**. An arm or a leg bends from its shoulder or hip to the bone you pull, and the head, the neck and the back bend
-   from the hips up. What's nearest the bone you pull bends the most (0.16.0). **Page Up** and **Page Down** say how many bones go along.
+   from the hips up. What's nearest the bone you pull bends the most. **Page Up** and **Page Down** say how many bones go along.
 
-- **A finger** bends to where you pull its tip, whichever its arm is on (0.17.0).
+- **A finger** bends to where you pull its tip, whichever its arm is on.
 - **The first bone** of an arm, a leg or a tail only turns: there's nothing before it to bend.
 - **The square and the bone at the hips** are moved, as without it.
 
@@ -862,10 +745,7 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
   their own, **Pose Controls: Body** and the like, and **Pose Controls (workings)**, which is hidden. They aren't sent with
   [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
-- **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
-  (0.12.0), the ring at the chest (0.13.0), the head's, the hips' and the FK bones of the limbs (0.15.0), the circle on the floor and what
-  goes along (0.16.0), the fingers', the feet's and the shoulders' (0.17.0), a chest ring that turns and what each control goes with
-  (0.18.0), and the eyes' ball, a tail's arc and what the square at the hips turns round (0.19.0). It keeps its pose, and what's animated goes on as it is:
+- **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since. It keeps its pose, and what's animated goes on as it is:
   nothing goes along with an animated ring until you move its sliders, and on an animated body, no shoulder goes along with its hand until
   then either. The same button puts back the controls of an arm, a leg or the body that you've deleted some of.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
@@ -876,18 +756,18 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
 
 ## Particles
 
-**New in 0.10.0.** With **With its particle systems** ticked, Unity's particle systems come in with their prefab or scene. Play the
+With **With its particle systems** ticked, Unity's particle systems come in with their prefab or scene. Play the
 timeline to see them.
 
 - **They're where Unity has them.** One on an avatar goes with the bone it's on. One that's switched off in Unity begins hidden, and the
   avatar's own [toggles](#toggles) show and hide its particles too.
-- **They're Blender's own** (**new in 0.12.0**). Each is an object with a particle system, so what you know of Blender's particles works on
+- **They're Blender's own**. Each is an object with a particle system, so what you know of Blender's particles works on
   them.
 - **Flat particles face you** as you turn the view. In a render they face the scene's camera.
 
 ### Play them, or bake them
 
-**New in 0.14.0:** they're where they should be at any frame you go to. Hoard has Blender work them out for the whole timeline when they come
+They're where they should be at any frame you go to. Hoard has Blender work them out for the whole timeline when they come
 in. Move or pose what they're on, or change one of their settings, and that's done again once you've left it alone for a moment.
 
 Blender by itself works them out one frame after another, and forgets them when a file is closed. So bake them for a Blender that hasn't got
@@ -968,7 +848,7 @@ parts: parent, position, rotation, scale, aim and look at.
 - Nothing moves as it comes in. From then on, it goes as it does in Unity.
 - What they follow is in a hidden bone collection called **Constraints**: a bone for each source, standing where the held part is
   now.
-- **You can still pose a bone that's held** (**new in 0.13.0**), such as a twist bone: turn, move or size it by hand, and that goes on top of
+- **You can still pose a bone that's held**, such as a twist bone: turn, move or size it by hand, and that goes on top of
   what its constraint does. The bone's own constraint is called **Held**: lower its **Influence** to have less of it. An avatar you imported
   before 0.13.0 has to come in again for this.
 - One that Blender has no match for isn't set, and the message says how many there were.
@@ -985,11 +865,11 @@ Untick **With its constraints** to leave them all out.
   for. With this on, none is set further than Unity shows it, and the message says how many were kept there. Off, they're as far as
   they're set.
 
-**New in 0.8.0:** a shape key you set on a prefab in Unity comes in as you set it, in three cases where it came in at 0:
+A shape key you set on a prefab in Unity comes in as you set it, for these too:
 
 - **An outfit linked to the body.** It's kept as the outfit's prefab sets it, and its other shape keys still follow the body's.
-- **The avatar's animator.** One that begins a shape key at another value, such as a slider in its menu that starts at 0, no longer
-  changes one the prefab sets. VRCFury's and Modular Avatar's toggles still do.
+- **The avatar's animator.** One that begins a shape key at another value, such as a slider in its menu that starts at 0, doesn't
+  change one the prefab sets. VRCFury's and Modular Avatar's toggles still do.
 - **A part Hoard couldn't find.** The setting goes on the model's skinned mesh, when it has only one.
 
 The message says when it kept a shape key as the prefab sets it, or couldn't put one on. Blender's System Console (**Window ›
@@ -997,7 +877,7 @@ Toggle System Console** on Windows) lists each, with why.
 
 ## Scenes
 
-**New in 0.8.0.** A Unity scene (a `.unity` file) is a whole place: a world, a showroom, a photo set. Choose **Scenes** in a product's
+A Unity scene (a `.unity` file) is a whole place: a world, a showroom, a photo set. Choose **Scenes** in a product's
 list, or in one of your [Unity projects](#your-unity-projects), choose one, and **Import**.
 
 - **Everything that's a model comes in where the scene has it:** each model and prefab, and Unity's own cubes, spheres and planes,
@@ -1016,7 +896,7 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
   parts it couldn't put in.
 - **Big scenes** take a while. The mascot shows how far it's got, and **Esc** stops it and leaves nothing of it behind. A scene in
   a project is only read, where it is.
-- **If memory runs low** (0.8.1), Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
+- **If memory runs low**, Hoard stops the scene before Windows or Linux would close Blender, takes it back, and says so, with
   room to spare for Blender's undo step of it. Close other programs, untick **With Unity's materials** in **Import Settings**, or import
   the scene's prefabs one at a time.
 
@@ -1025,7 +905,7 @@ Its [import settings](#import-settings) are a prefab's, but for **Merge armature
 
 ### Baked lighting
 
-**New in 0.11.0.** Most worlds have their light worked out in Unity ahead of time, and kept in pictures called lightmaps. With **With its baked
+Most worlds have their light worked out in Unity ahead of time, and kept in pictures called lightmaps. With **With its baked
 lighting** ticked, each part of a scene gets its own piece of that light, so the scene is lit with no lights in Blender.
 
 ![The mascot in a room lit by the light Unity baked for it](https://hoard.furryup.link/img/docs/blender-lighting-en.webp)
@@ -1048,7 +928,7 @@ lighting** ticked, each part of a scene gets its own piece of that light, so the
 
 ## Import settings
 
-**New in 0.8.0.** **Import** shows the settings for that kind of file first, with **Import** to go on and **Cancel** to change nothing.
+**Import** shows the settings for that kind of file first, with **Import** to go on and **Cancel** to change nothing.
 They're kept in Blender's preferences, so each import starts with what you chose last, in every file you open.
 
 ![The settings that come before an import](https://hoard.furryup.link/img/docs/blender-settings-en.webp)
@@ -1122,7 +1002,7 @@ for them, the one you opened from Hoard last first. Choose one to see the prefab
   **Draw pictures of what's in your Unity projects** in the add-on's preferences.
 - **Where the list comes from.** Hoard 6.0 beta 10 or newer says which projects it has each time you open its **Projects** page. With
   an older Hoard, they're the projects on its **Projects** page all the same, which it shares with the Creator Companion and ALCOM
-  (**new in 0.8.0**), and any that have [Hoard for Unity](Hoard-for-Unity) in them. A project that isn't there any more is left out.
+ , and any that have [Hoard for Unity](Hoard-for-Unity) in them. A project that isn't there any more is left out.
   Choose **Reload** once the list has changed.
 
 When none are listed, the tab says to open **Projects** in the Hoard app once.
@@ -1274,10 +1154,10 @@ in as it should, it's a warning. It can say:
 | **Stopped. Nothing was imported.** | You pressed **Esc** before anything was in |
 | **Parts that are hidden, as they are in Unity: 4.** | They start off in the game. Switch them on under [Toggles](#toggles) or in the Outliner |
 | **Its toggles are in Hoard's tab, under Toggles.** | It has toggles: see [Toggles](#toggles) |
-| **Materials left plain, so that Blender stays usable: 12.** | **New in 0.14.0.** See [Avatars with a lot of materials](#avatars-with-a-lot-of-materials) |
-| **Its particle systems are in Hoard's tab, under Particles: 6.** | **New in 0.10.0.** How many came in: see [Particles](#particles) |
-| **Particle systems left out, as other particles give them off: 1.** | **New in 0.10.0.** They only show as another system's particles land or end, which Blender's don't do |
-| **What they do in Unity that Blender's particles don't: collisions, lights.** | **New in 0.12.0.** The particles came in without that: see [What's as Unity has it](#whats-as-unity-has-it) |
+| **Materials left plain, so that Blender stays usable: 12.** | See [Avatars with a lot of materials](#avatars-with-a-lot-of-materials) |
+| **Its particle systems are in Hoard's tab, under Particles: 6.** | How many came in: see [Particles](#particles) |
+| **Particle systems left out, as other particles give them off: 1.** | They only show as another system's particles land or end, which Blender's don't do |
+| **What they do in Unity that Blender's particles don't: collisions, lights.** | The particles came in without that: see [What's as Unity has it](#whats-as-unity-has-it) |
 | **With its constraints: 6.** | How many constraints were set |
 | **Constraints that couldn't be set: 1.** | Blender has no match for them |
 | **Shape keys kept at what Unity shows, that were set to more: 2.** | **Keep shape keys in range** kept them there |
@@ -1286,16 +1166,16 @@ in as it should, it's a warning. It can say:
 | **Files it uses that Hoard couldn't find: 3.** | Models or materials from another download. See [When it uses files from elsewhere](#when-it-uses-files-from-elsewhere) |
 | **Parts that couldn't be put in: Name.** | Their mesh isn't in any of its model files, such as one Unity made itself |
 | **Couldn't be read: Name.** | A prefab or material in it that couldn't be read |
-| **Parts fitted to their bones as near as Hoard could...** | **New in 0.8.0.** A bone they're on is scaled to nothing in Unity. Check how they look |
-| **Shape keys kept as the prefab sets them, though its animator begins them otherwise: Name.** | **New in 0.8.0.** See [Shape keys](#shape-keys) |
-| **Shape keys an outfit keeps as its prefab sets them, rather than following the body's: Name.** | **New in 0.8.0.** See [Outfits on your avatar](#outfits-on-your-avatar) |
-| **Shape keys the prefab sets that its mesh hasn't got: Name.** | **New in 0.8.0.** The model has no shape key of that name |
-| **Shape keys the prefab sets on parts Hoard couldn't find: Name.** | **New in 0.8.0.** The setting is for a part it couldn't find, and the model has more than one skinned mesh |
-| **Imported Showroom: 120 objects.** | **New in 0.8.0.** A scene is in, with how many objects |
-| **Not brought in: 3 lights, 1 camera.** | **New in 0.8.0.** What a scene has that stays in Unity |
-| **Parts lit by its baked lighting: 120.** | **New in 0.11.0.** How many parts of a scene have their light from Unity. See [Baked lighting](#baked-lighting) |
-| **Of those, lit evenly...: 30.** | **New in 0.11.0.** Parts with the right brightness, but no shadows across them. See [Baked lighting](#baked-lighting) |
-| **Hoard couldn't find or read its baked lighting.** | **New in 0.11.0.** The scene was baked, but the file its lighting is in isn't in the download or the project, or can't be read |
+| **Parts fitted to their bones as near as Hoard could...** | A bone they're on is scaled to nothing in Unity. Check how they look |
+| **Shape keys kept as the prefab sets them, though its animator begins them otherwise: Name.** | See [Shape keys](#shape-keys) |
+| **Shape keys an outfit keeps as its prefab sets them, rather than following the body's: Name.** | See [Outfits on your avatar](#outfits-on-your-avatar) |
+| **Shape keys the prefab sets that its mesh hasn't got: Name.** | The model has no shape key of that name |
+| **Shape keys the prefab sets on parts Hoard couldn't find: Name.** | The setting is for a part it couldn't find, and the model has more than one skinned mesh |
+| **Imported Showroom: 120 objects.** | A scene is in, with how many objects |
+| **Not brought in: 3 lights, 1 camera.** | What a scene has that stays in Unity |
+| **Parts lit by its baked lighting: 120.** | How many parts of a scene have their light from Unity. See [Baked lighting](#baked-lighting) |
+| **Of those, lit evenly...: 30.** | Parts with the right brightness, but no shadows across them. See [Baked lighting](#baked-lighting) |
+| **Hoard couldn't find or read its baked lighting.** | The scene was baked, but the file its lighting is in isn't in the download or the project, or can't be read |
 | **Its animation is read from the file as it plays...** | See [Importing a model](#importing-a-model) |
 
 A message names the first few problems, and the rest are left out of it.
