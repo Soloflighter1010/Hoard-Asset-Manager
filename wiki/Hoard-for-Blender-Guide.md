@@ -728,8 +728,8 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
 - **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
   (0.12.0), the ring at the chest (0.13.0), the head's, the hips' and the FK bones of the limbs (0.15.0), the circle on the floor and what
   goes along (0.16.0), and the fingers', the feet's and the shoulders' (0.17.0). It keeps its pose, and what's animated goes on as it is:
-  nothing goes along with an animated ring until you move its sliders. The same button puts back the controls of an arm, a leg or the body
-  that you've deleted some of.
+  nothing goes along with an animated ring until you move its sliders, and on an animated body, no shoulder goes along with its hand until
+  then either. The same button puts back the controls of an arm, a leg or the body that you've deleted some of.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
 - Ears and twist bones have none: turn their own bones.

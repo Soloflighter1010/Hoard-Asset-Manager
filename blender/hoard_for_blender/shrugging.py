@@ -34,8 +34,8 @@ def _whose(limb: str) -> str:
 
 
 def add(context, rig) -> None:
-    """Have each shoulder go with its hand. Nothing moves: one whose hand isn't where it rests is turned back by its own control. Where that, or the hand's
-    ring, is animated already, it goes nowhere until you say so."""
+    """Have each shoulder go with its hand. Nothing moves: one whose hand isn't where it rests is turned back by its own control. Where the hand's ring, or
+    anything of the body, is animated already, it goes nowhere until you say so."""
     lack = lacking(rig, posing.added(rig), posing.kept(rig))
     if not lack:
         return
@@ -60,9 +60,9 @@ def add(context, rig) -> None:
     grow(context, rig, new, (), under)
     posing._marked(rig, sets, marks)
     parts = {whose: name for name, whose in marks.items()}
+    body = any(posing._animated(rig, name) for name in there.values())   # (its hands are somewhere else from it all the while)
     for limb in lack:
-        moved = posing._animated(rig, limbs[limb]["hold"]) or posing._animated(rig, controls[limb])
-        _set(rig, limb, limbs[limb], parts[f"{_whose(limb)}|reach"], parts[f"{_whose(limb)}|goes"], lies[limb], moved)
+        _set(rig, limb, limbs[limb], parts[f"{_whose(limb)}|reach"], parts[f"{_whose(limb)}|goes"], lies[limb], body or posing._animated(rig, limbs[limb]["hold"]))
     rig.update_tag()
     context.view_layer.update()
     posing._turned(context, [(rig.pose.bones[control], stand[limb]) for limb, control in controls.items()])

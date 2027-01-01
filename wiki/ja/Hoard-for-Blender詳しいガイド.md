@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English ea02c371620e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 5f6aa10bfa11). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -582,7 +582,7 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 
 - **アバター自身のボーンはそのままです。** 名前も、レスト位置も、メッシュが付いているボーンも変わりません。追加したボーンは、ボーンコレクション **Pose Controls** と、隠れている **Pose Controls (workings)** にあり、[Unityに送る](#unityに送る)では送られません。
 - **コントロールを取り除く** を選ぶと、すべてなくなります。アバターは今のポーズのままです。
-- **前のバージョンで付けたコントロール** は、そのまま使えます。**残りのコントロールを追加** で、そのあとに増えたものを足せます。体としっぽのもの(0.12.0)、胸の輪(0.13.0)、頭と腰のもの、腕や脚のFKのボーン(0.15.0)、床の円と一緒に動くもの(0.16.0)、指、足、肩のもの(0.17.0)です。ポーズは保たれ、アニメーションもそのまま続きます。アニメーションの付いた輪では、スライダーを動かすまで、何も一緒には動きません。腕や脚、体のコントロールの一部を消してしまったときも、同じボタンで元に戻せます。
+- **前のバージョンで付けたコントロール** は、そのまま使えます。**残りのコントロールを追加** で、そのあとに増えたものを足せます。体としっぽのもの(0.12.0)、胸の輪(0.13.0)、頭と腰のもの、腕や脚のFKのボーン(0.15.0)、床の円と一緒に動くもの(0.16.0)、指、足、肩のもの(0.17.0)です。ポーズは保たれ、アニメーションもそのまま続きます。アニメーションの付いた輪では、スライダーを動かすまで、何も一緒には動きません。体にアニメーションが付いているときは、肩も同じです。腕や脚、体のコントロールの一部を消してしまったときも、同じボタンで元に戻せます。
 - プレハブだけでなく、体や腕、脚がわかるアーマチュアなら、どれでも使えます。Unityでのアバターの設定か、ボーンの名前(**UpperArm_L**、**Left elbow**、**thigh.L** など)から見つけます。わからない腕や脚には、コントロールは付きません。
 - 耳とツイストボーンには付きません。それぞれのボーンを回してください。
 

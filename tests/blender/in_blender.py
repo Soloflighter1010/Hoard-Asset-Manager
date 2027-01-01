@@ -3577,8 +3577,8 @@ def as_they_were_in_0_16(posing, rig):
 
 def controls_from_0_16():
     """One given its controls by 0.16, and posed: it gets those for its fingers, its feet and its shoulders, and nothing moves, whatever it's on. Where
-    an arm's animated, its shoulder stays as it is until you say so."""
-    for case in ("posed", "on FK", "off", "animated"):
+    an arm or the body's animated, the shoulder stays as it is until you say so."""
+    for case in ("posed", "on FK", "off", "animated", "its body animated"):
         posing, rig, names, own = one_with_paws()
         as_they_were_in_0_16(posing, rig)
         beside, pose, limbs = [importlib.import_module(f"{NAME}.{name}") for name in ("gripping", "stepping")], rig.pose.bones, posing.kept(rig)
@@ -3594,16 +3594,21 @@ def controls_from_0_16():
             for limb in ("Left arm", "Right leg"):
                 same(bpy.ops.hoard.turn_limb(limb=limb, ik=False, off=case == "off"), {"FINISHED"})
         each, scene = {}, bpy.context.scene
-        for frame, far in ((1, 0.0), (20, -0.25)) if case == "animated" else ():
-            reach_up(rig, limbs["Left arm"], far)
-            left.keyframe_insert("location", frame=frame)
-        for frame in (1, 8, 20) if case == "animated" else ():
+        for frame, far in ((1, 0.0), (20, -0.25)) if "animated" in case else ():
+            if case == "animated":
+                reach_up(rig, limbs["Left arm"], far)
+                left.keyframe_insert("location", frame=frame)
+            else:
+                spine = pose[posing.body(rig)["parts"]["Spine"][0]]
+                spine.rotation_mode, spine.rotation_euler = "XYZ", (far, 0, 2 * far)
+                spine.keyframe_insert("rotation_euler", frame=frame)
+        for frame in (1, 8, 20) if "animated" in case else ():
             scene.frame_set(frame)
             each[frame] = an_avatars_pose(rig, own)
         posed = an_avatars_pose(rig, own)
         same((bpy.ops.hoard.add_controls(), posing.lacking(rig), len(beside[0].hands(rig)), len(beside[1].feet(rig))), ({"FINISHED"}, False, 2, 2), case)
         still(rig, posed, f"{case}: in its pose")
-        same(left[posing.SHRUG], 0.0 if case == "animated" else 0.5, case)
+        same(left[posing.SHRUG], 0.0 if "animated" in case else 0.5, case)
         for frame, there in each.items():
             scene.frame_set(frame)
             still(rig, there, f"and on frame {frame}")
