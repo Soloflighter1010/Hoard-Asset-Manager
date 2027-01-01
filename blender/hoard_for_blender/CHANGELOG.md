@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0
+
+- **Controls for hair, ears, skirts and whatever else swings.** Hoard finds them by the avatar's PhysBones. One control curls a whole strand, and
+  each of its bones can be turned on top of that, or the strand moved by its tip. They're in **Hair, Ears and Clothes**, under **Pose Controls**.
+  For an avatar you've imported before, import it again, or select the bones yourself.
+- **Eyes that look at something.** A ball in front of the face has both eyes follow it, and the head too, as far as you say.
+- **From IK to FK, or back, over many frames:** an arm, a leg, the head, the back or a tail changes on all of them at once, with keyframes in the
+  same pose. It's in **Keyframes and IK/FK**, with a button that keyframes every control of the avatar.
+- **A keying set of Hoard's own,** for the **I** key and Auto Keying: **Hoard Pose Controls**.
+- **One control curls a tail.** A tail can also stay where it is as the hips move, as a hand does.
+- **Turn the body round its middle** in place of its hips, for a flip or a fall.
+- For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose, and what's animated goes on as it is.
+
 ## 0.18.0
 
 - **Choose what a hand or a foot goes with:** the hips, the chest, the head, the circle on the floor, or nothing. A hand on a hip stays there as the

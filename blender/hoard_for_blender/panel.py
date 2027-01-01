@@ -1275,7 +1275,7 @@ class HOARD_PT_hands(_Tab, bpy.types.Panel):
 
 class HOARD_PT_keyframes(_Tab, bpy.types.Panel):
     """Keyframes on all of an avatar's controls, and a limb from one way to the other over many frames."""
-    bl_label = "Keyframes"
+    bl_label = "Keyframes and IK/FK"
     bl_parent_id = "HOARD_PT_posing"
     bl_options = {"DEFAULT_CLOSED"}
 

@@ -5197,21 +5197,21 @@ def a_product_in_its_folders():
     state, ask = session.state, choose("Whole Avatar", "PREFAB")
     kitsu = ("Whole.unitypackage", "Assets", "Kitsu")
     names = lambda: [f.name for f in state.files]   # noqa: E731
-    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 5)], 10), "straight to where there's a choice")
+    same((state.place, state.folders, len(names())), (kitsu, [("More", (*kitsu, "More"), 6)], 10), "straight to where there's a choice")
     same([contents.sort_of(kitsu, n) for n in range(3)], [contents.PACKAGE, contents.ROOT, None], "the package it came in, and its Assets")
     same([icon for icon in panel.FOLDER_ICONS.values() if icon not in panel._drawn], [], "icons Blender has")
     same([panel.HOARD_OT_open_in.description(None, Some(sort=s)) for s in ("PACKAGE", "")],
          [words.say("A Unity package. Show what's in it"), words.say("Show what's in this folder")])
     same(bpy.ops.hoard.open_in(to="/".join((*kitsu, "More"))), {"FINISHED"})
-    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab", "Sparks.prefab", "Wand.prefab"], [], 5))
+    same((sorted(names()), state.folders, len(ask.files)), (["Held jacket.prefab", "Moved.prefab", "Odd.prefab", "Sparks.prefab", "Swinging jacket.prefab", "Wand.prefab"], [], 6))
     same((state.tree.outward(state.place), state.tree.outward(kitsu)), (kitsu, None))
     ask.kind = "MATERIAL"
     same((state.tree, len(names()) > 1), (None, True), "a few are shown together")
     ask.kind = "PREFAB"
     same(state.place, (*kitsu, "More"), "where you were")
     ask.find = "kitsu JACKET"
-    same((sorted(names()), state.folders), (["Held jacket.prefab", "Jacket.prefab", "Old jacket.prefab"], []), "every word, in its name or its folders'")
-    same((state.matches["AVATAR"], state.matches["PREFAB"], state.matches["MODEL"], state.matches["IMAGE"]), (0, 3, 2, 0))
+    same((sorted(names()), state.folders), (["Held jacket.prefab", "Jacket.prefab", "Old jacket.prefab", "Swinging jacket.prefab"], []), "every word, in its name or its folders'")
+    same((state.matches["AVATAR"], state.matches["PREFAB"], state.matches["MODEL"], state.matches["IMAGE"]), (0, 4, 2, 0))
     ask.find = "more/held"
     same((names(), state.matches["AVATAR"]), (["Held jacket.prefab"], 1), "the avatar's in its own list")
     ask.kind = "AVATAR"
@@ -5220,10 +5220,10 @@ def a_product_in_its_folders():
     ask.find = "nothing like it"
     same((names(), ask.file), ([], -1))
     ask.find = ""
-    same(len(names()), 5)
+    same(len(names()), 6)
     session.preferences().folders = False
     try:
-        same((state.tree, len(names())), (None, 15), "or all of them together")
+        same((state.tree, len(names())), (None, 16), "or all of them together")
     finally:
         session.preferences().folders = True
     bpy.ops.hoard.open_in(to="not/here/now")

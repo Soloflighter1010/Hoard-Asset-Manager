@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English ab8604fd07a0). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 5cc6365b4091). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -7,6 +7,11 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 
 ## Nesta página
 
+- [Novidades da 0.19.0](#novidades-da-0190)
+- [Novidades da 0.18.0](#novidades-da-0180)
+- [Novidades da 0.17.0](#novidades-da-0170)
+- [Novidades da 0.16.0](#novidades-da-0160)
+- [Novidades da 0.15.0](#novidades-da-0150)
 - [Novidades da 0.14.0](#novidades-da-0140)
 - [Novidades da 0.13.0](#novidades-da-0130)
 - [Novidades da 0.12.0](#novidades-da-0120)
@@ -46,6 +51,14 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 - [O que a mensagem da importação quer dizer](#o-que-a-mensagem-da-importação-quer-dizer)
 - [Solução de problemas](#solução-de-problemas)
 - [Perguntas frequentes](#perguntas-frequentes)
+
+## Novidades da 0.19.0
+
+- **Cabelo, orelhas e roupas têm controles.** Um só enrola uma mecha inteira, uma orelha ou um lado de uma saia. O Hoard os encontra pelo que os faz balançar no VRChat. Veja [Cabelo, orelhas e roupas](#cabelo-orelhas-e-roupas).
+- **Olhos que olham para alguma coisa.** Mova uma bola na frente do rosto, e os dois olhos a seguem, e a cabeça também, se você quiser. Veja [Olhos](#olhos).
+- **De IK para FK, ou o contrário, em uma animação inteira,** e um botão que cria keyframes em todos os controles. Veja [Keyframes](#keyframes).
+- **Um só controle enrola uma cauda,** e ela pode ficar onde está enquanto o quadril se move. Veja [Caudas](#caudas).
+- **Gire o corpo em volta do meio dele,** para um salto mortal ou uma queda, e não do quadril. Veja [O corpo](#o-corpo).
 
 ## Novidades da 0.18.0
 
@@ -377,7 +390,7 @@ Um prefab pode ter dez roupas, todas ligadas no Unity, sem as quais o avatar com
 
 ### O que não vem
 
-PhysBones, contacts, luzes, sons e animações ficam no Unity. O animator do avatar só é lido para descobrir como ele começa.
+PhysBones, contacts, luzes, sons e animações ficam no Unity. O animator do avatar só é lido para descobrir como ele começa, e os PhysBones dele, só para descobrir quais ossos são [cabelo, orelhas e roupas](#cabelo-orelhas-e-roupas).
 
 ### Quando ele usa arquivos de outro lugar
 
@@ -479,6 +492,8 @@ Um avatar que entrou com uma versão anterior tem os menus e a pesquisa. Importe
 - **Ossos que se ligam** do quadril à cabeça, e aos ombros (**novo na 0.12.0**). Gire-os para girar o corpo. Cada um é um círculo fino com uma linha que passa por ele (0.18.0).
 - **Um pino sobre cada dedo** (**novo na 0.17.0**), que o dobra, e um osso para cada junta dele. Veja [Mãos](#mãos).
 - **Um arco atrás de cada calcanhar** (**novo na 0.17.0**), que rola o pé, e um na frente dos dedos. Veja [Pés](#pés).
+- **Uma bola na frente do rosto** (**novo na 0.19.0**), para onde os olhos olham. Veja [Olhos](#olhos).
+- Cabelo, orelhas, saias e tudo o mais que balança ganham os deles quando você pede (**novo na 0.19.0**). Veja [Cabelo, orelhas e roupas](#cabelo-orelhas-e-roupas).
 
 Só aparece o que pode ser movido. As linhas finas mostram aonde vai um membro, o pescoço ou uma cauda, e não podem ser selecionadas.
 
@@ -534,6 +549,8 @@ As partes são coleções de ossos da armação, com nomes como **Pose Controls:
 | A bola em um cotovelo | O mesmo que a mão, menos **Cabeça**; ou **Mão** | **Círculo no chão** |
 | A bola em um joelho | O mesmo que o pé; ou **Pé** | **Círculo no chão** |
 | O anel em volta da cabeça | **Círculo no chão** ou **Peito** | **Peito** |
+| A bola na ponta de uma cauda (**novo na 0.19.0**) | **Nada**, **Círculo no chão** ou **Quadril** | **Quadril** |
+| A bola para onde os olhos olham (**novo na 0.19.0**) | **Nada**, **Círculo no chão**, **Quadril**, **Peito** ou **Cabeça** | **Cabeça** |
 
 - **Nada se move quando você escolhe.** Dá para mudar vários controles de uma vez: selecione todos antes.
 - **Pode mudar no meio de uma animação:** a mão pega um copo, e dali em diante acompanha a cabeça. Se o controle tem animação, ou a **Inserção de chaves automática** (Auto Keying) do Blender está ligada, a mudança acontece no quadro em que você está. O que vem antes fica como estava, e em cada keyframe depois disso ele está onde estava.
@@ -572,6 +589,7 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 - **Gire-os** para girar o corpo.
 - **Mova ou gire o quadrado no quadril** (**novo na 0.15.0**), e tudo vai junto: os pés ficam onde estão, e as mãos também, enquanto estão em IK. O círculo fino do quadril, girado sozinho, só gira o quadril e o que está nele.
+- **O quadrado pode girar o corpo em volta do meio dele** (**novo na 0.19.0**), para um salto mortal, uma queda ou uma inclinação. Selecione-o e, em **Gira em volta de**, escolha **Meio do corpo** em vez de **Quadril**. Nada se move quando você escolhe, e dá para mudar no meio de uma animação, como em [Acompanha](#o-que-um-controle-acompanha).
 - **Mova ou gire o círculo no chão** (**novo na 0.16.0**) para levar o avatar a outro lugar, com as mãos e os pés. O triângulo nele aponta para onde o avatar está virado.
 - **Mova o anel no peito** (**novo na 0.13.0**), e as costas se curvam do quadril para cima. A cabeça e os ombros vão junto, e o quadril fica onde está. Para endireitar, limpe o lugar do anel (**Alt+G**).
 - **Gire o anel no peito** (**novo na 0.18.0**), e o peito gira o mesmo tanto, com cada parte das costas girando uma parte igual. O anel fica em volta do peito quando você o move, e continua com o mouse além de onde as costas alcançam. Limpe o giro com **Alt+R**.
@@ -581,6 +599,20 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 - Enquanto isso, os ossos do próprio avatar ali ficam escondidos, porque atrapalhariam. Os ossos aparecem na frente das malhas, porque os controles estão dentro delas.
 - **Corpo** tem dois botões, **Ligado** e **Desligado**. Desligado, os ossos amarelos ficam escondidos e você gira os do próprio avatar. Ele mantém a pose em que está, e recebe keyframes como um membro. O anel da cabeça se desliga junto (0.16.0).
 - Um corpo que já tem animação começa com isso desligado.
+
+### Olhos
+
+**Novo na 0.19.0.** Um avatar cujos ossos dos olhos o Hoard conhece tem uma bola na frente do rosto. Mova-a, e os dois olhos olham para ela.
+
+| Controle deslizante, com a bola selecionada | O que faz |
+|---|---|
+| **Olhos olham aqui** | Quanto os olhos seguem a bola: totalmente, no começo. Em 0, você gira os ossos dos olhos do próprio avatar |
+| **Cabeça vira para cá** | Quanto a cabeça também vira para ela: nada, no começo |
+
+- Os olhos giram até 25° para os lados e 15° para cima ou para baixo, e a cabeça até 70° e 45°, então uma bola atrás do avatar não vira os olhos dele do avesso.
+- **Ela acompanha a cabeça** no começo. Escolha **Círculo no chão** ou **Nada** em **Acompanha**, e os olhos ficam em um ponto só enquanto o avatar se move.
+- Olhos que já têm animação continuam como estão, até você aumentar **Olhos olham aqui**.
+- Em muitos avatares, os olhos também se movem por chaves de formato (shape keys), ou só por elas. Elas ficam em [Chaves de formato](#chaves-de-formato).
 
 ### Quanto vai junto
 
@@ -604,8 +636,40 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 - **IK:** mova a bola, e a cauda se curva até ela. A bola vai junto quando você move ou gira o quadril.
 - **FK:** você a gira osso por osso, com ossos que se ligam. **Desligado** deixa você girar os da própria cauda. Ela mantém a pose em que está quando você passa de um para outro, e em IK ela se curva a partir dessa forma: para enrolar uma cauda do seu jeito, gire os ossos dela em FK, escolha IK, e depois mova a bola.
+- **O arco na base** (**novo na 0.19.0**) enrola a cauda inteira em FK: selecione-o e aperte **R**, **X**, **X**. Cada osso gira uma parte igual, e a ponta gira o dobro do arco. Por cima disso, gire os ossos um por um.
+- **Ela pode ficar onde está enquanto o quadril se move** (**novo na 0.19.0**). Em IK, selecione a bola e escolha **Círculo no chão** ou **Nada** em [Acompanha](#o-que-um-controle-acompanha). Em FK, selecione o primeiro círculo e diminua **Girar com o corpo**.
 - Um avatar com várias caudas tem uma bola e uma linha para cada: **Cauda 1**, **Cauda 2** e assim por diante.
 - Uma cauda é encontrada pelos nomes dos ossos: **Tail**, **tail_01**, **しっぽ**, **꼬리** e parecidos. Um rabo de cavalo não é uma, nem as abas de um casaco. Ela precisa de dois ossos ou mais.
+
+### Cabelo, orelhas e roupas
+
+**Novo na 0.19.0.** Abra **Cabelo, orelhas e roupas**, embaixo de **Controles de pose**, e escolha **Adicionar controles**. O número nele é quantas mechas o Hoard encontrou: uma mecha é um cacho de cabelo, uma orelha, um lado de uma saia, uma fita, ou qualquer outra coisa feita de alguns ossos em fila. O Hoard se guia pelos PhysBones do avatar, que os fazem balançar no VRChat.
+
+- **O arco na base de cada uma** a enrola inteira: selecione-o e aperte **R**, **X**, **X**. Cada osso gira uma parte igual.
+- **Os círculos** giram um osso cada, por cima disso. Eles se ligam, então o [Auto IK](#auto-ik) pode puxar uma mecha pela ponta.
+- **Selecione pelo painel,** onde há um botão para cada uma, agrupadas pelo osso em que estão. O que tem um número seleciona todas as daquele osso, para enrolar uma saia ou um cabelo inteiro de uma vez. Segure **Shift** para manter o que já está selecionado.
+- **Mover pela ponta** dá à mecha selecionada uma bola na ponta, e o resto se curva até ela. Aperte de novo para tirar a bola.
+- **Mostrar** as esconde enquanto você faz a pose do resto.
+- **Para uma mecha que o Hoard não encontrou,** ou um avatar que não veio de um prefab, selecione os ossos no modo de pose e escolha **Adicionar controles aos ossos selecionados**.
+- Mechas que já têm animação ficam como estão. **Remover estes controles** tira só estes, e o avatar mantém a pose.
+
+Elas não balançam sozinhas no Blender: os PhysBones ficam no Unity. Um avatar que você importou antes da 0.19.0 não diz o que balança, então importe-o de novo ou selecione os ossos.
+
+### Keyframes
+
+**Novo na 0.19.0.** Abra **Keyframes e IK/FK**, embaixo de **Controles de pose**:
+
+![Keyframes e IK/FK: um botão para todos os controles, e IK e FK para cada parte](https://hoard.furryup.link/img/docs/blender-keys-pt-BR.webp)
+
+1. Cria keyframes em todos os controles neste quadro.
+2. Muda uma parte para IK ou FK em todos os quadros mostrados.
+3. Cria keyframes em cada um desses quadros, ou só nos que já têm um.
+
+- **Criar keyframes em todos os controles** faz isso no quadro em que você está: onde cada um está, como está girado, os controles deslizantes dele e o que ele acompanha. Para que a tecla **I** e a **Inserção de chaves automática** (Auto Keying) façam o mesmo, escolha **Controles de pose do Hoard** como conjunto de chaves na linha do tempo.
+- **De IK para FK, ou o contrário, em muitos quadros.** Aperte **IK** ou **FK** ao lado de um braço, de uma perna, da cabeça, das costas ou de uma cauda, e ele muda em todos os quadros mostrados, com keyframes ali na mesma pose. Por exemplo, quando uma caminhada foi feita em IK e você quer balançar os braços dela em FK.
+- **No começo, só os quadros que já têm um keyframe** ganham um, e assim sobram poucos para mexer. O movimento entre eles pode mudar um pouco. Marque **Em todos os frames** para criar um em cada quadro, e ali o movimento também fica igual.
+- **Menos quadros:** defina um intervalo de pré-visualização na linha do tempo (aperte **P** ali, e arraste). O que vem antes e depois dele fica como estava.
+- Ele faz até 2.000 quadros de uma vez, e **Ctrl+Z** desfaz.
 
 ### Auto IK
 
@@ -623,9 +687,9 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 - **Os ossos do próprio avatar ficam como estão:** os nomes deles, onde repousam, e aquilo em que as malhas se apoiam. Os adicionados ficam em coleções de ossos só deles, como **Pose Controls: Body**, e em **Pose Controls (workings)**, que fica escondida. Eles não vão com [Enviar para o Unity](#enviar-para-o-unity).
 - **Remover controles** tira tudo isso. O avatar mantém a pose em que está.
-- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), os dos dedos, dos pés e dos ombros (0.17.0), e o anel no peito que gira e o que cada controle acompanha (0.18.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele, e, em um corpo animado, nenhum ombro acompanha a mão antes disso. O mesmo botão devolve os controles de um braço, de uma perna ou do corpo quando você apagou alguns deles.
+- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), os dos dedos, dos pés e dos ombros (0.17.0), o anel no peito que gira e o que cada controle acompanha (0.18.0), e a bola dos olhos, o arco de uma cauda e em volta de que o quadrado do quadril gira (0.19.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele, e, em um corpo animado, nenhum ombro acompanha a mão antes disso. O mesmo botão devolve os controles de um braço, de uma perna ou do corpo quando você apagou alguns deles.
 - Funciona em qualquer armação cujo corpo, braços ou pernas o Hoard reconhece, não só na de um prefab: pelas configurações do próprio Unity para o avatar, ou pelos nomes dos ossos (**UpperArm_L**, **Left elbow**, **thigh.L** e parecidos). Um membro que ele não reconhece não tem controles.
-- Orelhas e ossos de torção não têm nenhum: gire os ossos deles.
+- Ossos de torção não têm nenhum: gire os ossos deles.
 
 ## Partículas
 
@@ -1057,7 +1121,7 @@ Efeitos de shader (contornos, brilhos, dissoluções) e PhysBones ficam no Unity
 
 ### Posso fazer poses com um avatar, ou animá-lo?
 
-Sim. Os ossos dele são do Blender como os de qualquer outro, e os [Controles de pose](#controles-de-pose) deixam você movê-lo pelas mãos e pelos pés. As animações dele ficam no Unity.
+Sim. Os ossos dele são do Blender como os de qualquer outro, e os [Controles de pose](#controles-de-pose) deixam você movê-lo pelas mãos e pelos pés, enrolar o cabelo e a cauda dele, e criar keyframes em tudo. As animações dele ficam no Unity.
 
 ### Posso importar o menu inteiro de um avatar do VRChat?
 

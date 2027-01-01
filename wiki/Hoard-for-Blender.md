@@ -31,7 +31,8 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
 - **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
   follows. Its body turns by bones that join up, from hips to head (0.12.0), its back bends by its chest (0.13.0), and there's a control for
   its head and its hips (0.15.0). Its neck, chest and forearms go along as yours do (0.16.0), its hands
-  close and its feet roll (0.17.0), and a hand can stay on a hip (0.18.0). See [Pose controls](#pose-controls).
+  close and its feet roll (0.17.0), and a hand can stay on a hip (0.18.0). Its eyes look where you say, and its hair, ears and
+  skirt curl (0.19.0). See [Pose controls](#pose-controls).
 - **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
   the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
 - **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
@@ -257,6 +258,11 @@ move them.
 - **Feet** (0.17.0): turn the arc behind a heel, and the foot rolls over its toes, or back on its heel.
 - **What a control goes with** (0.18.0): select a hand's ring, and choose **Hips** under **Goes With** to keep it on a hip, or **Nothing** to
   keep it on a wall. The same goes for feet, elbows, knees and the head.
+- **Eyes** (0.19.0): move the ball in front of its face, and its eyes look at it. Its head can turn to it too.
+- **Hair, Ears and Clothes** (0.19.0) gives each lock of hair, ear or side of a skirt a control that curls it. Hoard finds them by what makes them
+  swing in VRChat. On FK, a tail has one too.
+- **Keyframes and IK/FK** (0.19.0) keyframes every control at once, and changes an arm, a leg, the head, the back or a tail from IK to FK, or back, over many
+  frames.
 - **Pick a Control** (0.18.0) is a small figure to select a control from, and hides the parts you don't need.
 - **Auto IK** (0.15.0), Blender's own, works on what's on FK: pull a bone, and those before it bend.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
