@@ -30,8 +30,8 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
 - **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
   follows. Its body turns by bones that join up, from hips to head (0.12.0), its back bends by its chest (0.13.0), and there's a control for
-  its head and its hips (0.15.0). Its neck, chest and forearms go along as yours do (0.16.0). See
-  [Pose controls](#pose-controls).
+  its head and its hips (0.15.0). Its neck, chest and forearms go along as yours do (0.16.0), its hands
+  close and its feet roll (0.17.0). See [Pose controls](#pose-controls).
 - **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
   the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
 - **A whole scene** (0.8.0). Import a Unity **scene**, and every model and prefab in it comes in where the scene has it, lit as it was
@@ -249,8 +249,12 @@ move them.
   along (0.15.0). Move the ring at its chest (0.13.0), and its back bends. Move or turn the ring round its head (0.15.0), and its neck and
   head follow. Turn **Body** off to use the avatar's own bones there.
 - **The circle on the floor** (0.16.0) moves and turns the whole avatar, its hands and feet too.
-- **What goes along** (0.16.0): the neck takes half of the head's turn, a forearm half of its hand's twist, and the chest leans a little.
+- **What goes along** (0.16.0): the neck takes half of the head's turn, a forearm half of its hand's twist, and the chest leans a little. A
+  shoulder goes with its hand (0.17.0).
   Select the ring of a hand, a foot or the head, and the sliders for it are in **Pose Controls**.
+- **Hands** (0.17.0): a slider closes each hand, with its fingertips at the palm. There are six hand poses to choose, and each finger has a
+  control to curl it.
+- **Feet** (0.17.0): turn the arc behind a heel, and the foot rolls over its toes, or back on its heel.
 - **Auto IK** (0.15.0), Blender's own, works on what's on FK: pull a bone, and those before it bend.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
 - **Remove Controls** takes all of it away, and the avatar keeps its pose.

@@ -46,6 +46,13 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 
+## What's new in 0.17.0
+
+- **Fingers.** Close a hand with a slider, curl one finger by itself, or choose one of six hand poses. See [Hands](#hands).
+- **Feet that roll.** One control at the heel lifts a foot over its toes, or sets it down on its heel. The toes have controls too. See
+  [Feet](#feet).
+- **Shoulders go along.** Raise a hand, and its shoulder goes up a little. See [How much goes along](#how-much-goes-along).
+
 ## What's new in 0.16.0
 
 - **The neck, the chest and the forearms go along.** Turn the head, and the neck takes half of it. Twist a hand, and its forearm twists too.
@@ -580,6 +587,8 @@ these, and leaves you in Pose Mode:
 - **A ring round its head** (**new in 0.15.0**). Turn it, and the head turns. Move it, and the neck follows.
 - **A circle on the floor** (**new in 0.16.0**). Move or turn it, and the avatar goes with its hands and feet.
 - **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body.
+- **A pin over each finger** (**new in 0.17.0**) that curls it, and a bone for each of its joints. See [Hands](#hands).
+- **An arc behind each heel** (**new in 0.17.0**) that rolls the foot, and one in front of its toes. See [Feet](#feet).
 
 Only what can be moved shows. The thin lines show where a limb, the neck or a tail goes, and can't be selected.
 
@@ -589,7 +598,7 @@ that was bent slightly the wrong way goes to its usual side.
 ![An avatar with pose controls, its left hand raised by its ring](https://hoard.furryup.link/img/docs/blender-pose-en.webp)
 
 1. The ring at a hand: move it, and the arm follows.
-2. The ring at a foot, for the leg.
+2. The ring at a foot, for the leg. The arc behind the heel [rolls the foot](#feet).
 3. The body: the square at its hips moves all of it, the ring at its chest bends its back, and the one round its head turns that. You can
    turn the bones between them too.
 4. The circle on the floor takes all of it along.
@@ -612,6 +621,37 @@ that was bent slightly the wrong way goes to its usual side.
 - **It keeps the pose it's in** when you go from one to another, how far it's twisted too (0.15.0).
 - With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
 - An arm or a leg that's already animated starts **Off**, so its animation goes on as it is.
+
+### Hands
+
+**New in 0.17.0.** An avatar whose fingers Hoard knows has **Hands** under **Pose Controls**, with a column for each hand:
+
+| In each column | What it does |
+|---|---|
+| **Fingers** | **On**, they follow their controls. **Off**, you turn the avatar's own bones there. They keep the pose they're in |
+| **Fist** | Closes the four fingers. At 1 their tips, or their claws, are at the palm and not in it, which Hoard measures on your avatar |
+| **Thumb** | Closes the thumb over them |
+| **Spread** | Above 0 the fingers go apart, and below 0 they close up side by side |
+
+- **Open Hand, Relaxed, Fist, Point, Peace** and **Thumbs Up** pose the hands chosen above them: the left, the right or both. With Blender's
+  **Auto Keying** on, they're keyframed.
+- **The pin over a finger** curls only that one: select it and press **R**, **X**, **X**. It turns round Z too, to the side.
+- **Each joint** has a bone of its own to turn, on top of the sliders and the pin.
+- **Add to the Pose Library** saves the six as pose assets in this file. Blender's own pose library can then put one on part of the way, or on
+  one hand. They go when you remove the controls, unless you've used one.
+- Fingers that are already animated start with them **Off**.
+
+### Feet
+
+**New in 0.17.0.** Each foot has an arc behind its heel. Select it and press **R**, **X**, **X**, and the foot rolls, while its ring stays where
+it is:
+
+- **One way,** the heel comes up over the ball of the foot, and the toes stay flat on the floor. Past 45° it goes on over the tips of the toes.
+- **The other way,** the toes come up, and the foot goes back on its heel, as a step lands.
+- **The arc in front of the toes** bends them all. When there's more than one, each has a bone to turn as well.
+
+Hoard finds the heel and the tips of the toes on the avatar's own meshes. The foot rolls while its leg is on **IK**; the toes' controls work
+on **FK** too. A foot whose toes are already animated keeps that, and has neither.
 
 ### The body
 
@@ -646,6 +686,7 @@ are in **Pose Controls**:
 |---|---|---|
 | **Forearm Twist** | a hand | How much of the hand's twist its forearm takes: half at first, as in Unity |
 | **Shin Twist** | a foot | The same for its shin: a quarter at first, as more of it turns the knee outwards |
+| **Shoulder Share** (**new in 0.17.0**) | a hand | How far the shoulder goes with the hand: up as you raise it, and forward as it reaches out. Half at first |
 | **Neck Share** | the head | How much of the head's turn the neck takes: half at first |
 | **Chest Lean** | the head | How far the chest leans to where you move the head: a quarter at first |
 | **Turn with the Body** | the head | At 1 the head turns with the body. At 0 it goes on facing where it did |
@@ -675,6 +716,7 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
 3. Select a bone and press **G**. An arm or a leg bends from its shoulder or hip to the bone you pull, and the head, the neck and the back bend
    from the hips up. What's nearest the bone you pull bends the most (0.16.0). **Page Up** and **Page Down** say how many bones go along.
 
+- **A finger** bends to where you pull its tip, whichever its arm is on (0.17.0).
 - **The first bone** of an arm, a leg or a tail only turns: there's nothing before it to bend.
 - **The square and the bone at the hips** are moved, as without it.
 
@@ -684,12 +726,13 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
   collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
 - **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
-  (0.12.0), the ring at the chest (0.13.0), the head's, the hips' and the FK bones of the limbs (0.15.0), and the circle on the floor and what
-  goes along (0.16.0). It keeps its pose, and what's animated goes on as it is: nothing goes along with an animated ring until you move its
-  sliders.
+  (0.12.0), the ring at the chest (0.13.0), the head's, the hips' and the FK bones of the limbs (0.15.0), the circle on the floor and what
+  goes along (0.16.0), and the fingers', the feet's and the shoulders' (0.17.0). It keeps its pose, and what's animated goes on as it is:
+  nothing goes along with an animated ring until you move its sliders, and on an animated body, no shoulder goes along with its hand until
+  then either. The same button puts back the controls of an arm, a leg or the body that you've deleted some of.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
-- Fingers, ears and twist bones have none: turn their own bones.
+- Ears and twist bones have none: turn their own bones.
 
 ## Particles
 
