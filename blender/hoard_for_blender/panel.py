@@ -3,6 +3,7 @@
 import os
 import unicodedata
 import webbrowser
+from math import degrees
 from urllib.parse import quote
 
 import bpy
@@ -1090,7 +1091,8 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
             _wrapped(layout, context, say("Move the hips, a hand, a foot, the chest, the head or the tip of a tail, and the rest of it follows. Or turn bones that join up. The avatar's own bones stay as they are."))
             return
         names = {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg")}
-        col, body, tails = layout.column(align=True), posing.body(rig), posing.tails(rig)
+        seen = posing.added(rig)   # (looked up once: this is drawn all the while something's moved)
+        col, body, tails = layout.column(align=True), posing.body(rig, seen), posing.tails(rig, seen)
         names.update({tail: say("Tail") if len(tails) < 2 else say("Tail {}").format(n) for n, tail in enumerate(tails, 1)})
         if body:
             row, following = col.row(align=True), posing.follows(rig, body) > 0.5
@@ -1101,15 +1103,32 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
                 part.operator("hoard.turn_body", text=way, depress=following == on, translate=False).on = on
             if body["reach"] and posing.IK in rig.pose.bones[body["reach"]]:
                 self._ways(col, rig, posing.SPINE, say("Back"), body["reach"], "IK" if posing.bends(rig, body) > 0.5 else "FK", following)
-            top = posing.head(rig)
+            top = posing.head(rig, seen)
             if top:
-                self._ways(col, rig, posing.HEAD, say("Head"), top["hold"], "IK" if posing.follows(rig, top) > 0.5 else "FK")
-        for limb, k in [*posing.kept(rig).items(), *tails.items()]:
+                self._ways(col, rig, posing.HEAD, say("Head"), top["hold"], "IK" if posing.follows(rig, top) > 0.5 else "FK", following)
+        for limb, k in [*posing.kept(rig, seen).items(), *tails.items()]:
             self._ways(col, rig, limb, names[limb], k["hold"], posing.way_of(rig, k), off=bool(k["fk"]))
-        if posing.lacking(rig):
+        self._shares(layout, context, rig)
+        if body and top and posing.too_far(rig, top):
+            _wrapped(layout, context, say("The neck or the head is bent more than {}° here. It looks more natural when the chest turns too.").format(round(degrees(posing.TOO_FAR))), icon="INFO")
+        if posing.lacks(rig, seen):
             layout.operator("hoard.add_controls", text=say("Add the Rest of Its Controls"), icon="CON_KINEMATIC", translate=False)
         layout.prop(rig.pose, "use_auto_ik")   # (Blender's own, by its own name)
         layout.operator("hoard.remove_controls", icon="X")
+
+    @staticmethod
+    def _shares(layout, context, rig) -> None:
+        """The numbers of the control that's selected: how much of it its forearm, its neck or the chest takes."""
+        bone = context.active_pose_bone
+        names = posing.shares_of(bone) if bone is not None and bone.id_data == rig else []
+        if not names:
+            return
+        called = {posing.TWIST: say("Forearm Twist") if "arm|" in bone.bone[posing.PART] else say("Shin Twist"),
+                  posing.NECK: say("Neck Share"), posing.LEAN: say("Chest Lean"), posing.AHEAD: say("Turn with the Body")}
+        col = layout.box().column(align=True)
+        col.label(text=bone.name, icon="BONE_DATA", translate=False)
+        for name in names:
+            col.prop(bone, f'["{name}"]', text=called[name], slider=True, translate=False)
 
     @staticmethod
     def _ways(col, rig, limb: str, name: str, hold: str, now: str, enabled: bool = True, off: bool = False) -> None:

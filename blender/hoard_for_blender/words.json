@@ -380,7 +380,17 @@
   "And {} more. Search for one to see it.": "ほかに{}件あります。検索すると表示できます。",
   "Show or hide what's in this menu. Shift-click to do the same with the menus in it": "このメニューの中身を表示・非表示にします。Shift+クリックで、中のメニューも同じようにします",
   "Show what only works in VRChat": "VRChatでしか動かないものも表示",
-  "Words in a toggle's name, or a menu's": "トグルやメニューの名前に含まれる言葉"
+  "Words in a toggle's name, or a menu's": "トグルやメニューの名前に含まれる言葉",
+  "How much of the twist of the hand or the foot goes up the arm or the leg": "手や足のひねりを、腕や脚がどれだけ受け持つか",
+  "How much of the head's turn the neck takes": "頭の向きを、首がどれだけ受け持つか",
+  "How far the chest leans to where you move the head": "動かした頭のほうへ、胸がどれだけ傾くか",
+  "At 0 the head goes on facing where it did when the body turns": "0では、体が向きを変えても頭は元の向きのままです",
+  "Forearm Twist": "前腕のひねり",
+  "Shin Twist": "すねのひねり",
+  "Neck Share": "首の分担",
+  "Chest Lean": "胸の傾き",
+  "Turn with the Body": "体と一緒に向く",
+  "The neck or the head is bent more than {}° here. It looks more natural when the chest turns too.": "首か頭が{}°より大きく曲がっています。胸も一緒に向けると、より自然に見えます。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -763,7 +773,17 @@
   "And {} more. Search for one to see it.": "그 외 {}개가 더 있어요. 검색하면 볼 수 있어요.",
   "Show or hide what's in this menu. Shift-click to do the same with the menus in it": "이 메뉴에 든 것을 보이거나 숨겨요. Shift+클릭하면 안에 있는 메뉴도 똑같이 해요",
   "Show what only works in VRChat": "VRChat에서만 되는 것도 보기",
-  "Words in a toggle's name, or a menu's": "토글이나 메뉴 이름에 들어 있는 단어"
+  "Words in a toggle's name, or a menu's": "토글이나 메뉴 이름에 들어 있는 단어",
+  "How much of the twist of the hand or the foot goes up the arm or the leg": "손이나 발의 비틀림을 팔이나 다리가 얼마나 나눠 가지는지",
+  "How much of the head's turn the neck takes": "머리를 돌릴 때 목이 얼마나 함께 도는지",
+  "How far the chest leans to where you move the head": "옮긴 머리 쪽으로 가슴이 얼마나 기우는지",
+  "At 0 the head goes on facing where it did when the body turns": "0이면 몸이 돌아도 머리는 보던 쪽을 계속 봅니다",
+  "Forearm Twist": "아래팔 비틀림",
+  "Shin Twist": "정강이 비틀림",
+  "Neck Share": "목이 함께 도는 정도",
+  "Chest Lean": "가슴 기울기",
+  "Turn with the Body": "몸과 함께 돌기",
+  "The neck or the head is bent more than {}° here. It looks more natural when the chest turns too.": "목이나 머리가 {}°보다 많이 꺾여 있습니다. 가슴도 함께 돌리면 더 자연스러워 보입니다."
  },
  "pt-BR": {
   "The catalog.json in that folder isn't Hoard's.": "O catalog.json dessa pasta não é do Hoard.",
@@ -1146,6 +1166,16 @@
   "And {} more. Search for one to see it.": "E mais {}. Busque uma para vê-la.",
   "Show or hide what's in this menu. Shift-click to do the same with the menus in it": "Mostra ou esconde o que há neste menu. Shift-clique faz o mesmo com os menus dentro dele",
   "Show what only works in VRChat": "Mostrar o que só funciona no VRChat",
-  "Words in a toggle's name, or a menu's": "Palavras do nome de uma opção, ou de um menu"
+  "Words in a toggle's name, or a menu's": "Palavras do nome de uma opção, ou de um menu",
+  "How much of the twist of the hand or the foot goes up the arm or the leg": "Quanto da torção da mão ou do pé passa para o braço ou a perna",
+  "How much of the head's turn the neck takes": "Quanto do giro da cabeça o pescoço acompanha",
+  "How far the chest leans to where you move the head": "Quanto o peito se inclina para onde você move a cabeça",
+  "At 0 the head goes on facing where it did when the body turns": "Em 0, a cabeça continua virada para o mesmo lado quando o corpo gira",
+  "Forearm Twist": "Torção do antebraço",
+  "Shin Twist": "Torção da canela",
+  "Neck Share": "Parte do pescoço",
+  "Chest Lean": "Inclinação do peito",
+  "Turn with the Body": "Girar com o corpo",
+  "The neck or the head is bent more than {}° here. It looks more natural when the chest turns too.": "O pescoço ou a cabeça está dobrado mais de {}°. Fica mais natural quando o peito gira junto."
  }
 }
