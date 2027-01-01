@@ -1140,7 +1140,7 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         if places:
             col = box.column(align=True)
             col.label(text=say("Goes With"), translate=False)
-            grid = col.grid_flow(row_major=True, columns=3, even_columns=True, align=True)
+            grid = col.grid_flow(row_major=True, columns=2, even_columns=True, align=True)
             kinds = {riding.NOTHING: say("Nothing"), riding.FLOOR: say("Floor Circle"), riding.HIPS: say("Hips"), riding.CHEST: say("Chest"), riding.FACE: say("Head"),
                      riding.END: say("Hand") if "arm|" in bone.bone[posing.PART] else say("Foot")}
             for to in places:
