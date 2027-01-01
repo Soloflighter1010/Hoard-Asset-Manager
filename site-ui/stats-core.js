@@ -1,15 +1,19 @@
 // Hoard in numbers' sums (stats.html, site-ui/StatsPage.svelte draws them): the counter's latest snapshot
 // (stats/worker.mjs), read as the page shows it. The counter makes one every 12 hours, from the anonymous counts Hoards
 // send when their owners turn on Share anonymous counts, and from GitHub's download counts. Nothing here draws anything
-// or asks for anything, so the tests run it in Node.js as it is.
+// or asks for anything, so the tests run it in Node.js as it is. Numbers, days and months are written as the page's
+// language writes them (say.js).
+import { LANG, tr } from "./say.js";
 
 // Library sizes, by the counter's names for them
 export const SIZES = [["0-49", "Under 50"], ["50-199", "50 to 199"], ["200-499", "200 to 499"], ["500-999", "500 to 999"],
                       ["1000-2499", "1,000 to 2,499"], ["2500+", "2,500 or more"]];
-export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ENGLISH = LANG === "en";
+export const MONTHS = ENGLISH ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  : Array.from({ length: 12 }, (_, m) => new Intl.DateTimeFormat(LANG, { month: "short", timeZone: "UTC" }).format(Date.UTC(2026, m, 1)).replace(/\.$/, ""));
 export const TOP_VERSIONS = 7, TOP_RELEASES = 8;   // (bars shown: every other version is one Other bar)
-const number = new Intl.NumberFormat("en"), compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 0 });
+const number = new Intl.NumberFormat(LANG), compact = new Intl.NumberFormat(LANG, { notation: "compact", maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat(LANG, { style: "percent", maximumFractionDigits: 0 });
 // A number as the page writes it: 99,680.
 export const num = v => number.format(v);
 // ...in short, for a chart's axis: 100K.
@@ -18,10 +22,13 @@ export const short = v => compact.format(v);
 export const pct = v => percent.format(v);
 // A count as a whole number, 0 for anything else.
 export const count = v => Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+const longDay = new Intl.DateTimeFormat(LANG, { dateStyle: "medium", timeZone: "UTC" }), longMonth = new Intl.DateTimeFormat(LANG, { month: "short", year: "numeric", timeZone: "UTC" });
+// A month and its year, in few letters: Dec 2026 (dez. de 2026 in Portuguese).
+const monthYear = (m, y) => ENGLISH ? `${MONTHS[m - 1]} ${y}` : longMonth.format(Date.UTC(y, m - 1, 1));
 // A day (2026-12-23) as people read it: Dec 23, 2026.
-export const dayName = d => { const [y, m, dd] = d.split("-").map(Number); return `${MONTHS[m - 1]} ${dd}, ${y}`; };
+export const dayName = d => { const [y, m, dd] = d.split("-").map(Number); return ENGLISH ? `${MONTHS[m - 1]} ${dd}, ${y}` : longDay.format(Date.UTC(y, m - 1, dd)); };
 // A month (2026-12) as people read it: Dec 2026.
-export const monthName = m => { const [y, mm] = m.split("-").map(Number); return mm ? `${MONTHS[mm - 1]} ${y}` : m; };
+export const monthName = m => { const [y, mm] = m.split("-").map(Number); return mm ? monthYear(mm, y) : m; };
 // A version as the page shows it: 6.0.0-beta.3 as 6.0.0 β3.
 export const version = v => v.replace(/-beta\.(\d+)$/, " β$1");
 // A snapshot's tally ([[name, count], ...]) as checked pairs, each count a whole number; anything else gives none.
@@ -51,10 +58,10 @@ export function numbers(data, verified = false) {
   const before = days.length > 7 ? days[days.length - 8].hoards : 0, change = before ? (hoards - before) / before : 0;
   return {
     day: latest.day || "", days, hoards, assets, downloads: count(dl.total),
-    hoardsNote: !before ? "" : Math.abs(change) < 0.005 ? "The same as a week before" : `${change > 0 ? "Up" : "Down"} ${pct(Math.abs(change))} on a week before`,
-    assetsNote: hoards ? `About ${num(Math.round(assets / hoards))} each` : "",
-    version: named.length ? version(named[0][0]) : "–", versionNote: named.length && hoards ? `Run by ${pct(named[0][1] / hoards)} of them` : "",
-    downloadsNote: releases.length ? `${num(count(releases[0].downloads))} for ${version(releases[0].version)}` : "",
+    hoardsNote: !before ? "" : Math.abs(change) < 0.005 ? "The same as a week before" : tr(change > 0 ? "Up {0} on a week before" : "Down {0} on a week before", pct(Math.abs(change))),
+    assetsNote: hoards ? tr("About {0} each", num(Math.round(assets / hoards))) : "",
+    version: named.length ? version(named[0][0]) : "–", versionNote: named.length && hoards ? tr("Run by {0} of them", pct(named[0][1] / hoards)) : "",
+    downloadsNote: releases.length ? tr("{0} for {1}", num(count(releases[0].downloads)), version(releases[0].version)) : "",
     versions: top.map(([v, n]) => [version(v), n]).concat(rest > 0 ? [["Other", rest]] : []),
     // (in order, oldest first; "Other" is the months too small to show on their own, so it goes last)
     months: pairs(own.since).sort(otherLast((a, b) => a[0].localeCompare(b[0]))),
@@ -84,6 +91,6 @@ export function dayLabels(days, width, at) {
   const every = Math.max(1, Math.ceil(firsts.length / Math.max(2, Math.floor(width / 80))));
   return firsts.filter((_, n) => n % every === 0).map(([d, i]) => {
     const [y, m] = d.split("-").map(Number);
-    return { i, text: m === 1 || i === 0 ? `${MONTHS[m - 1]} ${y}` : MONTHS[m - 1] };
+    return { i, text: m === 1 || i === 0 ? monthYear(m, y) : MONTHS[m - 1] };
   });
 }

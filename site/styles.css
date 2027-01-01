@@ -124,6 +124,7 @@ code { font-size: .9em; background: var(--stone); padding: .1em .35em; border-ra
 .bar-tools { display: flex; gap: 8px; margin-left: auto; }
 /* Star us on GitHub (issue #380): a star before the words */
 .star-us svg.star { vertical-align: -2px; margin-right: 6px; color: var(--gold, currentColor); }
+.bar-tools .lang-link { padding: 0 11px; }   /* (the page in the site's other language: PT, or EN) */
 .ghost.star-us svg.star { margin-right: 0; }   /* (the button's own gap spaces it) */
 .ghost, .primary {
   height: 38px; padding: 0 16px; border-radius: 10px; border: 0; font: 600 15px var(--body); line-height: 1;
@@ -420,6 +421,7 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 @media (max-width: 360px) { .doc h1 { font-size: 1.75rem; } }   /* ("Troubleshooting", one word, was wider than a 320 px phone) */
 .doc h2 { font-size: 1.55rem; margin: 1.8em 0 .5em; scroll-margin-top: 90px; }
 .doc h3 { font-size: 1.15rem; margin: 1.6em 0 .4em; scroll-margin-top: 90px; }
+.doc :is(h2, h3) > span[id] { scroll-margin-top: 90px; }   /* the English heading's anchor, in a translated one */
 .doc .anchor { margin-left: .4em; color: var(--dust); text-decoration: none; opacity: 0; font: 700 .8em var(--body); }
 .doc h2:hover .anchor, .doc h3:hover .anchor, .doc .anchor:focus-visible { opacity: 1; }
 .doc p, .doc li { overflow-wrap: anywhere; }
@@ -477,6 +479,12 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
   .flow { grid-template-columns: minmax(0, 520px); justify-content: center; gap: 36px; }
   .flow-step + .flow-step::before { content: "↓"; left: 50%; top: -30px; transform: translateX(-50%); }
 }
+@media (min-width: 861px) and (max-width: 1240px) {   /* a small laptop: a little tighter, so the bar is one row there too */
+  .apptabs a { font-size: 14px; }
+  .bar-tools { gap: 6px; }
+  .bar-tools :is(.ghost, .primary) { padding: 0 11px; font-size: 14px; }
+  .bar-tools .lang-link { padding: 0 8px; }
+}
 @media (max-width: 860px) {
   .bar-tools { margin-left: 0; }
   .bar { position: static; }
@@ -489,6 +497,8 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 }
 @media (max-width: 380px) {   /* a small phone: the logo and both buttons still on one row, the tabs on two */
   .bar { padding: 12px 14px; gap: 10px 12px; }
+  .button { height: auto; min-height: 44px; white-space: normal; }   /* (Portuguese words are longer) */
+  .seg button { padding: 0 9px; }
   .brand svg { height: 28px; }
   .bar-tools .ghost, .bar-tools .primary { padding-left: 11px; padding-right: 11px; font-size: 14px; }
   .apptabs a { padding: 6px 8px; font-size: 14px; }
@@ -816,6 +826,13 @@ img[data-lightbox]:focus-visible { outline: 3px solid var(--gold); outline-offse
 .worn-note button { border: 0; border-radius: 9px; padding: 6px 12px; background: var(--gold); color: var(--gold-ink);
   font: 700 .9rem var(--body); cursor: pointer; }
 @media print { .worn-note { display: none; } }
+/* This page in your browser's language, offered on the English one (site-theme.js): a line above the bar */
+.lang-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px; padding: 8px 16px;
+  background: var(--ledge); color: var(--bone); font-size: .95rem; border-bottom: 1px solid var(--seam); position: relative; }
+.lang-offer a { color: var(--gold-text); font-weight: 700; padding: 5px 0; }
+.lang-offer button { border: 0; background: none; color: var(--dust); font: 600 .95rem var(--body); cursor: pointer; padding: 5px 0; text-decoration: underline; }
+.lang-offer button:hover { color: var(--bone); }
+@media print { .lang-offer { display: none; } }
 
 /* Hoard in numbers (stats.html, site-ui/StatsPage.svelte): tiles for the headline numbers, then charts in panels, all in Hoard's gold
    on the page's own colours (one series a chart, so one colour: the bars and the line are the gold, text stays in the

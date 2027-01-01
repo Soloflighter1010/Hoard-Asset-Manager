@@ -2,6 +2,7 @@
   // A screenshot, clicked, opens bigger over the page: its full size (in the light or dark it's shown in), its caption,
   // and the page's other screenshots before and after it (the arrow keys, or the buttons). Escape, the close button or
   // a click beside it closes it, and the keyboard goes back to the screenshot it opened from.
+  import { tr } from "./say.js";
   let { shots } = $props();
   let box, closer, at = $state(0), open = $state(false), from = null;
   const img = $derived(shots[at]);
@@ -28,7 +29,7 @@
       i.dataset.lightbox = "";
       i.tabIndex = 0;
       i.setAttribute("role", "button");
-      i.setAttribute("aria-label", `See it bigger: ${i.alt}`);
+      i.setAttribute("aria-label", tr("See it bigger: {0}", i.alt));
       // Opened by a click.
       const click = () => openAt(n);
       // Opened by Enter or Space.

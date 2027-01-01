@@ -1,7 +1,7 @@
-"""The docs' pictures of Hoard (issue #824): each page of it with numbered marks on what to press, in English, Japanese
-and Korean, for the wiki's pages (which say what each number is).
+"""The docs' pictures of Hoard (issue #824): each page of it with numbered marks on what to press, in English, Japanese,
+Korean and Brazilian Portuguese, for the wiki's pages (which say what each number is).
 
-    python scripts/docs_pictures.py [OUT_FOLDER] [--lang=en,ja,ko] [--only=library,sets] [--products=FOLDER]
+    python scripts/docs_pictures.py [OUT_FOLDER] [--lang=en,ja,ko,pt-BR] [--only=library,sets] [--products=FOLDER]
 
 They go in site/img/docs/ (unless OUT_FOLDER is given) as <name>-<language>.webp, and the wiki shows them from there, at
 https://hoard.furryup.link/img/docs/. Hoard runs on a made-up library, as for the website's pictures (screenshots.py),
@@ -25,8 +25,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 OUT = REPO / "site" / "img" / "docs"
-CREDITED = re.compile(r'<li class="credit (?P<store>\w+)">\s*<img src="img/credits/(?P<image>\d+\.webp)".*?<strong>(?P<name>.*?)</strong>\s*'
-                      r'<span>by (?P<creator>.*?) · <span.*?</span></span>(?:\s*<a href="(?P<url>[^"]+)")?', re.S)
+CREDITED = re.compile(r'<li class="credit (?P<store>\w+)">\s*<img src="img/credits/(?P<image>\d+\.webp)".*?<strong translate="no">(?P<name>.*?)</strong>\s*'
+                      r'<span>by <span translate="no">(?P<creator>.*?)</span> · <span.*?</span></span>(?:\s*<a href="(?P<url>[^"]+)")?', re.S)
 WIDEST = 1600   # pixels, of a picture as it's kept (the pages are photographed at twice their size)
 
 # The marks: a mint ring (a colour Hoard has nowhere) round each thing, with its number on its edge, where it
@@ -73,6 +73,7 @@ BOX = """sels => sels.map(sel => {
 })"""
 SIZE = (1280, 800)   # of the page
 TALL = (1280, 1600)   # for what would have to be scrolled to
+ROOMY = (1280, 1000)   # for what is a little further down
 
 
 def credited(folder: Path) -> Path:
@@ -176,7 +177,7 @@ def library(d: Docs) -> None:
 
 def panels(d: Docs) -> None:
     """Stores, Tags and Settings, from the bar's Menu."""
-    d.go(size=(1280, 1000))
+    d.go(size=ROOMY)
     d.click("#storesBtn", "#storeRows")
     d.snap("stores", ["[data-login=booth]", "[data-refresh=booth]", "[data-import=booth]", "#refreshAll"], ["#stores"], room=10)
     d.go()
@@ -206,7 +207,7 @@ def downloads(d: Docs) -> None:
     d.page.keyboard.press("Escape")
     import screenshots
     screenshots.list_folders(d.srv.cfg, True)   # (folders of your own, listed where they are, for this one picture)
-    d.go("downloads#store=Local", size=(1280, 1000))
+    d.go("downloads#store=Local", size=ROOMY)
     d.snap("local", ["#viewBar [data-local-do=add]", "#viewBar [data-local-do=sync]", ".lf-tile"])
     screenshots.list_folders(d.srv.cfg, False)
     d.click("#viewBar [data-local-do=add]", "dialog.localadd[open]")
@@ -220,7 +221,7 @@ def downloads(d: Docs) -> None:
 
 def sets(d: Docs) -> None:
     """Sets: every one of them, one that's open, and Mix and match."""
-    d.go()
+    d.go(size=ROOMY)   # (the Wishlists' button is under the sets, further down in a language with longer words)
     d.click('#storeSeg [data-store="Sets"]', "[data-setopen]", settle=1200)
     d.snap("sets", ["[data-setx=new]", "[data-setx=import]", "[data-setx=mix]", "[data-setopen]", "[data-setx=readwish]"])
     d.click("[data-setx=mix]", "dialog.mixdlg")
@@ -250,16 +251,27 @@ def projects(d: Docs) -> None:
 
 
 def website(d: Docs) -> None:
-    """The website's own tools: a shared set in its viewer, making a set, and the theme builder. They're in English, whatever language the docs are in."""
+    """The website's own tools: a shared set in its viewer, making a set, and the theme builder. In the docs' language when the website is
+    in it (scripts/site_translations.py), else in English."""
     if d.only and not d.only & {"site-set", "site-make", "site-theme"}:
         return
     from urllib.parse import urlsplit
+    import site_translations
     from hoard import sets as hoard_sets
-    here, page = "https://hoard.furryup.link", d.page
+    site, page = "https://hoard.furryup.link", d.page
+    folder = site_translations.LANGS.get(d.lang, {}).get("folder", "")
+    here, made = f"{site}/{folder}".rstrip("/"), Path(d.work) / "site"
+    if folder:
+        made.mkdir(parents=True, exist_ok=True)
+        site_translations.build(made)
     shown = [{k: html.unescape(v) for k, v in m.groupdict().items() if v} for m in CREDITED.finditer((REPO / "site" / "credits.html").read_text("utf-8"))]
     shown = [p for p in shown if p["store"] == "booth" and p.get("url")][:4]
     # Its pages, and the pictures of what's in the set (which come from their store), are the ones here: nothing's asked of either
-    page.route(f"{here}/**", lambda route: route.fulfill(path=REPO / "site" / urlsplit(route.request.url).path.lstrip("/")))
+    def ours(route) -> None:
+        """One of the website's files: a translated page, or as it is in site/."""
+        path = urlsplit(route.request.url).path.lstrip("/")
+        route.fulfill(path=made / path if (made / path).is_file() else REPO / "site" / path)
+    page.route(f"{site}/**", ours)
     page.route("https://booth.pximg.net/**", lambda route: route.fulfill(path=REPO / "site" / "img" / "credits" / route.request.url.rsplit("/", 1)[-1]))
     code = hoard_sets._pack({"name": "Winter meetup", "note": "What I'm bringing to the winter meetup."},
                             [["booth", p["url"].rsplit("/", 1)[-1], p["name"], p["creator"], p["url"], f"https://booth.pximg.net/docs/{p['image']}"] for p in shown])
@@ -267,7 +279,7 @@ def website(d: Docs) -> None:
     page.goto(f"{here}/set.html#{code}")
     page.locator("#setItems img").first.wait_for()
     page.wait_for_timeout(700)
-    d.snap("site-set", ["#setItems .sv-item .button", "#setHoard", ["#setCopy", "#setMessage"], "#setDemo"], ["#setView .eyebrow", "#setView .lead", "#setItems", "#setHoardNote"], room=16)
+    d.snap("site-set", ["#setItems .sv-item .button", "#setHoard", "#setCopy", "#setDemo"], ["#setView .eyebrow", "#setView .lead", "#setItems", "#setHoardNote"], room=16)
 
     page.goto(f"{here}/set.html#new")   # (the page reads itself again, as what's after its # changed)
     page.locator("#makeName").wait_for()
@@ -279,7 +291,7 @@ def website(d: Docs) -> None:
     first.locator("input").nth(1).fill(shown[0]["creator"])
     page.fill("#makeLinks", shown[2]["url"])
     page.evaluate("document.activeElement.blur()")
-    d.snap("site-make", ["#makeName", "#makeLinks", "#makeAdd", "#makeItems .sv-make-fields", "#makeItems .sv-check", "#makeShare"], [".sv-make .eyebrow", ".sv-form"], room=16)
+    d.snap("site-make", ["#makeName", "#makeLinks", "#makeAdd", "#makeItems .sv-make-fields", "#makeItems .sv-check", "#makeShare"], [".sv-make .eyebrow", ".sv-make h1", ".sv-form"], room=16)
 
     page.goto(f"{here}/theme-builder.html")
     page.locator("#tbSave").wait_for()
@@ -297,7 +309,7 @@ def main(argv: list[str]) -> int:
     from playwright.sync_api import sync_playwright
     given = [a for a in argv if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
-    langs = opts.get("lang", "en,ja,ko").split(",")
+    langs = opts.get("lang", "en,ja,ko,pt-BR").split(",")
     if len(langs) > 1:   # (each in a Hoard of its own: what's made up is made once a run)
         import subprocess
         rest = [a for a in argv if not a.startswith("--lang=")]

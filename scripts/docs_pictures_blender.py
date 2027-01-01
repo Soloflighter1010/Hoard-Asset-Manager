@@ -1,7 +1,7 @@
 """The docs' pictures of Hoard for Blender (issue #824), taken in Blender itself, with numbered marks on what to press, in English,
-Japanese and Korean (Linux, with Xvfb and ImageMagick).
+Japanese, Korean and Brazilian Portuguese (Linux, with Xvfb and ImageMagick).
 
-    python scripts/docs_pictures_blender.py [OUT_FOLDER] [--lang=en,ja,ko] [--only=toggles,pose] [--blenders=dist/blenders]
+    python scripts/docs_pictures_blender.py [OUT_FOLDER] [--lang=en,ja,ko,pt-BR] [--only=toggles,pose] [--blenders=dist/blenders]
 
 They go in site/img/docs/ (unless OUT_FOLDER is given) as blender-<name>-<language>.webp, for the wiki's pages to show, as
 docs_pictures.py's do. What's imported in them is Hoard's own mascot, made into an avatar with things to put on, sparkles and a room
@@ -234,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     """Makes the mascot's package and the library, photographs Blender, and marks the pictures."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out", type=Path, nargs="?", default=docs_pictures.OUT)
-    ap.add_argument("--lang", default="en,ja,ko")
+    ap.add_argument("--lang", default="en,ja,ko,pt-BR")
     ap.add_argument("--only", default="")
     ap.add_argument("--blenders", type=Path, default=REPO / "dist" / "blenders")
     ap.add_argument("--keep", type=Path, help="keep the photographs here, as they were before they were marked")

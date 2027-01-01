@@ -1,5 +1,5 @@
 <!-- Translated from Hoard-for-Unity (English f988d6aba198). When the English page changes: python3 scripts/wiki_translations.py --diff -->
-<p><sub><a href="Hoard-for-Unity">English</a> · <b>日本語</b> · <a href="Hoard-for-Unity-사용법">한국어</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
+<p><sub><a href="Hoard-for-Unity">English</a> · <b>日本語</b> · <a href="Hoard-for-Unity-사용법">한국어</a> · <a href="Como-usar-o-Hoard-for-Unity">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 **Hoard for Unity** は、HoardがダウンロードしたものをUnityエディターに持ち込みます。アセットを探し回ったり、もう一度ダウンロードしたりせずにインポートできます。(Hoard for Unityの画面は英語です。このページでは、ボタンなどの名前を英語のまま書いています。)
 

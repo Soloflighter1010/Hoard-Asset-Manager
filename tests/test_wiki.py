@@ -1,6 +1,6 @@
 """The wiki: the pages in wiki/, which .github/workflows/wiki.yml publishes to the repository's GitHub wiki, and their
-Japanese and Korean translations in wiki/ja/ and wiki/ko/. Every link leads somewhere, every page can be reached,
-every translation says what its English page says now, and what the pages say about commands and settings matches
+Japanese, Korean and Brazilian Portuguese translations in wiki/ja/, wiki/ko/ and wiki/pt-BR/. Every link leads somewhere,
+every page can be reached, every translation says what its English page says now, and what the pages say about commands and settings matches
 the code, so the wiki can't quietly drift from the app.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ from hoard import config  # noqa: E402
 WIKI = REPO / "wiki"
 BLOB = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/"
 LINK = re.compile(r"\]\(([^)\s]+)\)")
-PICTURE = re.compile(r"^ *!\[([^\]]+)\]\(https://hoard\.furryup\.link/img/docs/([\w-]+)-(en|ja|ko)\.webp\)\n\n((?: *\d+\. .+\n(?: +\S.*\n)*)+)", re.M)
+PICTURE = re.compile(r"^ *!\[([^\]]+)\]\(https://hoard\.furryup\.link/img/docs/([\w-]+)-(en|ja|ko|pt-BR)\.webp\)\n\n((?: *\d+\. .+\n(?: +\S.*\n)*)+)", re.M)
 
 
 def pages() -> dict[str, str]:
@@ -116,7 +116,7 @@ class Wiki(IsolatedTestCase):
         it that says what each number on it is; every picture that's taken is shown, in the same places in each language."""
         numbered, folder, shown = taken(), REPO / "site" / "img" / "docs", {}
         self.assertGreaterEqual(len(numbered), 30)
-        for lang, texts in (("en", pages()), ("ja", translated("ja")), ("ko", translated("ko"))):
+        for lang, texts in (("en", pages()), *((lang, translated(lang)) for lang in wiki_translations.LANGS)):
             english = {name: name for name in texts} if lang == "en" else {
                 name: page for page, name in wiki_translations.names()[lang].items()}
             for name, text in texts.items():
@@ -133,14 +133,14 @@ class Wiki(IsolatedTestCase):
                                          list(range(1, numbered[picture] + 1)))
                     shown.setdefault(lang, []).append((english[name], picture))
         self.assertEqual({picture for _, picture in shown["en"]}, set(numbered))
-        for lang in ("ja", "ko"):
+        for lang in wiki_translations.LANGS:
             self.assertEqual(sorted(shown[lang]), sorted(shown["en"]))
         self.assertEqual({p.name for p in folder.iterdir()}, {f"{n}-{lang}.webp" for n in numbered for lang in shown})
         for p in folder.iterdir():   # (a page of the docs is quick to open)
             self.assertLess(p.stat().st_size, 200_000, p.name)
 
     def test_every_translation_is_there_and_up_to_date(self):
-        """Every English page (but those for working on Hoard itself) has a Japanese and a Korean translation, each
+        """Every English page (but those for working on Hoard itself) has a Japanese, a Korean and a Portuguese translation, each
         saying what the English page does now: when an English page changes, its translations change with it
         (python3 scripts/wiki_translations.py --diff shows what changed)."""
         self.assertEqual(wiki_translations.check(), [])
@@ -157,10 +157,10 @@ class Wiki(IsolatedTestCase):
                 with open(wiki / "Tags.md", "a", encoding="utf-8") as f:
                     f.write("\nA new sentence.\n")
                 behind = wiki_translations.check()
-                self.assertEqual(len(behind), 2, behind)
+                self.assertEqual(len(behind), len(wiki_translations.LANGS), behind)
                 self.assertTrue(all("behind wiki/Tags.md" in b and "--done" in b for b in behind), behind)
-                wiki_translations.done("ja", "Tags")
-                wiki_translations.done("ko", "Tags")
+                for lang in wiki_translations.LANGS:
+                    wiki_translations.done(lang, "Tags")
                 self.assertEqual(wiki_translations.check(), [])
                 (wiki / "ko" / "태그.md").unlink()
                 self.assertIn("wiki/ko: no translation of wiki/Tags.md", wiki_translations.check())
@@ -198,7 +198,7 @@ class Wiki(IsolatedTestCase):
         no "(4.1.0)", "(5.2.0 beta 4)", "From 2.11" or "Since 5.2.0 beta 13" in the steps. Only the section for
         people moving from Hoard 5.1 names versions, as it's about them."""
         tag = re.compile(r"\d+\.\d+\.\d+|beta \d+|\(\d+\.\d+\)|(?:[Ff]rom|[Ss]ince) \d+\.\d+|\d+\.\d+(?:から|부터)")
-        moving = re.compile(r"^## (?:Moving to the new Hoard|新しいHoardに移る|새 Hoard로 옮기기)\n.*?(?=^## |\Z)", re.M | re.S)
+        moving = re.compile(r"^## (?:Moving to the new Hoard|新しいHoardに移る|새 Hoard로 옮기기|Como passar para o novo Hoard)\n.*?(?=^## |\Z)", re.M | re.S)
         for name, text in self.newcomer_pages().items():
             self.assertEqual(tag.findall(moving.sub("", text)), [], name)
         for name, text in self.newcomer_pages().items():
@@ -208,7 +208,8 @@ class Wiki(IsolatedTestCase):
         """Windows and macOS warn about a new or unsigned app. Installing Hoard says what each warning looks like,
         that it doesn't mean anything was found, how to go on, and how to tell the real installer, in each language;
         the front page links to both explanations."""
-        said = {"": "doesn't mean anything was found", "ja": "見つかったという意味ではありません", "ko": "발견됐다는 뜻은 아니에요"}
+        said = {"": "doesn't mean anything was found", "ja": "見つかったという意味ではありません", "ko": "발견됐다는 뜻은 아니에요",
+                "pt-BR": "Não quer dizer que algo foi encontrado"}
         names = wiki_translations.names()
         for lang in said:
             page = "Installing-Hoard" if not lang else f"{lang}/{names[lang]['Installing-Hoard']}"
@@ -270,9 +271,9 @@ class Wiki(IsolatedTestCase):
     def test_translated_settings_name_the_same_settings(self):
         """A translated Settings page's table names each setting, and its default, as the English one does: only
         what they mean is translated."""
-        def rows(text):   # each row's setting, and its default (a row with none has its meaning second)
+        def rows(text):   # each row's settings, and its default (a row with none has its meaning second)
             cells = [row.split(" | ")[:2] for row in re.findall(r"^\| (`[a-z_.]+`.*)$", text, re.M)]
-            return [(name, default if default.startswith("`") else "") for name, default in cells]
+            return [(re.findall(r"`[^`]+`", name), default if default.startswith("`") else "") for name, default in cells]
         english = rows((WIKI / "Settings.md").read_text("utf-8"))
         self.assertGreater(len(english), 20)
         for lang, names in wiki_translations.names().items():

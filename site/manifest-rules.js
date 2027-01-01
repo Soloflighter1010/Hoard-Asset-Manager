@@ -90,12 +90,12 @@
     if (!VERSION.test(version)) problems.push("Its version: letters, digits, dots, + and -, such as 2.4.0.");
     m.version = version;
     if (given.category) m.category = given.category;
-    for (const [value, key, max, count, what] of [[given.avatars, "compatible_avatars", 100, 50, "avatar"],
-                                                  [given.needs, "dependencies", 200, 30, "thing it needs"]]) {
+    for (const [value, key, max, count, one, many] of [[given.avatars, "compatible_avatars", 100, 50, "An avatar", "avatars"],
+                                                  [given.needs, "dependencies", 200, 30, "Something it needs", "things it needs"]]) {
       const items = list(value);
-      if (items.length > count) problems.push(`At most ${count} of ${what}s.`);
-      if (items.some(v => v.length > max || untidy(v))) problems.push(`An ${what} is too long, or has hidden characters.`);
-      if (new Set(items.map(v => v.toLowerCase())).size !== items.length) problems.push(`An ${what} is given twice.`);
+      if (items.length > count) problems.push(`At most ${count} ${many}.`);
+      if (items.some(v => v.length > max || untidy(v))) problems.push(`${one} is too long, or has hidden characters.`);
+      if (new Set(items.map(v => v.toLowerCase())).size !== items.length) problems.push(`${one} is given twice.`);
       if (items.length) m[key] = items;
     }
     const links = {};

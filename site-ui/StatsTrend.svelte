@@ -2,6 +2,7 @@
   // Every day's Hoards or assets (Hoard in numbers): one line over an area, with a crosshair and the day's number under
   // the pointer. days: [{day, hoards, assets}]; what: "hoards" or "assets".
   import { ticks, dayLabels, dayName, num, short } from "./stats-core.js";
+  import { tr } from "./say.js";
   import StatsTip from "./StatsTip.svelte";
   let { days, what } = $props();
   const H = 280, L = 56, R = 16, T = 16, B = 34;
@@ -13,11 +14,10 @@
   // Where a count goes up the chart.
   const y = v => T + (H - T - B) * (1 - v / top);
   const line = $derived(vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" "));
-  const label = $derived(what === "hoards" ? "Hoards" : "Assets");
   // (the day under the pointer: none once the days shown have changed to fewer)
   const on = $derived(at >= 0 && at <= last ? at : -1);
   const scale = $derived(width ? width / W : 1);
-  const tip = $derived(on < 0 ? null : { x: x(on) * scale, y: y(vals[on]) * scale, title: dayName(days[on].day), value: `About ${num(vals[on])} ${label.toLowerCase()}` });
+  const tip = $derived(on < 0 ? null : { x: x(on) * scale, y: y(vals[on]) * scale, title: dayName(days[on].day), value: tr(what === "hoards" ? "About {0} hoards" : "About {0} assets", num(vals[on])) });
   // The day nearest the pointer.
   function point(e) {
     const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
@@ -29,7 +29,7 @@
   {#if !days.length}
     <p class="chart-empty">No days counted yet.</p>
   {:else if width}
-    <svg bind:this={svg} viewBox="0 0 {W} {H}" width={W} height={H} role="img" aria-label="{label} counted each day, {dayName(days[0].day)} to {dayName(days[last].day)}">
+    <svg bind:this={svg} viewBox="0 0 {W} {H}" width={W} height={H} role="img" aria-label={tr(what === "hoards" ? "Hoards counted each day, {0} to {1}" : "Assets counted each day, {0} to {1}", dayName(days[0].day), dayName(days[last].day))}>
       {#each axis as t (t)}<line class="grid" x1={L} x2={W - R} y1={y(t)} y2={y(t)} /><text class="axis" x={L - 8} y={y(t) + 4} text-anchor="end">{short(t)}</text>{/each}
       {#each dayLabels(days, W - L - R, x) as l (l.i)}<text class="axis" x={x(l.i)} y={H - 10} text-anchor={l.i === 0 ? "start" : "middle"}>{l.text}</text>{/each}
       <path class="area" d="{line} L{x(last)} {y(0)} L{x(0)} {y(0)} Z" /><path class="line" d={line} />

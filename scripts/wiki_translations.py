@@ -1,5 +1,5 @@
-"""The wiki in Japanese and Korean: wiki/ja/ and wiki/ko/, a page for each of the English pages in wiki/ (but those
-for people working on Hoard itself, who read the code's English anyway).
+"""The wiki in Japanese, Korean and Brazilian Portuguese: wiki/ja/, wiki/ko/ and wiki/pt-BR/, a page for each of the
+English pages in wiki/ (but those for people working on Hoard itself, who read the code's English anyway).
 
 A translated page has its own name, in its own language (GitHub's wiki takes a page's title from its name, and keeps
 every page in one folder, so no two can share one), and starts with a line saying which English page it's from, and
@@ -43,6 +43,13 @@ LANGS = {
         "note": "AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. "
                 f'이상한 번역을 찾으면 <a href="{ISSUE}">번역 수정</a>으로 알려 주세요.',
         "groups": {"Using Hoard": "Hoard 쓰기", "More": "더 보기", "Working on Hoard": "Hoard 개발(영어)"},
+    },
+    "pt-BR": {
+        "name": "Português (Brasil)",
+        "home": "Início",
+        "note": "Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. "
+                f'Viu uma tradução estranha? Conte em <a href="{ISSUE}">correção de tradução</a>.',
+        "groups": {"Using Hoard": "Como usar o Hoard", "More": "Mais", "Working on Hoard": "Desenvolvimento do Hoard (em inglês)"},
     },
 }
 

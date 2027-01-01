@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +25,10 @@ DESCRIPTION = ("Everything Hoard uses or ships, from the browser it drives to th
                "and the tools it works with.")
 
 
+NAME = ' translate="no"'   # (a package's name, or its licence's: the same in every language)
+WORDED = re.compile(r"'s |\(|\b(?:licenses?|parts?)\b")   # ("Svelte's compiler: ...", "BSD-3-Clause, and its components' licenses": words to translate)
+
+
 def where(value: str) -> str:
     """Where a credit is used, in words (its "in": all, windows, mac, linux, build, media, with)."""
     parts = value.split()
@@ -36,8 +41,8 @@ def render() -> str:
     groups = []
     for g in credits["groups"]:
         rows = "\n".join(
-            f'          <li><a href="{html.escape(i["url"])}">{html.escape(i["name"])}</a>'
-            f' <span class="lic">{html.escape(i.get("license") or i["about"])}</span>'   # (a tool Hoard works with: what it does with it)
+            f'          <li><a href="{html.escape(i["url"])}"{"" if WORDED.search(i["name"]) else NAME}>{html.escape(i["name"])}</a>'
+            f' <span class="lic"{NAME if i.get("license") and not WORDED.search(i["license"]) else ""}>{html.escape(i.get("license") or i["about"])}</span>'   # (a tool Hoard works with: what it does with it)
             f' <span class="where">{html.escape(where(i["in"]))}</span></li>'
             for i in g["items"])
         groups.append(f"""      <section class="acks" aria-labelledby="ack{len(groups)}">
@@ -95,7 +100,7 @@ def render() -> str:
 </body>
 </html>
 """
-    return page
+    return site_chrome.apply(page, PAGE.name)   # (with where it is in the site's other languages)
 
 
 def main(argv: list[str]) -> int:

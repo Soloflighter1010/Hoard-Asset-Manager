@@ -146,7 +146,7 @@ the field. The title bar says **Saved**.
   - **Language** (from 3.3): **Match my computer**, **English**, **日本語** (Japanese), **한국어** (Korean) or
     **Português (Brasil)** (from 6.0). Match my computer uses the first of these your system or browser asks for, and English if it asks for none of them.
     The page reloads in the language you choose. Your product names, creators, tags and files are never
-    translated. The task log, Hoard for Unity and the website are in English. The Japanese, Korean and Portuguese
+    translated. The task log and Hoard for Unity are in English, and the website is in English and Portuguese. The Japanese, Korean and Portuguese
     were made with AI help, so some wording may be off: [tell us](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml) when something reads wrong.
   - **Match my computer**, **Light** or **Dark**: Hoard follows your computer's light or dark setting, or stays the
     one you choose.
@@ -356,7 +356,7 @@ and keep it valid JSON.
 | `display.my_themes` | `{}` | Your own themes, by id: each a theme file's name, line and colours, checked again as it's read (**Import a theme...** in Settings) |
 | `display.mode` | `"system"` | `"system"` (match your computer), `"light"` or `"dark"` (**Appearance** in Settings) |
 | `display.style` | `"standard"` | The style: `"standard"`, `"treasure"` or `"workbench"` (**Appearance** in Settings) |
-| `display.language` | `"system"` | `"system"` (match your computer), `"en"`, `"ja"` or `"ko"` (**Appearance** in Settings) |
+| `display.language` | `"system"` | `"system"` (match your computer), `"en"`, `"ja"`, `"ko"` or `"pt-BR"` (**Appearance** in Settings) |
 | `display.custom_colours` | `{}` | Your own store colours, as `#rrggbb` by store (`booth`, `gumroad`, `jinxxy`, `payhip`, `itch`, `local`), used when `colours` is `"custom"` |
 | `check_for_updates` | `true` | Ask GitHub, in the background each time Hoard starts and once a day while it's open, whether there's a newer version (the **Check for updates automatically** checkbox, under **Hoard updates** in Settings) |
 | `beta_updates` | `false` | Count betas (pre-releases tagged `v<version>-beta.<n>`) as updates too (**Get beta updates** in Settings) |
