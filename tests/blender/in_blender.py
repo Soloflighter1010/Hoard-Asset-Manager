@@ -18,7 +18,7 @@ import addon_utils
 import bpy
 import bpy.utils.previews
 import numpy as np
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
 session, importing, contents, panel, words, seeing, picturing, sending, keeping, switching, assembling, sketching, preparing, tinting = (
@@ -2450,7 +2450,7 @@ def a_back_that_bends():
     k, pose = posing.body(rig), rig.pose.bones
     parts, ring = k["parts"], pose[k["reach"]]
     chest, neck = pose[parts["Chest"][0]], pose["Neck"]
-    same((ring.name, ring.custom_shape_transform, posing._hidden(rig, ring.name)), ("Chest IK", chest, False))
+    same((ring.name, ring.custom_shape_transform, posing._hidden(rig, ring.name)), ("Chest IK", None, False))   # (drawn where it is itself, so that it stays under your mouse)
     assert (ring.head - neck.head).length < 1e-4 * size, "it's where its chest ends"
 
     def to(way):
@@ -2503,7 +2503,8 @@ def a_back_that_bends():
     for frame in (1, 9, 10, 15, 19, 20, 30):
         scene.frame_set(frame)
         still(rig, posed, f"and on frame {frame}")
-    same([round(v, 4) for v in ring.location], [0, 0, 0], "nothing's left for it to bend")
+    assert (ring.head - neck.head).length < 1e-3 * whole, "it's where its chest ends now"
+    same([round(pose[parts[part][0]].matrix_basis.to_quaternion().angle, 3) for part in ("Spine", "Chest")], [0, 0], "and it's the ring that bends its back")
     same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
     still(rig, posed, "without them")
     same([b.name for b in rig.data.bones], own)
@@ -2784,6 +2785,7 @@ def controls_for_the_hips_and_the_head():
     for n in ("Hips", "Chest", "Head"):
         assert (now[n].translation - goes @ before[n].translation).length < 2e-3 * size and (now[n].translation - before[n].translation).length > 0.05 * size, f"{n} goes with it"
     # the head's ring: turned, then moved
+    look[posing.NECK] = look[posing.LEAN] = 0.0   # (what takes a share of it: hands_necks_and_chests_take_a_share)
     look.rotation_quaternion = Euler((0.2, 0.5, 0.1)).to_quaternion()
     turned = an_avatars_pose(rig, own)
     assert turned["Head"].to_quaternion().rotation_difference(look.matrix.to_quaternion()).angle < 1e-2 and turned["Head"].to_quaternion().rotation_difference(now["Head"].to_quaternion()).angle > 0.4
@@ -2818,7 +2820,7 @@ def controls_for_the_hips_and_the_head():
         still(rig, bent, f"{limb}, {ik}")
     same(bpy.ops.hoard.turn_body(on=False), {"FINISHED"})
     still(rig, bent, "its own bones instead")
-    same(shown(move.name, k["reach"], look.name, "Head", "Chest"), [False, False, True, False, True], "its head is still on IK")
+    same(shown(move.name, k["reach"], look.name, "Head", "Chest"), [False, False, False, True, True], "its neck and head too")
     same(bpy.ops.hoard.turn_limb(limb="Head", ik=False), {"FINISHED"})
     still(rig, bent, "and its own neck and head")
     same(shown(look.name, head, "Neck", "Head"), [False, False, True, True])
@@ -2829,6 +2831,112 @@ def controls_for_the_hips_and_the_head():
     still(rig, bent, "without them")
     same(([b.name for b in rig.data.bones], [n for n in own if posing._hidden(rig, n)], posing.head(rig)), (own, [], {}))
     same(bpy.ops.hoard.turn_limb(limb="Head", ik=True), {"CANCELLED"})
+
+
+def angle(a, b):
+    """How far one thing is turned from another, in degrees."""
+    return math.degrees(a.to_quaternion().rotation_difference(b.to_quaternion()).angle)
+
+
+def turned_about(bone, axis, much):
+    """Turn a control by this many degrees, about an axis of its armature's."""
+    rest = bone.bone.matrix_local.to_quaternion()
+    bone.rotation_quaternion = rest.inverted() @ Quaternion(axis, math.radians(much)) @ rest @ bone.rotation_quaternion
+    bpy.context.view_layer.update()
+
+
+def hands_necks_and_chests_take_a_share():
+    """A forearm takes half of its hand's twist and a shin a quarter of its foot's, a neck half of its head's turn, and a chest leans to where the head
+    goes: each as much as a number on the control says. However it's then turned to FK and back, the pose stays."""
+    posing, rig, _ = one_with_controls()
+    own, pose, size = [b.name for b in rig.data.bones if "hoard_helper" not in b], rig.pose.bones, max(rig.dimensions) / max(rig.scale)
+    for limb, usual in (("Left arm", 0.5), ("Right leg", 0.25)):
+        k = posing.kept(rig)[limb]
+        hold, (_, lower, end) = pose[k["hold"]], k["bones"]
+        same((round(hold[posing.TWIST], 3), posing.shares_of(hold)), (usual, [posing.TWIST]), limb)
+        for share in (0.0, 1.0, usual):
+            hold[posing.TWIST], hold.rotation_quaternion = share, (1, 0, 0, 0)
+            before = an_avatars_pose(rig, own)
+            along = (before[end].translation - before[lower].translation).normalized()
+            for much in (80, -60):
+                hold.rotation_quaternion = (1, 0, 0, 0)
+                rest = hold.bone.matrix_local.to_quaternion()
+                hold.rotation_quaternion = rest.inverted() @ Quaternion(along, math.radians(much)) @ rest
+                now = an_avatars_pose(rig, own)
+                assert abs(angle(now[lower], before[lower]) - abs(much) * share) < 2, f"{limb}: {angle(now[lower], before[lower])} of {much} at {share}"
+                assert abs(angle(now[end], before[end]) - abs(much)) < 0.5 and (now[end].translation - before[end].translation).length < 5e-3 * size, f"{limb}: its end's where it was"
+        posed = an_avatars_pose(rig, own)
+        for way in ({"ik": False}, {"ik": True}, {"off": True}, {"ik": True}):
+            same(bpy.ops.hoard.turn_limb(limb=limb, **way), {"FINISHED"})
+            still(rig, posed, f"{limb}, twisted: {way}")
+    k, top = posing.body(rig), posing.head(rig)
+    look, chest = pose[top["hold"]], pose[k["parts"]["Chest"][0]]
+    same((posing.shares_of(look), [look[name] for name in posing.shares_of(look)], posing.shares_of(chest), posing.shares_of(None)),
+         ([posing.NECK, posing.LEAN, posing.AHEAD], [0.5, 0.25, 1.0], [], []))
+    before, up = an_avatars_pose(rig, own), pose[k["root"]].matrix.to_3x3().col[2].normalized()
+    for share in (0.0, 1.0, 0.5):
+        look[posing.NECK], look.rotation_quaternion = share, (1, 0, 0, 0)
+        turned_about(look, up, 60)
+        now = an_avatars_pose(rig, own)
+        same((round(angle(now["Head"], before["Head"])), round(angle(now["Neck"], before["Neck"]) / 60, 1)), (60, share), "its neck takes its share")
+        same(posing.too_far(rig, top), share != 0.5, "60 degrees are too many for one of them")
+    way = Vector((0.5, 0, 0)) * (before["Head"].translation - before["Chest"].translation).length
+    look.location += look.bone.matrix_local.to_3x3().inverted() @ way
+    leans = []
+    for share in (0.0, 0.25, 0.5):
+        look[posing.LEAN] = share
+        rig.update_tag()   # (as its slider does)
+        now = an_avatars_pose(rig, own)
+        leans.append(angle(now["Chest"], before["Chest"]))
+        assert (pose["Spine"].matrix.translation - before["Spine"].translation).length < 1e-4 * size
+        reach = look.matrix.translation - now["Neck"].translation
+        assert angle(now["Shoulder_L"], before["Shoulder_L"]) - leans[-1] < 1e-2 and reach.length > 0, "its shoulders go with it"
+    assert leans[0] < 0.1 and 2 < leans[1] < leans[2] < 45, leans
+    look[posing.LEAN] = 0.25
+    rig.update_tag()
+    posed = an_avatars_pose(rig, own)
+    for limb, ik in (("Head", False), ("Back", False), ("Head", True), ("Back", True), ("Head", False), ("Head", True)):
+        same(bpy.ops.hoard.turn_limb(limb=limb, ik=ik), {"FINISHED"})
+        still(rig, posed, f"{limb}, {ik}")
+    for on in (False, True):
+        same(bpy.ops.hoard.turn_body(on=on), {"FINISHED"})
+        still(rig, posed, f"its body {on}")
+    # its head goes on facing where it did, whichever way its body turns
+    for ahead, much in ((1.0, 40), (0.0, 0)):
+        look[posing.AHEAD] = ahead
+        rig.update_tag()
+        was = an_avatars_pose(rig, own)
+        turned_about(chest, up, 40)
+        now = an_avatars_pose(rig, own)
+        assert abs(angle(now["Head"], was["Head"]) - much) < 1, (ahead, angle(now["Head"], was["Head"]))
+        turned_about(chest, up, -40)
+    posed = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, posed, "without them")
+    same(len(rig.animation_data.drivers) if rig.animation_data else 0, 0)
+
+
+def a_circle_on_the_floor():
+    """Root takes all of it along, the hands and feet that are on IK as well, and it's on the floor the avatar stands on, pointing where that faces."""
+    posing, rig, _ = one_with_controls()
+    own, pose, size = [b.name for b in rig.data.bones if "hoard_helper" not in b], rig.pose.bones, max(rig.dimensions) / max(rig.scale)
+    k = posing.body(rig)
+    root, soles = pose[k["root"]], [pose[posing.kept(rig)[f"{side} leg"]["hold"]].matrix.translation for side in ("Left", "Right")]
+    facing = root.matrix.to_3x3()
+    assert facing.col[1].angle(posing._forward(rig, posing.limbs_of(rig))) < 0.05 and abs(facing.col[2].normalized().z) > 0.99, "it lies flat, and points forward"
+    assert root.matrix.translation.z <= min(sole.z for sole in soles) + 1e-4 * size, "under its feet"
+    for name in (k["move"], *(one[part] for one in posing.kept(rig).values() for part in ("hold", "aim"))):
+        same(rig.data.bones[name].parent.name, root.name)
+    before, there = an_avatars_pose(rig, own), root.matrix.copy()
+    root.location = Vector((0.3, 0.2, 0.1)) * size
+    turned_about(root, facing.col[2], 70)
+    goes, now = root.matrix @ there.inverted(), an_avatars_pose(rig, own)
+    still(rig, {n: goes @ m for n, m in before.items()}, "all of it goes along")
+    for on in (False, True):
+        same((bpy.ops.hoard.turn_body(on=on), posing._hidden(rig, root.name)), ({"FINISHED"}, False))
+        still(rig, now, f"its body {on}")
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, now, "without them")
 
 
 def controls_for_blenders_auto_ik():
@@ -2902,9 +3010,128 @@ def controls_that_are_off():
     same([n for n in own if posing._hidden(rig, n)], [])
 
 
+def as_they_were_in_0_15(posing, rig):
+    """Turn the controls an avatar was just given into what Hoard for Blender 0.15 gave it: no circle on the floor, and nothing that takes a share."""
+    k, top, limbs, pose = posing.body(rig), posing.head(rig), posing.kept(rig), rig.pose.bones
+    those = {bone.name for bone in rig.data.bones if str(bone.get(posing.PART) or "").split("|")[-1] in ("root", "goes", "lean", "roll", "roll as")}
+    for bone in pose:
+        for c in [c for c in bone.constraints if c.name.startswith(posing.TAKES)]:
+            c.driver_remove("influence")
+            bone.constraints.remove(c)
+        for c in [c for c in bone.constraints if c.type == "IK"]:
+            c.iterations = 500
+        for name in posing.shares_of(bone):
+            del bone[name]
+    for curve in rig.animation_data.drivers:   # (its head was on IK with its body off as well)
+        for var in [v for v in curve.driver.variables if len(curve.driver.variables) > 1 and posing.FOLLOW in v.targets[0].data_path]:
+            curve.driver.variables.remove(var)
+    above = rig.data.bones[k["root"]].parent
+    parents = {k["move"]: above and above.name, top["hold"]: rig.data.bones["Neck"].parent.name}
+    parents |= {bone.name: top["top"][0] for bone in rig.data.bones[top["lean"]].children}
+    posing._cut(bpy.context, rig, those)
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit = rig.data.edit_bones
+    for bone, inside in parents.items():
+        edit[bone].parent = edit[inside] if inside else None
+    bpy.ops.object.mode_set(mode="OBJECT")
+    pose[k["reach"]].custom_shape_transform = pose[k["parts"]["Chest"][0]]
+    bpy.context.view_layer.update()
+
+
+def controls_from_0_15():
+    """One given its controls by 0.15, and posed: it gets its circle on the floor and what takes a share, and nothing moves. An animated control has
+    none of it taken, until you say so."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    for case in ("posed", "on FK", "off", "animated"):
+        rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+        with_a_tail(rig)
+        bpy.context.view_layer.objects.active = rig
+        own, size = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale)
+        same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+        as_they_were_in_0_15(posing, rig)
+        k, top, limbs, pose = posing.body(rig), posing.head(rig), posing.kept(rig), rig.pose.bones
+        same((posing.lacking(rig), k["root"], top["goes"], top["lean"], [one["roll"] for one in limbs.values()]), (True, None, None, None, [None] * 4))
+        for name, way, angles in ((k["move"], (0.02, 0.03, -0.06), (0.1, 0.2, 0.1)), (k["reach"], (0.08, 0.03, -0.03), None), (top["hold"], (0.03, 0.02, 0), (0.2, 0.6, 0.1)),
+                                  (limbs["Left arm"]["hold"], (-0.08, -0.05, 0.05), (0.2, 0.9, 0.1)), (limbs["Right leg"]["hold"], (0, 0.03, 0.08), (0.3, 0.2, 0.5))):
+            pose[name].location += pose[name].bone.matrix_local.to_3x3().inverted() @ (Vector(way) * size)
+            if angles:
+                pose[name].rotation_quaternion = Euler(angles).to_quaternion()
+        bpy.context.view_layer.update()
+        if case in ("on FK", "off"):
+            for limb in ("Left arm", "Right leg", "Tail"):
+                same(bpy.ops.hoard.turn_limb(limb=limb, ik=False, off=case == "off"), {"FINISHED"})
+            for limb in ("Head", "Back"):
+                same(bpy.ops.hoard.turn_limb(limb=limb, ik=False), {"FINISHED"})
+        each, scene = {}, bpy.context.scene
+        if case == "animated":
+            for frame, much in ((1, 0.2), (20, 0.9)):
+                for name in (top["hold"], limbs["Left arm"]["hold"]):
+                    pose[name].rotation_quaternion = Euler((0.1, much, 0.2)).to_quaternion()
+                    pose[name].keyframe_insert("rotation_quaternion", frame=frame)
+            for frame in (1, 8, 20):
+                scene.frame_set(frame)
+                each[frame] = an_avatars_pose(rig, own)
+        posed = an_avatars_pose(rig, own)
+        same((bpy.ops.hoard.add_controls(), posing.lacking(rig), posing.body(rig)["root"], all(one["roll"] for one in posing.kept(rig).values())), ({"FINISHED"}, False, "Root", True), case)
+        still(rig, posed, f"{case}: in its pose")
+        hand, look = pose[limbs["Left arm"]["hold"]], pose[top["hold"]]
+        same((hand[posing.TWIST], look[posing.NECK], look[posing.LEAN], look[posing.AHEAD]), (0.0, 0.0, 0.0, 1.0) if case == "animated" else (0.5, 0.5, 0.25, 1.0), case)
+        same((pose[k["reach"]].custom_shape_transform, {c.iterations for bone in pose for c in bone.constraints if c.type == "IK"}), (None, {posing.TRIES}))
+        for frame, there in each.items():
+            scene.frame_set(frame)
+            still(rig, there, f"and on frame {frame}")
+        posed = an_avatars_pose(rig, own)
+        for limb, ik in (("Left arm", False), ("Head", False), ("Back", False), ("Left arm", True), ("Head", True), ("Back", True)) if not each else ():
+            same(bpy.ops.hoard.turn_limb(limb=limb, ik=ik), {"FINISHED"})
+            still(rig, posed, f"{case}: {limb}, {ik}")
+        same((bpy.ops.hoard.remove_controls(), [b.name for b in rig.data.bones]), ({"FINISHED"}, own))
+        bpy.data.objects.remove(rig)
+
+
+def a_head_from_0_15_with_its_body_off():
+    """In 0.15 a head went by its ring with the body off too. It still does, and what's animated stays so once it's given the rest."""
+    posing = importlib.import_module(f"{NAME}.posing")
+    for animated in (False, True):
+        rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+        bpy.context.view_layer.objects.active = rig
+        own, size, scene = [b.name for b in rig.data.bones], max(rig.dimensions) / max(rig.scale), bpy.context.scene
+        same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+        as_they_were_in_0_15(posing, rig)
+        top, pose = posing.head(rig), rig.pose.bones
+        ring = pose[top["hold"]]
+        same((bpy.ops.hoard.turn_body(on=False), posing.alone(top), posing._hidden(rig, ring.name), posing._hidden(rig, "Head")), ({"FINISHED"}, True, False, True))
+        ring.rotation_quaternion = Euler((0.1, 0.6, 0.2)).to_quaternion()
+        ring.location += ring.bone.matrix_local.to_3x3().inverted() @ Vector((0.03 * size, 0, 0))
+        posed = an_avatars_pose(rig, own)
+        for ik in (False, True):
+            same(bpy.ops.hoard.turn_limb(limb="Head", ik=ik), {"FINISHED"})
+            still(rig, posed, f"its head, {ik}")
+            same((posing._hidden(rig, ring.name), posing._hidden(rig, "Head")), (not ik, ik))
+        each = {}
+        for frame, much in ((1, 0.2), (20, 0.9)) if animated else ():
+            ring.rotation_quaternion = Euler((0.1, much, 0.2)).to_quaternion()
+            ring.keyframe_insert("rotation_quaternion", frame=frame)
+        for frame in (1, 8, 20):
+            scene.frame_set(frame)
+            each[frame] = an_avatars_pose(rig, own)
+        assert posing.lacks(rig, posing.added(rig))
+        same((bpy.ops.hoard.add_controls(), posing.lacks(rig, posing.added(rig)), posing.alone(posing.head(rig))), ({"FINISHED"}, False, animated), "the button's gone at once")
+        for frame, there in each.items():
+            scene.frame_set(frame)
+            still(rig, there, f"animated: {animated}, on frame {frame}")
+        # with its body on, it can have the rest as well
+        same((bpy.ops.hoard.turn_body(on=True), posing.lacking(rig), bpy.ops.hoard.add_controls(), posing.lacking(rig)), ({"FINISHED"}, animated, {"FINISHED"} if animated else {"CANCELLED"}, False))
+        for frame, there in each.items():
+            scene.frame_set(frame)
+            still(rig, there, f"animated: {animated}, its body on, on frame {frame}")
+        same((posing.alone(posing.head(rig)), bpy.ops.hoard.remove_controls(), [b.name for b in rig.data.bones]), (False, {"FINISHED"}, own))
+        bpy.data.objects.remove(rig)
+
+
 def as_they_were_in_0_14(posing, rig):
     """Turn the controls an avatar was just given into what Hoard for Blender 0.14 gave it: no joined limbs, no control for the hips or the head, and
     what the ring does taken by the back's controls themselves."""
+    as_they_were_in_0_15(posing, rig)
     k, pose = posing.body(rig), rig.pose.bones
     those = {bone.name for bone in rig.data.bones for whose, part in [str(bone.get(posing.PART) or "|").split("|")]
              if part.startswith("fk") or whose == "Head" or part.startswith(("joint", "turn")) or part == "move"}
@@ -5014,7 +5241,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_mascot_is_built_and_comes_to_life, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_for_the_hips_and_the_head, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_14, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, pictures_there_is_no_room_for, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

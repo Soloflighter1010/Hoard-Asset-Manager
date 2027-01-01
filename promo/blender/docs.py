@@ -407,10 +407,14 @@ def story():
     hand = avatar.pose.bones[limbs["Left arm"]["hold"]]
     hand.matrix = Matrix.Translation((.12, -.12, .42)) @ hand.matrix
     yield 1
-    ring = lambda limb: {"at": [avatar.matrix_world @ avatar.pose.bones[limbs[limb]["hold"]].matrix.translation], "room": 62}   # noqa: E731
+    ring = lambda limb, room: {"at": [avatar.matrix_world @ avatar.pose.bones[limbs[limb]["hold"]].matrix.translation], "room": room}   # noqa: E731
     trunk = [avatar.pose.bones[posing.body(avatar)["parts"][part][0]] for part in ("Hips", "Head")]
     body = {"at": [avatar.matrix_world @ trunk[0].head, avatar.matrix_world @ trunk[1].tail], "room": 26}
-    yield from snap("pose", [ring("Left arm"), ring("Left leg"), body, ("operator", "hoard.turn_body"), ("prop", f'["{posing.IK}"]'), ("operator", "hoard.turn_limb"), ("prop", "use_auto_ik"), ("operator", "hoard.remove_controls")])
+    root = avatar.pose.bones[posing.body(avatar)["root"]]
+    floor = {"at": [avatar.matrix_world @ root.matrix @ Vector((0, 1.19 * root.custom_shape_scale_xyz.y, 0))], "room": 24}   # (where the triangle on it is)
+    avatar.data.bones.active = hand.bone   # (its own sliders show while it's selected)
+    yield from snap("pose", [ring("Left arm", 62), ring("Left leg", 34), body, floor, ("operator", "hoard.turn_body"), ("prop", f'["{posing.IK}"]'), ("operator", "hoard.turn_limb"),
+                             ("prop", f'["{posing.TWIST}"]'), ("prop", "use_auto_ik"), ("operator", "hoard.remove_controls")])
     space.overlay.show_bones = False
     with there():
         bpy.ops.object.mode_set(mode="OBJECT")
