@@ -9,7 +9,7 @@ export const ACTS = { wave: 1900, look: 2400, stretch: 2200, polish: 2600, spin:
 export const POINTED = [
   [".star-us, .foot a[href$='/Hoard-Asset-Manager']", { pose: "idle", face: "stars", say: "Ooh, a star!" }],
   ["a[data-file], a[download], #getIt, #getBlender, .bar a.primary", { pose: "catch" }],
-  [".lang-link, .lang-offer a", { pose: "idle", act: "wave" }],
+  [".langs, .lang-link, .lang-offer a", { pose: "idle", act: "wave" }],
   ["a[href*='demo/']", { pose: "working" }],
   [".bar .brand", { pose: "idle", act: "look" }],
   [".shot, .gallery figure, .unity figure, .doc-pic, .docs pre, .docs-search, input, textarea, select", { pose: "reading" }],

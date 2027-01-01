@@ -66,7 +66,7 @@
 .heap-mascot :is(.hm-fill, .hm-line) { pointer-events: auto; }
 .heap-mascot .hm { pointer-events: none; }
 .heap-mascot.gone { visibility: hidden; }
-.heap-mascot .mascot-says { font-size: 17px; padding: 6px 15px 8px; bottom: calc(100% - 28px); }
+.heap-mascot .mascot-says { font-size: 17px; padding: 6px 15px 8px; bottom: 83%; }   /* (a share of its height: it's smaller on a phone) */
 .heap-mascot:has(.hm[data-hat]) > .mascot-says { bottom: calc(100% + 2px); }
 .heap-mascot .hm-shadow { display: none; }
 .heap-mascot:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 16px; }

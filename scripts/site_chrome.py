@@ -63,13 +63,29 @@ def _href(h: str, up: str) -> str:
     return up + (h[2:] if h.startswith("./") else h)
 
 
-def _language(there: str, up: str, short: bool) -> str:
-    """The link to the page in the site's other language (there: its address in Portuguese, from the site's root; on
-    the page in Portuguese, scripts/site_translations.py makes it the way back to English): PT in the bar, its whole
-    name in the footer."""
-    [(code, info)] = LANGS.items()   # (one so far: with more, the bar needs a menu)
-    return (f'<a class="{"ghost " if short else ""}lang-link" href="{up}{there}" lang="{code}" hreflang="{code}"'
-            + (f' title="Esta página em português do Brasil">{code[:2].upper()}</a>' if short else f'>{info["name"]}</a>'))
+# Each language's own name for itself: the website's, and the docs' (the wiki's)
+NAMES = {"en": "English", "ja": "日本語", "ko": "한국어", **{code: lang["name"] for code, lang in LANGS.items()}}
+# Translation's usual sign, a character of one script beside a letter of another: 文 and A
+TRANSLATE = ('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+             'stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6h11.5M8.2 2.8V6M11.6 6c-.9 4.2-4 7.9-8.6 9.9M4.9 6c1 3.3 2.9 5.9 5.6 7.7"/>'
+             '<path d="M11.8 21.2l4.9-11.4 4.9 11.4M13.5 17.4h6.4"/></svg>')
+
+
+def menu(langs: dict[str, str], here: str = "en", up: str = "") -> str:
+    """The bar's languages: a button with the sign for translation, which opens the list of those this page is in, each by
+    its own name for itself. It opens without scripts; site-theme.js closes it when you go elsewhere. langs: the page's
+    address in each, from the site's root; here: the one this page is in."""
+    listed = "".join(f'<b lang="{code}" translate="no" aria-current="true">{NAMES[code]}</b>' if code == here else
+                     f'<a class="lang-link" href="{up}{there}" lang="{code}" hreflang="{code}" translate="no">{NAMES[code]}</a>'
+                     for code, there in langs.items())
+    return f'<details class="langs"><summary class="ghost" aria-label="Language" title="Language">{TRANSLATE}</summary><div class="langs-list">{listed}</div></details>'
+
+
+def _language(there: str, up: str) -> str:
+    """The footer's link to the page in the site's other language (there: its address in Portuguese, from the site's root; on
+    the page in Portuguese, scripts/site_translations.py makes it the way back to English)."""
+    [(code, info)] = LANGS.items()   # (one so far)
+    return f'<a class="lang-link" href="{up}{there}" lang="{code}" hreflang="{code}">{info["name"]}</a>'
 
 
 def alternates(name: str) -> str:
@@ -80,9 +96,10 @@ def alternates(name: str) -> str:
                    for code, folder in (("en", ""), *((c, i["folder"]) for c, i in LANGS.items()), ("x-default", "")))
 
 
-def header(current: str | None = None, up: str = "", there: str = "pt-br/") -> str:
+def header(current: str | None = None, up: str = "", there: str = "pt-br/", langs: dict[str, str] | None = None, here: str = "en") -> str:
     """The bar, with the tab for the page you're on marked (current: its href in TABS). there: the page in Portuguese,
-    from the site's root (the front page there, for one that's only in English)."""
+    from the site's root (the front page there, for one that's only in English); langs, here: as menu takes them, for a page
+    that's in more languages (the docs)."""
     mark = ' aria-current="page"'
     tabs = "\n".join(f'      <a href="{_href(h, up)}"{mark if h == current else ""}>{t}</a>' for h, t in TABS)
     return f"""<header class="bar">
@@ -91,7 +108,7 @@ def header(current: str | None = None, up: str = "", there: str = "pt-br/") -> s
 {tabs}
     </nav>
     <div class="bar-tools">
-      {_language(there, up, True)}
+      {menu(langs or {"en": "", **dict.fromkeys(LANGS, there)}, here, up)}
       <a class="ghost star-us" href="{GITHUB}" title="Star Hoard on GitHub: it helps others find it"><svg class="star" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.05 4.3 4.7.55-3.47 3.22.92 4.65L8 11.6l-4.2 2.32.92-4.65L1.25 6.05l4.7-.55z"/></svg>Star on GitHub</a>
       <a class="primary" href="{_href('./#download', up)}">Download</a>
     </div>
@@ -106,7 +123,7 @@ def footer(extra: str = "", up: str = "", there: str = "pt-br/") -> str:
     <div class="foot-brand">{MARK}<span>Hoard</span></div>
     <nav class="foot-links" aria-label="About Hoard">
 {links}
-      {_language(there, up, False)}
+      {_language(there, up)}
     </nav>
     <p class="foot-note">Free and open source under the MIT license. Made by <a href="https://x.com/SoloFlighter101" rel="noopener">@SoloFlighter101</a>.{extra}
       Not affiliated with VRChat, Booth, Gumroad, Jinxxy, Payhip or itch.io.</p>

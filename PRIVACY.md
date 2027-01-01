@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 23 December 2026 (version 1.10.0)
+Last updated: 1 January 2027 (version 1.11.0)
 
 **The short version:** Hoard runs entirely on your own computer, and sends nothing to me or to anyone else unless
 you choose to. There are no accounts, no tracking and no ads, and no analytics unless you turn on **Share anonymous
@@ -197,6 +197,14 @@ shows the set without its products for adults and without the sharer's photos.
 In the app, which products are for adults is worked out on your computer (from what each store, its tags and you
 say) and kept with your library and your choices. A shared set's link carries a mark on each product for adults, so
 the viewer knows to ask.
+
+## What the website keeps in your browser
+
+Hoard's website (`hoard.furryup.link`) has no analytics and no accounts. Its pages remember a few of your choices in your own
+browser, and the pages don't send them anywhere: a theme you made in the theme builder and whether the website wears it, whether you
+sent the mascot away, that you closed the line offering the page in your language, whether a shared set shows its tags, and
+which numbers **Hoard in numbers** shows. Until you close the tab, **Try Hoard** also keeps what you changed in it, and the mascot
+what it has already said and where it stood. Clearing the site's data in your browser removes all of it.
 
 ## Using Hoard on your network
 

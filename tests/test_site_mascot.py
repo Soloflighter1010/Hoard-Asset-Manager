@@ -73,6 +73,13 @@ class ItsParts(IsolatedTestCase):
                 self.assertIn(f'[data-{kind}="{name}"]', css)
         self.assertNotIn("#mascot", css, "nothing for the app's bar")
 
+    def test_its_drawing_is_the_only_markup_a_script_adds(self):
+        """{@html} is for Hoard's own drawing of it alone, which takes nothing from the page, a link or an answer."""
+        raw = {(f.name, one) for f in PARTS.glob("*.*") if f.suffix in (".js", ".svelte")
+               for one in re.findall(r"\{@html[^}]*\}|innerHTML|insertAdjacentHTML", f.read_text("utf-8"))}
+        self.assertEqual(raw, {("Mascot.svelte", "{@html drawing}")})
+        self.assertIn('const drawing = mascotMarkup("idle");', (PARTS / "Mascot.svelte").read_text("utf-8"))
+
     def test_everything_it_says_is_in_portuguese_too(self):
         said = "\n".join((PARTS / f).read_text("utf-8") for f in OWN)
         words = set(re.findall(r'\bsay(?:: |\()"([^"]+)"', said)) | set(re.findall(r'(?:aria-label|title)="([A-Z][^"{]+)"', said))

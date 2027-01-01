@@ -373,29 +373,36 @@ def _relink(root: Node, lang: str, folder: str) -> None:
             _set(node, "content", ADDRESS + picture(node.attrs["content"].removeprefix(ADDRESS), lang))
 
 
-def _to_english(root: Node, here: str, folder: str) -> None:
-    """The bar's and footer's link to the page in this language, as the way back to it in English (here: its address
-    from the site's root)."""
+def _to_english(root: Node, lang: str, langs: dict[str, str]) -> None:
+    """The bar's list of languages for the page in this one, and the footer's link to it as the way back to English (langs:
+    the page's address in each language, from the site's root)."""
+    from site_chrome import menu
+    folder = langs[lang].rpartition("/")[0] + "/"
     todo = [root]
     while todo:
         node = todo.pop()
+        kinds = (node.attrs.get("class") or "").split()
+        if "langs" in kinds:
+            node.kids = Reader(menu(langs, lang, "../" * folder.count("/"))).root.kids[0].kids
+            for kid in node.kids:
+                kid.parent = node
+            continue
         todo += [k for k in node.kids if k.tag not in ("#", "!")]
-        if "lang-link" in (node.attrs.get("class") or "").split():
-            short = node.kids[0].raw == "PT"
-            for name, value in (("href", _from(folder, here)), ("lang", "en"), ("hreflang", "en"), ("title", "This page in English")):
+        if "lang-link" in kinds:
+            for name, value in (("href", _from(folder, langs["en"])), ("lang", "en"), ("hreflang", "en")):
                 if name in node.attrs:
                     _set(node, name, value)
             node.attrs["translate"], node.raw = "no", node.raw[:-1] + ' translate="no">'   # (nothing for words.js to look up)
-            node.kids = [Node("#", "EN" if short else "English", parent=node)]
+            node.kids = [Node("#", "English", parent=node)]
 
 
-def chrome(part: str, lang: str, here: str, folder: str, said: Words) -> str:
+def chrome(part: str, lang: str, langs: dict[str, str], folder: str, said: Words) -> str:
     """The bar or the footer (site_chrome.py's, as at the site's root) for a page in another language that isn't one
-    of site/'s: the docs'. here: the English page's address, from the root; folder: the translated page's."""
+    of site/'s: the docs'. langs: the page's address in each language, from the root; folder: the translated page's."""
     root = Reader(part).root
     _relink(root, lang, folder)   # (before its words: a sentence is put together with its links in it)
-    _to_english(root, here, folder)
-    _translate(root, said, here)
+    _to_english(root, lang, langs)
+    _translate(root, said, langs["en"])
     return root.write()
 
 
@@ -404,11 +411,11 @@ def translated(name: str, lang: str, said: Words, scripts: dict[str, dict[str, s
     folder = LANGS[lang]["folder"]
     root = Reader((SITE / name).read_text("utf-8")).root
     _relink(root, lang, folder)   # (before its words: a sentence is put together with its links in it)
-    _to_english(root, "" if name == "index.html" else name, folder)
+    here = "" if name == "index.html" else name
+    _to_english(root, lang, {"en": here, **{code: info["folder"] + here for code, info in LANGS.items()}})
     _translate(root, said, name)
     text = root.write()
     text = text.replace('<html lang="en"', f'<html lang="{lang}" data-folder="{folder}"', 1)
-    here = "" if name == "index.html" else name
     text = text.replace(f'<meta property="og:url" content="{ADDRESS}{here}">', f'<meta property="og:url" content="{ADDRESS}{folder}{here}">', 1)
     return with_words(text, scripts)
 
