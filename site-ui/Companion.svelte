@@ -3,7 +3,7 @@
   // other, and runs along as you scroll (what it does about the page itself: mind.svelte.js). It's never in the way: where
   // there's no room beside the page it's small and peeks up from the window's edge, it steps aside for what the keyboard is
   // on, a click beside its box goes to the page, and a button sends it away for good (the footer has it back).
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import Mascot from "./Mascot.svelte";
   import Bubble from "./Bubble.svelte";
   import { ACTS, goal, places } from "./mascot-core.js";
@@ -12,6 +12,7 @@
   const SIDE = "hoard-site-mascot-side", RUNS = 560, RESTS = 9000;   // which side it was on, for the next page; how fast it runs,
   // px a second; how long it stays on a side at least, so it isn't running over what you're reading time and again
   let side = "right", there = null, followTimer, runTimer, restTimer, gone = 0, last = 0, lift = 0, speed = 0, crossed = 0;
+  let wide = $state(0);   // the window's width
   let here = $state(false), x = $state(0), ms = $state(0), size = $state(96), peek = $state(false), floor = $state(0);
   let running = $state(false), scrolling = $state(false), left = $state(false), ducked = $state(false), leaving = $state(false), falling = $state(false);
   let hopX = $state(), hopY = $state(), body = $state();
@@ -21,7 +22,8 @@
   const page = () => (document.querySelector(".docs") || document.getElementById("main") || document.body).getBoundingClientRect();
   // Work out where there's room, for the window as it is.
   function measure() {
-    const wide = document.documentElement.clientWidth, r = page();
+    wide = document.documentElement.clientWidth;
+    const r = page();
     there = places(wide, r.left, r.right);
     size = there.size;
     peek = there.peek;
@@ -34,7 +36,7 @@
   }
   // Where it should be: by the pointer, or on the side it's on while it rests from the last crossing.
   function should() {
-    const to = goal(there, side, pointer.x, document.documentElement.clientWidth);
+    const to = goal(there, side, pointer.x, wide);
     return to.side !== side && Date.now() - crossed < RESTS ? goal(there, side, null, 0) : to;
   }
   // Go there, running (or it's there at once).
@@ -66,6 +68,7 @@
     if (Math.abs(lift) > .3 || Math.abs(speed) > .3) requestAnimationFrame(float); else { floating = false; lift = 0; }
   }
   let floating = false;
+  // The page scrolls: it runs along, stands on the footer, and when that stops does something about where it is.
   function scrolled() {
     const by = scrollY - last;
     last = scrollY;
@@ -84,7 +87,7 @@
   // Something has the keyboard where it's standing: it goes to the other side, or ducks out of the way.
   function make_way(e) {
     ducked = false;
-    if (!here || !body || body.contains(e.target)) return;
+    if (!here || !body || hopY.contains(e.target)) return;   // (its own buttons)
     const a = e.target.getBoundingClientRect(), b = body.getBoundingClientRect();
     if (a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom) {
       ducked = peek && e.target.matches("input, textarea, select");   // (a phone's keyboard leaves no room)
@@ -97,7 +100,7 @@
   async function jump(from, back) {
     falling = true;
     await tick();
-    const r = body.getBoundingClientRect(), dx = from.left + from.width / 2 - (r.left + r.width / 2), dy = from.bottom - r.bottom, by = from.width / r.width;
+    const r = body.getBoundingClientRect(), dx = from.left + from.width / 2 - (r.left + r.width / 2), dy = Math.max(from.bottom, -30) - r.bottom, by = from.width / r.width;   // (from the window's top, when that's out of it)
     const time = back ? 520 : 900, way = back ? "reverse" : "normal";
     feel({ pose: "catch" }, time);
     hopX.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: time, easing: "cubic-bezier(.3,.1,.6,1)", direction: way });
@@ -120,7 +123,7 @@
     }
     const to = should();
     ms = 0;
-    x = to.side === "left" ? -size - 20 : document.documentElement.clientWidth + 20;
+    x = to.side === "left" ? -size - 20 : wide + 20;
     here = true;
     await tick();
     body.getBoundingClientRect();   // (there first, then running)
@@ -135,7 +138,7 @@
     left = side === "left";
     ms = 700;
     running = true;
-    x = left ? -size - 20 : document.documentElement.clientWidth + 20;
+    x = left ? -size - 20 : wide + 20;
     await new Promise(r => setTimeout(r, 720));
     running = leaving = here = false;
     setAway(true);
@@ -143,7 +146,7 @@
   // With the heap or without it, sent away or had back: come or go.
   $effect(() => {
     const wanted = mind.comes && !mind.away && mind.heap !== "on";
-    if (wanted && !here) { const from = mind.from; mind.from = null; come(from); }
+    if (wanted && !here) { const from = mind.from; mind.from = null; untrack(() => come(from)); }
     else if (!wanted && here && !leaving) {
       clearTimeout(followTimer);
       followTimer = 0;
@@ -156,6 +159,7 @@
   onMount(() => {
     try { if (sessionStorage.getItem(SIDE) === "left") side = "left"; } catch (e) { /* (on the right) */ }
     const stop = watch(follow);
+    // The window's another size: stand where there's room now.
     const resized = () => { if (here) { measure(); settle(false); } };
     addEventListener("scroll", scrolled, { passive: true });
     addEventListener("resize", resized);
@@ -172,6 +176,7 @@
 
 {#if here}
   <div class="follower" class:peek={peek && floor < 8} class:ducked={ducked || (peek && scrolling)} class:moving={running || leaving || falling}
+    class:by-left={x < 60} class:by-right={x > wide - size - 60}
     style="--x:{x}px;--ms:{ms}ms;--size:{size}px;--floor:{floor}px">
     <div class="follower-hop" bind:this={hopX}>
       <div class="follower-hop follower-stand" bind:this={hopY}>

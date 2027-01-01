@@ -7,35 +7,41 @@
   import Bubble from "./Bubble.svelte";
   import { ACTS } from "./mascot-core.js";
   import { motionOk } from "./confetti.js";
-  import { doing, feel, mind, pet, say } from "./mind.svelte.js";
+  import { doing, fancy, mind, pet, say } from "./mind.svelte.js";
   let { heap } = $props();   // heap: the page's own drawing of it (its box in gold hides while it's up)
-  let woken = $state(false), spot = $state();
+  const still = !motionOk();
+  let woken = $state(false), spot = $state(), seen = $state(1);   // seen: how much of the heap is in the window
 
   $effect(() => { heap.dataset.is = !woken ? "asleep" : mind.heap === "on" ? "up" : "out"; });
+  // Off it goes once most of the heap is out of the window, and back when that's in it again. Sent away, it's on the heap,
+  // as the logo has it.
+  $effect(() => {
+    const goes = !still && mind.comes && !mind.away;
+    if (mind.heap === "off" && (!goes || seen > .6)) mind.heap = "on";
+    else if (mind.heap === "on" && goes && seen < .3) {
+      const r = woken && spot.getBoundingClientRect();
+      mind.from = r && r.bottom > -innerHeight ? r : null;   // (far up the page: it comes from the side)
+      woken = true;
+      mind.heap = "off";
+    }
+  });
   onMount(() => {
-    const still = !motionOk(), timers = [];
+    const timers = [];
+    // Up it gets, and says hello.
     const wake = () => {
       woken = true;
       if (still) return;
-      feel({ pose: "idle", act: "land" }, ACTS.land, { pose: "idle", act: "wave" }, ACTS.wave);
-      timers.push(setTimeout(() => { if (mind.heap === "on") say("Hi!"); }, 500), setTimeout(() => feel({ pose: "idle", act: "look" }, ACTS.look), 3200));
+      fancy({ pose: "idle", act: "land" }, ACTS.land, { pose: "idle", act: "wave" }, ACTS.wave);
+      timers.push(setTimeout(() => { if (mind.heap === "on") say("Hi!"); }, 500), setTimeout(() => fancy({ pose: "idle", act: "look" }, ACTS.look), 3200));
     };
     mind.heap = "on";
     if (still) wake();
     else {
       timers.push(setTimeout(() => { heap.dataset.is = "stirring"; }, 500), setTimeout(wake, 1250));
     }
-    // Off it goes once most of the heap is out of the window, and back when it's in it again.
-    const seen = new IntersectionObserver(([e]) => {
-      if (still || !mind.comes || mind.away) return;
-      if (mind.heap === "on" && e.intersectionRatio < .3) {
-        mind.from = woken ? spot.getBoundingClientRect() : null;
-        woken = true;
-        mind.heap = "off";
-      } else if (mind.heap === "off" && e.intersectionRatio > .6) mind.heap = "on";
-    }, { threshold: [0, .3, .6, .9] });
-    seen.observe(heap);
-    return () => { timers.forEach(clearTimeout); seen.disconnect(); };
+    const eye = new IntersectionObserver(all => { seen = all.at(-1).intersectionRatio; }, { threshold: [0, .15, .29, .45, .61, .9] });
+    eye.observe(heap);
+    return () => { timers.forEach(clearTimeout); eye.disconnect(); };
   });
 </script>
 

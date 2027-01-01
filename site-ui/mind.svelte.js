@@ -5,16 +5,17 @@
 import { ACTS, CHOSEN, MOMENTS, POINTED, about } from "./mascot-core.js";
 import { confetti } from "./confetti.js";
 
-export const mind = $state({ mood: null, pointed: null, asleep: false, watching: null, words: "", pet: "",
+export const mind = $state({ mood: null, pointed: null, own: null, asleep: false, watching: null, words: "", pet: "",
   // where it is on the front page: on the heap ("on"), or off it ("off", from: where it jumped down). null: there's no heap
   heap: null, from: null,
   // whether it's been sent away (kept in this browser), and whether it may come along at all (not when motion is reduced)
   away: false, comes: false });
-// What it's doing now: what it feels, else something about what's pointed at, else what's its own to do.
-export const doing = () => mind.mood || mind.pointed || (mind.asleep ? { pose: "sleep" } : { pose: "idle" });
+// What it's doing now: what it feels, else something about what's pointed at, else a moment of its own.
+export const doing = () => mind.mood || mind.pointed || mind.own || (mind.asleep ? { pose: "sleep" } : { pose: "idle" });
 const AWAY = "hoard-site-mascot", SAID = "hoard-site-mascot-said";
 const DOZE = 70000;   // ms without anyone at the page
-let moodTimer, wordsTimer, petTimer, fidgetTimer, dozeTimer, pets = [];
+const moodTimers = {};
+let wordsTimer, petTimer, fidgetTimer, dozeTimer, pets = [];
 const been = new Set();   // the parts of the page it's done something about
 
 // Whether it's been sent away on another page.
@@ -39,14 +40,18 @@ export function say(words, once = true) {
   clearTimeout(wordsTimer);
   wordsTimer = setTimeout(() => { mind.words = ""; }, 2600);
 }
-// Be in a mood for that long, then in another if there's one, then as it was.
-export function feel(mood, ms, then, thenMs) {
-  clearTimeout(moodTimer);
-  mind.mood = mood;
+// Do something for that long, then something else if there's any, then as it was. as: "mood" or "own".
+function be(as, what, ms, then, thenMs) {
+  clearTimeout(moodTimers[as]);
+  mind[as] = what;
   mind.asleep = false;
-  if (mood.say) say(mood.say, mood.once !== false);
-  moodTimer = setTimeout(() => { if (then) feel(then, thenMs); else mind.mood = null; }, ms);
+  if (what.say) say(what.say, what.once !== false);
+  moodTimers[as] = setTimeout(() => { if (then) be(as, then, thenMs); else mind[as] = null; }, ms);
 }
+// Feel something, whatever it's doing.
+export const feel = (...it) => be("mood", ...it);
+// Have a moment of its own: what's pointed at comes before it.
+export const fancy = (...it) => be("own", ...it);
 // Petted: a happy wiggle, a wink every third time, a spin for three quick ones, and every box in the hoard for ten.
 export function pet() {
   const now = Date.now();
@@ -54,8 +59,7 @@ export function pet() {
   stir();
   if (pets.length >= 10) { pets = []; feel({ pose: "success", face: "stars" }, 3000); confetti(); return; }
   if (pets.length % 4 === 3 && now - pets[pets.length - 3] < 1600) { mind.pet = ""; feel({ pose: "idle", act: "spin" }, ACTS.spin); return; }
-  clearTimeout(moodTimer);
-  mind.mood = null;
+  for (const as of ["mood", "own"]) { clearTimeout(moodTimers[as]); mind[as] = null; }
   mind.pet = "";
   requestAnimationFrame(() => { mind.pet = pets.length % 3 === 0 ? "wink" : "on"; });
   clearTimeout(petTimer);
@@ -72,7 +76,7 @@ export function stir() {
 }
 // The part of the page in the middle of the window: something about it, the first time.
 export function arrive() {
-  const middle = innerHeight * .55, end = scrollY + innerHeight >= document.documentElement.scrollHeight - 8;
+  const middle = innerHeight * .55, end = scrollY > 300 && scrollY + innerHeight >= document.documentElement.scrollHeight - 8;
   for (const [where, mood, ms] of MOMENTS) {
     const here = [...document.querySelectorAll(where)].some(el => {
       const r = el.getBoundingClientRect();
@@ -80,16 +84,16 @@ export function arrive() {
     });
     if (!here || been.has(where)) continue;
     been.add(where);
-    if (!mind.mood) feel(mood, ms);
+    if (!mind.mood) fancy(mood, ms);
     return;
   }
 }
 // One of its own moments, while nothing else is going on; then the next, some seconds later.
 function fidget() {
   const own = ["look", "look", "wave", "stretch", "polish", "cat"], one = own[Math.floor(Math.random() * own.length)];
-  if (!mind.mood && !mind.pointed && !mind.asleep && !mind.watching && !mind.pet && document.visibilityState !== "hidden") {
-    if (one === "cat") feel({ pose: "idle", cat: "on" }, 7000, { pose: "idle", cat: "leaving" }, 600);
-    else feel({ pose: "idle", act: one }, ACTS[one]);
+  if (!mind.mood && !mind.pointed && !mind.own && !mind.asleep && !mind.watching && !mind.pet && document.visibilityState !== "hidden") {
+    if (one === "cat") fancy({ pose: "idle", cat: "on" }, 7000, { pose: "idle", cat: "leaving" }, 600);
+    else fancy({ pose: "idle", act: one }, ACTS[one]);
   }
   fidgetTimer = setTimeout(fidget, 9000 + Math.random() * 9000);
 }
@@ -102,12 +106,14 @@ export function attend() {
     mind.pointed = found ? found[1] : null;
     if (found && found[1].say) say(found[1].say);
   };
+  // Something chosen: a download, a store, words copied.
   const choose = e => {
     const found = about(CHOSEN, e.target);
     if (found) feel(...found.slice(1));
   };
   // A video: it watches it, and cheers at the end.
   const play = e => { if (e.target.matches("video")) mind.watching = e.target; };
+  // That video stopped, or ended.
   const stop = e => {
     if (e.target !== mind.watching) return;
     mind.watching = null;
@@ -115,9 +121,10 @@ export function attend() {
   };
   // Back at the page after a while in another tab.
   let left = 0;
+  // The tab was left, or come back to.
   const seen = () => {
     if (document.visibilityState === "hidden") left = Date.now();
-    else if (Date.now() - left > 30000) { stir(); feel({ pose: "idle", act: "wave", say: "Welcome back!" }, ACTS.wave); }
+    else if (Date.now() - left > 30000) { stir(); fancy({ pose: "idle", act: "wave", say: "Welcome back!" }, ACTS.wave); }
   };
   const on = [["visibilitychange", seen], ["pointerover", point], ["focusin", point], ["click", choose], ["play", play], ["pause", stop], ["ended", stop],
               ["pointermove", stir], ["keydown", stir], ["scroll", stir]];
@@ -126,6 +133,6 @@ export function attend() {
   fidgetTimer = setTimeout(fidget, 9000);
   return () => {
     for (const [kind, fn] of on) document.removeEventListener(kind, fn, { capture: true });
-    for (const t of [moodTimer, wordsTimer, petTimer, fidgetTimer, dozeTimer]) clearTimeout(t);
+    for (const t of [...Object.values(moodTimers), wordsTimer, petTimer, fidgetTimer, dozeTimer]) clearTimeout(t);
   };
 }

@@ -193,7 +193,9 @@ class InABrowser(IsolatedTestCase):
         cls.base = f"http://127.0.0.1:{cls.srv.server_port}/"
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch()
-        cls.page_words = {_flat(v) for v in json.loads((SITE / "i18n" / f"{LANG}.json").read_text("utf-8")).values()}
+        # (a sentence whole, and each of its pieces: a headline's, between its boxes)
+        cls.page_words = {_flat(piece) for v in json.loads((SITE / "i18n" / f"{LANG}.json").read_text("utf-8")).values()
+                          for piece in (v, *re.split(r"</?\d+/?>", v))}
 
     @classmethod
     def tearDownClass(cls):

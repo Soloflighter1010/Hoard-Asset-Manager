@@ -131,7 +131,7 @@ class Reader(HTMLParser):
         """<!doctype html>, kept as it is."""
         self._as_it_is(f"<!{decl}>")
 # the pages' own scripts, each with Hoard's mascot in it (site-ui/mascots.js): its words are "mascot" in the scripts' words
-MASCOT = {"site.js", "set.js", "manifest.js", "stats.js", "theme-builder.js"}
+MASCOT = {"site.js", "set.js", "manifest.js", "theme-builder.js"}
 
 
 def _norm(text: str) -> str:

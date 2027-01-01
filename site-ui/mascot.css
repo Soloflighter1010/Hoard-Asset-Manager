@@ -21,7 +21,7 @@
 @keyframes hm-land { 0% { transform: scale(.94, 1.08); } 35% { transform: scale(1.16, .8); } 70% { transform: scale(.97, 1.04); } 100% { transform: none; } }
 
 /* The few words it says, over its head */
-.mascot-says { position: absolute; bottom: calc(100% - 4px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 190px;
+.mascot-says { position: absolute; bottom: calc(100% - 14px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 190px;
   padding: 5px 12px 6px; border-radius: 13px; background: var(--bone); color: var(--cave); font: 700 14px/1.35 var(--body); text-align: center;
   pointer-events: none; animation: says-in .28s cubic-bezier(.3, 1.6, .5, 1) both; transform-origin: 50% 100%; }
 :has(.hm[data-hat]) > .mascot-says { bottom: calc(100% + 8px); }   /* (over its hat) */
@@ -49,8 +49,11 @@
 /* no room beside the page: its top half only, up from the window's edge, until it's pointed at or has something to say; and
    out of the way altogether while the page goes by, or the keyboard is there */
 .follower.peek .follower-body, .follower.peek .mascot-says { translate: 0 42%; }
-.follower.peek .mascot-says { translate: 0 28px; right: 0; left: auto; transform: none; transform-origin: 85% 100%; animation-name: says-in-corner; }
-.follower.peek .mascot-says::after { left: auto; right: 22px; }
+.follower.peek .mascot-says { translate: 0 28px; }
+.follower:is(.by-left, .by-right) .mascot-says { left: 0; transform: none; transform-origin: calc(var(--size) / 2) 100%; animation-name: says-in-corner; }   /* (whole, by the window's edge) */
+.follower:is(.by-left, .by-right) .mascot-says::after { left: calc(var(--size) / 2); }
+.follower.by-right .mascot-says { left: auto; right: 0; transform-origin: calc(100% - var(--size) / 2) 100%; }
+.follower.by-right .mascot-says::after { left: auto; right: calc(var(--size) / 2 - 6px); }
 @keyframes says-in-corner { from { transform: scale(.5); opacity: 0; } }
 .follower.peek:is(:hover, :focus-within) .follower-body { translate: none; }
 .follower.peek:is(:hover, :focus-within) .mascot-says { translate: none; }
@@ -63,7 +66,7 @@
 .heap-mascot :is(.hm-fill, .hm-line) { pointer-events: auto; }
 .heap-mascot .hm { pointer-events: none; }
 .heap-mascot.gone { visibility: hidden; }
-.heap-mascot .mascot-says { font-size: 17px; padding: 6px 15px 8px; bottom: calc(100% - 16px); }
+.heap-mascot .mascot-says { font-size: 17px; padding: 6px 15px 8px; bottom: calc(100% - 28px); }
 .heap-mascot:has(.hm[data-hat]) > .mascot-says { bottom: calc(100% + 2px); }
 .heap-mascot .hm-shadow { display: none; }
 .heap-mascot:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 16px; }

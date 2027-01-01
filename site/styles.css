@@ -164,7 +164,7 @@ section:first-child { border-top: 0; }
 @keyframes gem-in-2 { from { transform: rotate(8deg) scale(.86); } }
 @keyframes gem-spark { 0%, 62%, 100% { transform: none; } 72% { transform: scale(1.5) rotate(90deg); } 82% { transform: scale(1) rotate(180deg); } }
 .hero-heap { position: relative; order: -1; width: min(140px, 38vw); aspect-ratio: 64 / 78; }
-.hero-heap::before { content: ""; position: absolute; inset: -14% -22% -12%; z-index: -1; border-radius: 50%;
+.hero-heap::before { content: ""; position: absolute; inset: -14% -10% -12%; z-index: -1; border-radius: 50%;
   background: radial-gradient(closest-side, rgb(240 180 41 / .2), transparent); }
 .hero-heap > .heap { display: block; width: 100%; height: 100%; overflow: visible; }
 .hero-heap[data-is="stirring"] [data-box="gold"] { animation: gold-stirs .75s ease-in-out both; }

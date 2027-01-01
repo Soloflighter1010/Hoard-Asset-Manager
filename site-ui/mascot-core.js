@@ -45,6 +45,7 @@ const GAP = 14;   // the least there is between it and the page, or the window's
 // from where to where (null: no room). Where there's no room on either side it's small, in the corner, and peeks up from
 // under the window's edge (peek), so it's hardly in the way.
 export function places(wide, left, right) {
+  // The room from here to there, or null when it doesn't fit.
   const room = (from, to) => (to - from >= BIG ? { from, to: to - BIG } : null);
   const there = { left: room(GAP, left - GAP), right: room(right + GAP, wide - GAP) };
   if (there.left || there.right) return { size: BIG, peek: false, ...there };

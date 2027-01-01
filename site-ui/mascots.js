@@ -1,4 +1,4 @@
-// Hoard's mascot on the website, on every page (each page's script asks for this): on the heap at the top of the front page
+// Hoard's mascot on the website, on every page (one of each page's scripts asks for this: site.js, or its own): on the heap at the top of the front page
 // (HeapMascot.svelte, in its own place there), and going along with you (Companion.svelte), which the footer sends away or has
 // back (MascotSwitch.svelte). It comes once the page is drawn, with its styles (site/mascot.css), so nothing waits for it;
 // when motion is reduced it doesn't go along, and only stands on the front page.

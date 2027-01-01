@@ -2,6 +2,7 @@
 import { mount, unmount } from "svelte";
 import Confetti from "./Confetti.svelte";
 
+// Whether things may move: your computer doesn't ask for less.
 export const motionOk = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Let them fall.
 export function confetti() {
