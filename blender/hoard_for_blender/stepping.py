@@ -116,6 +116,8 @@ def add(context, rig) -> None:
     if not lack:
         return
     stand = {bone.name: bone.matrix.copy() for bone in rig.pose.bones}
+    found = posing.added(rig)[0]
+    rolled = {limb: rig.pose.bones[found[_whose(limb)]["roll"]].rotation_euler.x for limb in lack if "roll" in found.get(_whose(limb), {})}   # (what's left of it)
     _again(rig, lack)
     posing._clear(context, rig, lambda whose, part: whose in {_whose(limb) for limb in lack})
     limbs, bones, taken = posing.kept(rig), rig.data.bones, {b.name for b in rig.data.bones}
@@ -160,10 +162,15 @@ def add(context, rig) -> None:
     posing._marked(rig, sets, marks)
     for limb in lack:
         _set(rig, limb, limbs[limb], {whose.partition("|")[2]: name for name, whose in marks.items() if whose.startswith(f"{_whose(limb)}|")}, soles[limb])
+    there = feet(rig)
+    for limb, turn in rolled.items():
+        rig.pose.bones[there[limb]["roll"]].rotation_euler.x = turn
     rig.update_tag()
     context.view_layer.update()
-    there = feet(rig)
     for limb in lack:
+        if "ankle" not in found.get(_whose(limb), {"ankle"}):   # (its leg had nothing to go by: it's back at its ring, and its toes with it)
+            show(rig, limb)
+            continue
         posing._turned(context, [(rig.pose.bones[control], posing._as_it_is(rig, stand[own], as_it, control)) for control, as_it, own in there[limb]["each"]])
         show(rig, limb)
 
@@ -181,17 +188,16 @@ def _added_part(rig, limb: str, part: str) -> str:
 def _again(rig, lack: list) -> None:
     """The legs of feet that lost some of this go by their rings themselves again, until it's all there."""
     for limb, k in posing.kept(rig).items():
-        ankle = posing._added(rig)[0].get(_whose(limb), {}).get("ankle")
-        if limb in lack and ankle:
-            _reaches(rig, k, ankle, k["hold"])
+        if limb in lack:
+            _reaches(rig, k, k["ankle"], k["hold"])
 
 
-def _reaches(rig, k: dict, before: str, now: str) -> None:
-    """What a leg reaches for, and its foot turns as."""
+def _reaches(rig, k: dict, before: str | None, now: str) -> None:
+    """What a leg reaches for, and its foot turns as. before: what it was, unless that's gone."""
     pose = rig.pose.bones
     for bone in (pose[k["low"]], pose[k["bones"][2]]):
         for c in bone.constraints:
-            if c.name.startswith(posing.MARK) and getattr(c, "subtarget", "") == before:
+            if c.name.startswith(posing.MARK) and hasattr(c, "subtarget") and (c.subtarget == before or c.subtarget not in rig.data.bones):
                 c.subtarget = now
 
 
@@ -247,3 +253,7 @@ def steady(rig, limb: str, ik: bool | None) -> tuple[list, list]:
         return [], [(pose[own], pose[own].matrix.copy()) for *_, own in k["each"]]
     each = [(pose[control], posing._as_it_is(rig, pose[own].matrix, as_it, control)) for control, as_it, own in k["each"]]
     return [], [*([(pose[k["toes"]], pose[k["toes"]].matrix.copy())] if len(each) > 1 else []), *each]
+
+
+def forget(rig) -> None:
+    """Nothing of it is left but its bones."""

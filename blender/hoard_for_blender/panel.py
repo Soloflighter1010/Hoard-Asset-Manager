@@ -9,7 +9,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, seeing, sending, session, sketching, switching
+from . import contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, seeing, sending, session, sketching, switching
 from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -170,6 +170,8 @@ class HoardAsk(bpy.types.PropertyGroup):
     send_as: StringProperty(name="Name", description="What the file is called. Left empty, it's called what your model is", options={"SKIP_SAVE"})
     send_textures: BoolProperty(name="With its textures", default=False, options={"SKIP_SAVE"},
                                 description="Put its pictures in the file too. Leave it off for a model that has its materials in Unity already")
+    hands: EnumProperty(name="Which hands", description="The hands a pose is for", options={"SKIP_SAVE"}, default="BOTH", translation_context=OWN, items=[
+        ("LEFT", "Left", "The avatar's left hand"), ("BOTH", "Both", "Both hands"), ("RIGHT", "Right", "The avatar's right hand")])
     style: EnumProperty(name="Style", description="How the credits list is written", options={"SKIP_SAVE"}, items=[
         ("LIST", "List", "Name, creator, store and link"), ("MARKDOWN", "Markdown", "Names linked to their store pages"),
         ("CREATOR", "By creator", "One line for each creator")])
@@ -1123,13 +1125,14 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
 
     @staticmethod
     def _shares(layout, context, rig) -> None:
-        """The numbers of the control that's selected: how much of it its forearm, its neck or the chest takes."""
+        """The numbers of the control that's selected: how much of it its forearm, its shoulder, its neck or the chest takes."""
         bone = context.active_pose_bone
         names = posing.shares_of(bone) if bone is not None and bone.id_data == rig else []
         if not names:
             return
         called = {posing.TWIST: say("Forearm Twist") if "arm|" in bone.bone[posing.PART] else say("Shin Twist"),
-                  posing.NECK: say("Neck Share"), posing.LEAN: say("Chest Lean"), posing.AHEAD: say("Turn with the Body")}
+                  posing.NECK: say("Neck Share"), posing.LEAN: say("Chest Lean"), posing.AHEAD: say("Turn with the Body"),
+                  posing.SHRUG: say("Shoulder Share")}
         col = layout.box().column(align=True)
         col.label(text=bone.name, icon="BONE_DATA", translate=False)
         for name in names:
@@ -1153,6 +1156,55 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
                 continue
             op = part.operator("hoard.turn_limb", text=say("Off") if way == "OFF" else way, depress=way == now, translate=False)
             op.limb, op.ik, op.off = limb, way == "IK", way == "OFF"
+
+
+class HOARD_PT_hands(_Tab, bpy.types.Panel):
+    """What closes an avatar's hands."""
+    bl_label = "Hands"
+    bl_translation_context = OWN
+    bl_parent_id = "HOARD_PT_posing"
+
+    @classmethod
+    def poll(cls, context):
+        """Only for an avatar whose fingers have controls."""
+        rig = posing.rig_of(context.active_object)
+        return rig is not None and posing.KEPT in rig and bool(gripping.hands(rig))
+
+    def draw(self, context):
+        """For each hand, whether its fingers follow their controls, and its sliders; then Hoard's own poses."""
+        layout, rig = self.layout, posing.rig_of(context.active_object)
+        hands = gripping.hands(rig)
+        col = layout.column(align=True)
+        row = self._row(col, "")
+        for limb in hands:
+            row.label(text=say("Left") if limb.startswith("Left") else say("Right"), translate=False)
+        row = self._row(col, say("Fingers"))
+        for limb, k in hands.items():
+            on = gripping.follows(rig, k)
+            op = row.operator("hoard.turn_fingers", text=say("On") if on else say("Off"), depress=on, translate=False)
+            op.limb, op.on = limb, not on
+        for name, called in ((gripping.FIST, say("Fist")), (gripping.THUMB, say("Thumb")), (gripping.SPREAD, say("Spread"))):
+            row = self._row(col, called)
+            for k in hands.values():
+                part = row.row(align=True)
+                part.enabled = gripping.follows(rig, k)
+                part.prop(rig.pose.bones[k["hold"]], f'["{name}"]', text="", slider=True)
+        ask = context.window_manager.hoard
+        col = layout.column(align=True)
+        if len(hands) > 1:
+            col.row(align=True).prop(ask, "hands", expand=True)
+        grid = col.grid_flow(row_major=True, columns=3, even_columns=True, align=True)
+        called = {"OPEN": say("Open Hand"), "RELAXED": say("Relaxed"), "FIST": say("Fist"), "POINT": say("Point"), "PEACE": say("Peace"), "THUMBS_UP": say("Thumbs Up")}
+        for pose in gripping.POSES:
+            grid.operator("hoard.strike_pose", text=called[pose], translate=False).pose = pose
+        col.operator("hoard.keep_poses", icon="ASSET_MANAGER")
+
+    @staticmethod
+    def _row(col, name: str):
+        """A row with its name, and room for a number for each hand."""
+        row = col.split(factor=0.27, align=True)
+        row.label(text=name, translate=False)
+        return row.row(align=True)
 
 
 class HOARD_PT_send(_Tab, bpy.types.Panel):
@@ -1685,7 +1737,7 @@ class HOARD_OT_add_controls(_Posing, bpy.types.Operator):
     """Give an avatar's body, arms, legs and tail controls."""
     bl_idname = "hoard.add_controls"
     bl_label = "Add IK and FK Controls"
-    bl_description = ("Give this avatar controls you can move: its hips, chest, head, hands, feet and tail (IK). And bones that join up, that you can turn, "
+    bl_description = ("Give this avatar controls you can move: its hips, chest, head, hands, fingers, feet and tail (IK). And bones that join up, that you can turn, "
                       "or pull with Blender's Auto IK (FK). Each part can go back to being turned by the avatar's own bones")
 
     def do(self, context, rig) -> bool:
@@ -1730,6 +1782,60 @@ class HOARD_OT_turn_body(_Posing, bpy.types.Operator):
         if not posing.body(rig):
             return False
         posing.turn_body(context, rig, self.on)
+        return True
+
+
+class HOARD_OT_turn_fingers(_Posing, bpy.types.Operator):
+    """A hand's fingers by their controls, or by their own bones."""
+    bl_idname = "hoard.turn_fingers"
+    bl_label = "Finger Controls"
+    bl_description = ("On: the fingers follow their controls and the sliders, and their own bones are hidden. "
+                      "Off: you turn each of their own bones. They keep the pose they're in")
+    modes = ("OBJECT", "POSE")
+    limb: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    on: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """In the pose they're in."""
+        if self.limb not in gripping.hands(rig):
+            return False
+        gripping.turn(context, rig, self.limb, self.on)
+        return True
+
+
+class HOARD_OT_strike_pose(_Posing, bpy.types.Operator):
+    """One of Hoard's own hand poses."""
+    bl_idname = "hoard.strike_pose"
+    bl_label = "Hand Pose"
+    bl_description = "Put the hands chosen above in this pose. With Blender's Auto Keying on, it's keyframed"
+    modes = ("OBJECT", "POSE")
+    pose: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """For the hands that are chosen, or the one there is."""
+        hands, ask = gripping.hands(rig), context.window_manager.hoard.hands
+        chosen = [limb for limb, k in hands.items() if gripping.follows(rig, k) and (len(hands) < 2 or ask in ("BOTH", limb.split()[0].upper()))]
+        if self.pose not in gripping.POSES or not chosen:
+            if not chosen:
+                self.report({"WARNING"}, say("Turn the finger controls on first."))
+            return False
+        for limb in chosen:
+            gripping.strike(context, rig, limb, self.pose)
+        return True
+
+
+class HOARD_OT_keep_poses(_Posing, bpy.types.Operator):
+    """Hoard's hand poses in Blender's own pose library."""
+    bl_idname = "hoard.keep_poses"
+    bl_label = "Add to the Pose Library"
+    bl_description = "Save these poses as pose assets in this file, to put part of the way on or mix with your own in Blender's Asset Browser"
+    modes = ("OBJECT", "POSE")
+
+    def do(self, context, rig) -> bool:
+        """Those that aren't there yet."""
+        gripping.keep(rig, {"OPEN": say("Hand: Open"), "RELAXED": say("Hand: Relaxed"), "FIST": say("Hand: Fist"), "POINT": say("Hand: Point"),
+                            "PEACE": say("Hand: Peace"), "THUMBS_UP": say("Hand: Thumbs Up")})
+        self.report({"INFO"}, say("They're in the Asset Browser, under Current File."))
         return True
 
 
@@ -1815,6 +1921,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_send, HOARD_PT_used)
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_hands, HOARD_PT_send, HOARD_PT_used)

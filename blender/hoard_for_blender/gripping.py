@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from math import degrees, pi, radians
+from math import cos, degrees, pi, radians, sin
+from zlib import crc32
 
+import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
@@ -27,12 +29,15 @@ MAXS = re.compile(r"^Bip\S*[ _][LR][ _]Finger([0-4])[12]?$")   # (3ds Max's: Bip
 FIST, THUMB, SPREAD = "Fist", "Thumb", "Spread"   # on a hand's ring: how far its four fingers are closed, and its thumb, 0 to 1, and how far apart they are, -1 to 1
 HELD = "Fingers"                 # and 0 to 1, how far its fingers follow their controls
 FULL = radians(90)               # a finger's closed all the way when its control is turned this far
-BACK = radians(30)               # and it goes no further back than this
+HALF = FULL / 2                  # and what adds it all up turns half as far as that, since two whole ones would be half a circle, which could be either way round
+BACK = radians(30)               # it goes no further back than this
 ASIDE = radians(45)              # or to the side
 # Hoard's own hand poses: how far each finger is closed, and how far its base goes to the side (towards the thumb, for an index finger)
 POSES = {"OPEN": ((0, 0), (0, 8), (0, 0), (0, -7), (0, -15)), "RELAXED": ((0.15, 0), (0.2, 0), (0.27, 0), (0.34, 0), (0.4, 0)),
          "FIST": ((1, 0), (1, 0), (1, 0), (1, 0), (1, 0)), "POINT": ((1, 0), (0, 0), (1, 0), (1, 0), (1, 0)),
          "PEACE": ((1, 0), (0, 9), (0, -9), (1, 0), (1, 0)), "THUMBS_UP": ((-0.3, 0), (1, 0), (1, 0), (1, 0), (1, 0))}
+POSED = "hoard_hand_pose"        # on a pose asset that's made of one: which, and for which controls
+PICTURE = 128                    # how wide and high its picture is
 NO_JOINT = re.compile(r"metacarpal|palm|nub|end\b|_end|\.end", re.I)
 CLOSED = (radians(85), radians(105), radians(70))   # how far the joints of a fist are bent, first to last
 
@@ -151,8 +156,9 @@ def _hand(rig, limb: str, hand: str, fingers: dict, other: dict | None) -> dict[
     out = {}
     for finger in four:
         along = at[finger][-1] - at[finger][0]
-        out[finger] = one = Finger(fingers[finger], at[finger], along.cross(palm))
-        one.fans = _fans(finger, four, along, ahead, palm)
+        out[finger] = Finger(fingers[finger], at[finger], along.cross(palm))
+    for finger in four:
+        out[finger].fans = _fans(finger, out, ahead, palm)
     if "Thumb" in fingers:
         out["Thumb"] = Finger(fingers["Thumb"], at["Thumb"], (at["Thumb"][-1] - at["Thumb"][0]).cross(palm))
     alike = bool(other) and other.keys() == out.keys() and all(
@@ -190,14 +196,17 @@ def _palm(rig, limb: str, wrist: Vector, at: dict, four: list) -> tuple[Vector, 
     return (-palm if limb.startswith("Left") else palm), ahead
 
 
-def _fans(finger: str, four: list, along: Vector, ahead: Vector, palm: Vector) -> tuple[float, float]:
-    """How far a finger's base goes to the side as its hand spreads, and as its fingers close up: round the way the palm faces, as its control's Z is."""
-    middle = "Middle" if "Middle" in four else four[len(four) // 2]
+def _fans(finger: str, out: dict, ahead: Vector, palm: Vector) -> tuple[float, float]:
+    """How far a finger's base goes to the side as its hand spreads, and as its fingers close up: round the way the palm faces, as its control's Z is. out:
+    the hand's fingers."""
+    four = [name for name in FINGERS[1:] if name in out]
+    middle, one = "Middle" if "Middle" in four else four[len(four) // 2], out[finger]
+    along = one.joints[-1] - one.joints[0]
     flat = (along - palm * along.dot(palm)).normalized()
     splayed = ahead.angle(flat, 0.0) * (1 if ahead.cross(flat).dot(palm) > 0 else -1)
-    side = four.index(finger) - four.index(middle)
-    toward = 1 if flat.cross(ahead).dot(palm) > 0 else -1
-    return radians({-1: 14, 0: 0, 1: 12, 2: 24}.get(side, 0)), splayed * toward
+    off = (one.joints[0] - out[middle].joints[0]).dot(palm.cross(ahead))
+    far = radians({0: 0, 1: 12, 2: 24}[min(abs(FINGERS.index(finger) - FINGERS.index(middle)), 2)])
+    return far * (1 if off > 0 else -1), -splayed
 
 
 def _close(one: Finger, ahead: Vector, palm: Vector, flesh, hand: str) -> None:
@@ -206,7 +215,7 @@ def _close(one: Finger, ahead: Vector, palm: Vector, flesh, hand: str) -> None:
     skin = flesh.surface(hand, where=lambda at: (at - begins).dot(ahead) < 0)   # (not the skin it bends with)
     bent, tips, most = one.bent(ahead), _tips(one, flesh), CLOSED[:len(one.bones)]
     tries = {(a, b, c)[:len(most)] for a in range(0, 50, 7) for b in range(0, 56, 8) for c in range(0, 70, 10)}
-    thin, best = 0.04 * whole, None
+    thin, best = 0.01 * whole, None
     for less in sorted(tries, key=lambda less: sum(a * b for a, b in zip(less, (1, 1.1, 0.8)))):
         angles = [full - radians(much) - was for full, much, was in zip(most, less, bent)]
         deep = max(fleshing.inside(fleshing.moved(points, by), skin, whole, thin) for points, by in zip(tips, one.places(angles)))
@@ -302,7 +311,7 @@ def add(context, rig) -> None:
     lack = lacking(rig, posing.added(rig), posing.kept(rig))
     if not lack:
         return
-    there = hands(rig)
+    there, stand = hands(rig), {bone.name: bone.matrix.copy() for bone in rig.pose.bones}
     gone = {f"{limb.split()[0]} {what}" for limb, its in lack.items() for what in (*its, *(() if limb in there else ("hand", *FINGERS)))}
     posing._clear(context, rig, lambda whose, part: whose in gone)
     lack, there, limbs = lacking(rig, posing.added(rig), posing.kept(rig)), hands(rig), posing.kept(rig)
@@ -333,7 +342,6 @@ def add(context, rig) -> None:
     grow(context, rig, new, joined)
     posing._marked(rig, sets, marks)
     names = {whose: name for name, whose in marks.items()}
-    stand = {bone.name: bone.matrix.copy() for bone in rig.pose.bones}
     for limb, its in lack.items():
         side, hold = limb.split()[0], rig.pose.bones[limbs[limb]["hold"]]
         if limb not in there:
@@ -369,18 +377,18 @@ def _set(rig, hold, grip: str, finger: str, one: Finger, parts: dict, colour: tu
     """What bends one finger, and how its controls look. What it all comes to is on a bone that doesn't show, so that it's never more than closed."""
     pose = rig.pose.bones
     curl, bend, links = pose[parts["curl"]], pose[parts["bend"]], [pose[parts[f"fk {n}"]] for n in range(len(one.bones))]
-    posing._bends(rig, bend, grip, "LOCATION", {"X": ("Z" if finger == "Thumb" else "X", (0.0, 1.0), (0.0, FULL))})
+    posing._bends(rig, bend, grip, "LOCATION", {"X": ("Z" if finger == "Thumb" else "X", (0.0, 1.0), (0.0, HALF))})
     if finger != "Thumb":
-        for least, most, to in ((0.0, 1.0, (0.0, one.fans[0])), (-1.0, 0.0, (-one.fans[1], 0.0))):
+        for least, most, to in ((0.0, 1.0, (0.0, one.fans[0])), (-1.0, 0.0, (one.fans[1], 0.0))):
             posing._bends(rig, bend, grip, "LOCATION", {"Z": ("Y", (least, most), to)})
-    posing._bends(rig, bend, curl.name, "ROTATION", {"X": ("X", (-FULL, FULL), (-FULL, FULL)), "Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))})
+    posing._bends(rig, bend, curl.name, "ROTATION", {"X": ("X", (-FULL, FULL), (-HALF, HALF)), "Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))})
     ends = bend.constraints.new("LIMIT_ROTATION")
     ends.name, ends.owner_space, ends.use_limit_x, ends.use_limit_z = posing.TAKES, "LOCAL", True, True
-    ends.min_x, ends.max_x, ends.min_z, ends.max_z = -BACK, FULL, -ASIDE, ASIDE
+    ends.min_x, ends.max_x, ends.min_z, ends.max_z = -BACK / 2, HALF, -ASIDE, ASIDE
     for n, (link, full) in enumerate(zip(links, one.closed)):
-        posing._bends(rig, link, bend.name, "ROTATION", {"X": ("X", (-FULL, FULL), (-full, full)), **({"Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))} if not n else {})}, "BEFORE")
+        posing._bends(rig, link, bend.name, "ROTATION", {"X": ("X", (-HALF, HALF), (-full, full)), **({"Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))} if not n else {})}, "BEFORE")
     if one.to:
-        posing._bends(rig, links[0], bend.name, "ROTATION", {"Z": ("X", (-FULL, FULL), (-one.to, one.to))}, "BEFORE")
+        posing._bends(rig, links[0], bend.name, "ROTATION", {"Z": ("X", (-HALF, HALF), (-one.to, one.to))}, "BEFORE")
     for bone, n in ((curl, 0), *((link, n) for n, link in enumerate(links))):
         bone.rotation_mode, bone.lock_location, bone.lock_scale = "XYZ", (True, True, True), (True, True, True)
         bone.lock_rotation = False, True, n > 0
@@ -463,12 +471,106 @@ def strike(context, rig, limb: str, pose: str) -> None:
         hold[name] = 0.0
         if keyed:
             hold.keyframe_insert(f'["{name}"]')
+    for name, turn in _turns(k, limb, pose):
+        bones[name].rotation_euler = turn
+        if keyed:
+            bones[name].keyframe_insert("rotation_euler")
+    rig.update_tag()
+
+
+def _turns(k: dict, limb: str, pose: str):
+    """Each finger control of a hand's, and how far it's turned in a pose. k: one of hands()."""
     left = 1 if limb.startswith("Left") else -1   # (round the way the palm faces, one hand turns as the other does in a mirror)
     for finger, (curl, aside) in zip(FINGERS, POSES[pose]):
         if finger in k["fingers"]:
             one = k["fingers"][finger]
-            for bone in (bones[one["curl"]], *(bones[control] for control, _ in one["fk"])):
-                bone.rotation_euler = (curl * FULL, 0.0, left * radians(aside)) if bone.name == one["curl"] else (0.0, 0.0, 0.0)
-                if keyed:
-                    bone.keyframe_insert("rotation_euler")
-    rig.update_tag()
+            yield one["curl"], (curl * FULL, 0.0, left * radians(aside))
+            yield from ((control, (0.0, 0.0, 0.0)) for control, _ in one["fk"])
+
+
+def keep(rig, called: dict) -> list:
+    """Hoard's own poses as pose assets in this file, each for both hands, or for the one whose bones are selected as it's put on. called: {one of POSES:
+    its name}. Those that are there already stay as they are. Returns the new ones."""
+    there, out = hands(rig), []
+    mine = {action.get(POSED) for action in _kept()}
+    for pose, name in called.items():
+        if _mark(there, pose) in mine:
+            continue
+        action = bpy.data.actions.new(name)
+        action[POSED] = _mark(there, pose)
+        curve = _curves(action, rig.name)
+        for limb, k in there.items():
+            for slider in (FIST, THUMB, SPREAD):
+                curve(f'{rig.pose.bones[k["hold"]].path_from_id()}["{slider}"]', 0, 0.0)
+            for bone, turn in _turns(k, limb, pose):
+                for n, value in enumerate(turn):
+                    curve(f"{rig.pose.bones[bone].path_from_id()}.rotation_euler", n, value)
+        action.asset_mark()
+        shown = action.preview_ensure()
+        shown.image_size = (PICTURE, PICTURE)
+        shown.image_pixels_float.foreach_set(_drawn(pose).ravel())
+        out.append(action)
+    return out
+
+
+def _mark(there: dict, pose: str) -> str:
+    """What a pose asset is known by: the pose, and the controls it's for. Two avatars whose controls have the same names share theirs."""
+    names = sorted(name for k in there.values() for name in (k["hold"], *(one["curl"] for one in k["fingers"].values())))
+    return f"{pose}|{crc32(chr(10).join(names).encode()):08x}"
+
+
+def _kept() -> list:
+    """The pose assets that were made here."""
+    return [action for action in bpy.data.actions if POSED in action and action.library is None and action.asset_data is not None]
+
+
+def _curves(action, name: str):
+    """What gives an action a curve with one key on its first frame; from Blender 4.4 on, in a slot for an object of this name."""
+    if hasattr(action, "layers"):
+        strip = action.layers.new("Layer").strips.new(type="KEYFRAME")
+        held = strip.channelbag(action.slots.new(id_type="OBJECT", name=name), ensure=True).fcurves
+    else:
+        held = action.fcurves
+
+    def curve(path: str, which: int, value: float) -> None:
+        """One of them."""
+        held.new(path, index=which).keyframe_points.insert(1, value)
+    return curve
+
+
+def _drawn(pose: str) -> np.ndarray:
+    """A pose's picture in the Asset Browser: a left hand from the palm's side, drawn from how far each finger is closed."""
+    across, up = np.meshgrid((np.arange(PICTURE) + 0.5) / PICTURE, (np.arange(PICTURE) + 0.5) / PICTURE)
+    out = np.zeros((PICTURE, PICTURE, 4), np.float32)
+
+    def stroke(begins: tuple, ends: tuple, wide: float, shade: float) -> None:
+        """A line with round ends, with a darker edge."""
+        way = np.subtract(ends, begins)
+        along = np.clip(((across - begins[0]) * way[0] + (up - begins[1]) * way[1]) / max(way @ way, 1e-9), 0, 1)
+        far = np.hypot(across - begins[0] - along * way[0], up - begins[1] - along * way[1])
+        for edge, tone in ((wide + 0.016, 0.1), (wide, shade)):
+            over = np.clip((edge - far) * PICTURE, 0, 1)[..., None]
+            out[:] = out * (1 - over) + np.array((tone, tone * 0.95, tone * 1.05, 1), np.float32) * over
+    (curl, _), *four = POSES[pose]
+    for n in (3, 2, 1, 0):   # (from the little finger)
+        closed, aside = four[n]
+        foot, long = (0.35 + 0.115 * n, 0.5), (0.36, 0.4, 0.37, 0.29)[n] * (1 - 0.8 * max(closed, 0))
+        lean = radians(aside + (1 - closed) * (3, 0, -3, -7)[n])
+        stroke(foot, (foot[0] - sin(lean) * long, foot[1] + cos(lean) * long), 0.05, 0.78)
+    stroke((0.42, 0.28), (0.62, 0.28), 0.15, 0.78)
+    stroke((0.37, 0.43), (0.68, 0.43), 0.07, 0.78)
+    for n, (closed, _) in enumerate(four):   # (the tips of those that are closed lie on the palm)
+        if closed > 0.6:
+            stroke((0.35 + 0.115 * n, 0.5), (0.35 + 0.115 * n, 0.36), 0.05, 0.7)
+    tip = (0.22, 0.62) if curl < 0 else (0.14 + 0.4 * curl, 0.5 - 0.17 * curl)
+    stroke((0.34, 0.26), tip, 0.055, 0.84)
+    return out
+
+
+def forget(rig) -> None:
+    """Take away the pose assets that were made for an avatar's controls, before those go: unless another avatar's have the same names, or you use one."""
+    others = {_mark(hands(ob), pose) for ob in bpy.data.objects if ob != rig and ob.type == "ARMATURE" and posing.KEPT in ob for pose in POSES}
+    mine = {_mark(hands(rig), pose) for pose in POSES} - others
+    for action in _kept():
+        if action[POSED] in mine and action.users <= int(action.use_fake_user):
+            bpy.data.actions.remove(action)

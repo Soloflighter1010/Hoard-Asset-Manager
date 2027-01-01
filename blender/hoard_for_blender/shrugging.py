@@ -109,3 +109,7 @@ def steady(rig, limb: str, ik: bool | None) -> tuple[list, list]:
     if not there or posing.SHRUG not in rig.pose.bones[posing.kept(rig)[limb]["hold"]] or posing.follows(rig, k) <= 0.5:
         return [], []
     return [(rig.pose.bones[there[0]], rig.pose.bones[there[0]].matrix.copy())], []
+
+
+def forget(rig) -> None:
+    """Nothing of it is left but its bones."""

@@ -259,6 +259,9 @@ def kept(rig, seen: tuple | None = None) -> dict[str, dict]:
         k = found.get(limb, {})
         ankle = found.get(f"{limb.split()[0]} foot", {}).get("ankle") if limb.endswith("leg") else None   # (stepping.py's, that the ring takes along)
         bones = [own.get(k.get("as_up")), own.get(k.get("as_low")), own.get(ankle) or own.get(k.get("hold"))]
+        if bones[1] and not bones[2] and "hold" in k and f"{limb.split()[0]} foot" in found:   # (you've deleted its ankle: its foot is what follows one that's gone)
+            lost = [rig.pose.bones[b] for to, b in own.items() if to not in rig.data.bones]
+            bones[2] = next((b.name for b in sorted(lost, key=lambda b: len(b.parent_recursive)) if rig.pose.bones[bones[1]] in b.parent_recursive), None)
         if set(PARTS) <= set(k) and all(bones) and isinstance(far.get(limb), float):
             out[limb] = {**{part: k[part] for part in PARTS}, "bend": [k["up"], k["low"]], "as": [k["as_up"], k["as_low"]], "bones": bones, "far": far[limb],
                          "fk": _joined(k, len(bones)), "roll": k.get("roll as"), "ankle": ankle if own.get(ankle) else None}
@@ -315,7 +318,8 @@ def tails(rig, seen: tuple | None = None) -> dict[str, dict]:
 
 def lacking(rig, seen: tuple | None = None) -> bool:
     """Has it controls, but not all it could have? (It was given them by an older Hoard for Blender: those for its body and its tail came in 0.12,
-    its chest's in 0.13, its hips', its head's and a limb's joined bones in 0.15, the circle on the floor and what takes a share in 0.16, and its fingers', its feet's and what its shoulders do in 0.17.)"""
+    its chest's in 0.13, its hips', its head's and a limb's joined bones in 0.15, the circle on the floor and what takes a share in 0.16, and its
+    fingers', its feet's and what its shoulders do in 0.17.)"""
     seen = seen or added(rig)
     return KEPT in rig and bool(not body(rig, seen) and body_of(rig) or not tails(rig, seen) and tails_of(rig) or any(_incomplete(rig, seen).values()))
 
@@ -384,7 +388,8 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
 
 
 def _beside() -> tuple:
-    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's. Each has lacking(), add(), steady() and show()."""
+    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's. Each has lacking(), add(), steady(), show()
+    and forget()."""
     from . import gripping, shrugging, stepping   # (which have this one)
     return shrugging, gripping, stepping
 
@@ -1427,6 +1432,8 @@ def remove(context, rig) -> None:
     """Take every control away, and leave the avatar in the pose it's in."""
     if rig.data.users > 1:   # (a linked duplicate of it keeps its own)
         rig.data = rig.data.copy()
+    for one in _beside():
+        one.forget(rig)
     rig.data.pose_position = "POSE"
     context.view_layer.update()
     held = [bone for bone in rig.pose.bones if _followed(bone)]
