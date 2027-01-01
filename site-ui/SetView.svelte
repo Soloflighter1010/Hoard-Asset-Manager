@@ -57,7 +57,7 @@
       <h2>Photos from the sharer</h2>
       <ul>
         {#each set.photos as u, n}
-          {@const alt = `The sharer's photo ${n + 1} of ${set.photos.length}`}
+          {@const alt = tr("The sharer's photo {0} of {1}", n + 1, set.photos.length)}
           {@const marked = (set.marks && set.marks.get(u)) || []}
           {#if !marked.length}
             <li><a href={u} target="_blank" rel="noopener noreferrer"><Picture src={u} {alt} cls="photo" /></a></li>

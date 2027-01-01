@@ -1,4 +1,4 @@
-<!-- Translated from Settings (English fab0af56c5cd). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Settings (English d68abdd2f9b5). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Settings">English</a> · <a href="設定">日本語</a> · <a href="설정">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 As escolhas do dia a dia estão em **Configurações** (no **Menu**, no alto à direita; ou busque uma com `settings:`). Algumas mais raras só existem no `config.json`.
@@ -102,7 +102,7 @@ quando você sai do campo. A barra do título diz **Salvo**.
   mensagem diz isso.
 - **Aparência** (desde a 3.2):
   - **Idioma** (desde a 3.3): **Igual ao do meu computador**, **English** (inglês), **日本語** (japonês), **한국어** (coreano) ou **Português (Brasil)** (desde a 6.0). Igual ao do meu computador usa o primeiro destes que o seu sistema ou navegador pede, e inglês se não pedir nenhum. A página é recarregada no idioma que
-    você escolhe. Os nomes dos seus produtos, criadores, tags e arquivos nunca são traduzidos. O log das tarefas e o Hoard for Unity estão em inglês, e o site está em inglês e em português do Brasil. O japonês, o coreano e o português foram feitos com ajuda de IA, então alguma frase pode soar estranha:
+    você escolhe. Os nomes dos seus produtos, criadores, tags e arquivos nunca são traduzidos. O log das tarefas e o Hoard for Unity estão em inglês. O site está nos quatro idiomas, na lista que o botão da barra dele abre. O japonês, o coreano e o português foram feitos com ajuda de IA, então alguma frase pode soar estranha:
     [conte para nós](https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml) quando algo parecer errado.
   - **Igual ao do meu computador**, **Claro** ou **Escuro**: o Hoard segue o modo claro ou escuro do seu computador, ou fica no que você escolher.
   - **Um tema**, cada um em uma versão clara e uma escura. Configurações os mostra em abas (5.3.4), cada tema um cartão com uma imagem pequena do Hoard nas cores dele, no modo que você vai ver, e a aba dele marcada com um ponto enquanto ele é o seu:
@@ -116,7 +116,7 @@ quando você sai do campo. A barra do título diz **Salvo**.
       vermelho de azevinho).
 
     Em um tema cuja cor de destaque é parecida com a de uma loja, a cor daquela loja muda um pouco, para as duas não serem confundidas. **Cores das lojas** (abaixo) continua valendo em todos os temas.
-  - **Seus próprios temas** (6.0.0 beta 3): faça um no [criador de temas](https://hoard.furryup.link/theme-builder.html) do site do Hoard, aperte **Salvar arquivo do tema** ali, depois **Importar um tema...**, embaixo dos cartões dos temas, e escolha o arquivo. Ele é adicionado a uma aba **Seus** e escolhido. Importar um tema com o
+  - **Seus próprios temas** (6.0.0 beta 3): faça um no [criador de temas](https://hoard.furryup.link/pt-br/theme-builder.html) do site do Hoard, aperte **Salvar arquivo do tema** ali, depois **Importar um tema...**, embaixo dos cartões dos temas, e escolha o arquivo. Ele é adicionado a uma aba **Seus** e escolhido. Importar um tema com o
     mesmo nome de um dos seus o atualiza, então você pode voltar ao criador, mudá-lo e importar de novo. O Hoard guarda até 40 dos seus.
 
     ![O criador de temas no site do Hoard](https://hoard.furryup.link/img/docs/site-theme-pt-BR.webp)
@@ -155,7 +155,7 @@ quando você sai do campo. A barra do título diz **Salvo**.
   a instala (no aplicativo instalado com o `Hoard-Setup`). Veja [Como instalar o Hoard](Como-instalar-o-Hoard#como-atualizar). Enquanto uma atualização está esperando (desde a 3.1.1), o logo do Hoard no alto brilha (e treme de vez em quando, a não ser com o movimento reduzido): escolha-o para vir direto para cá. **Receber atualizações beta** (desligado a não ser que
   você ligue) é para quem testa: os betas da próxima versão também contam como atualizações, e a versão final é oferecida a você quando sai. Betas podem ter problemas. Um beta tem uma versão para Mac quando o GitHub tem um Mac livre para fazê-la (desde a 6.0 beta 11); um que não tem não é oferecido em um Mac. **Novidades do Hoard** mostra as mudanças, versão por versão, com a que você
   usa marcada; marque **Incluir atualizações beta** ali para ver também as dos betas.
-- **Contagens anônimas:** **Compartilhar contagens anônimas** (desligado a não ser que você ligue) deixa o Hoard enviar três números uma vez por dia para a página [O Hoard em números](https://hoard.furryup.link/stats.html) do site: a versão dele, o mês em que foi instalado e de quantos assets ele cuida, arredondado para a dezena mais próxima. Não há ID, nome, loja ou produto nisso, então
+- **Contagens anônimas:** **Compartilhar contagens anônimas** (desligado a não ser que você ligue) deixa o Hoard enviar três números uma vez por dia para a página [O Hoard em números](https://hoard.furryup.link/pt-br/stats.html) do site: a versão dele, o mês em que foi instalado e de quantos assets ele cuida, arredondado para a dezena mais próxima. Não há ID, nome, loja ou produto nisso, então
   os números de um dia não podem ser ligados aos do seguinte, e o contador do Hoard só guarda totais por dia. **Mostrar o que é enviado** mostra exatamente o que iria, e para onde. O Hoard pergunta uma vez, em uma janela pequena, na primeira vez que abre depois da atualização que traz isso; **Não compartilhar** ou fechá-la deixa isto desligado, e você pode mudar aqui quando quiser. Só as versões
   feitas pelo próprio projeto enviam (e perguntam), nunca uma cópia rodada pelo código-fonte. A [política de privacidade](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/PRIVACY.md#anonymous-counts) (em inglês) tem os detalhes.
 - **Navegador para entrar nas lojas:** **Automático** (o Microsoft Edge no Windows, o navegador do próprio Hoard nos outros), **Microsoft Edge**, **Google Chrome**, **Brave**, **Vivaldi**, **Opera** ou **Opera GX** (cada um oferecido onde está instalado), **Outro navegador Chromium…**, ou **Navegador próprio do Hoard**. Outro navegador Chromium é um que você escolhe pelo programa
@@ -180,7 +180,7 @@ Também aqui:
   programa não pode trazer de volta uma janela que minimizou, a janela é escondida: abra o Hoard de novo para trazê-la de volta (5.2.0 beta 13). Desligue e o botão de fechar encerra (perguntando antes se algo está em andamento). Em um Mac, **Command-Q** sempre encerra, como **Encerrar o Hoard**.
 - **Encerrar o Hoard:** para o Hoard. Enquanto algo está em andamento (ou na fila), ele pergunta antes, como ao fechar a janela: veja [Como fechar o Hoard enquanto ele trabalha](Seus-downloads#como-fechar-o-hoard-enquanto-ele-trabalha).
 - **Apoiar o Hoard** (5.2.0): **Dar uma gorjeta no Ko-fi** abre a página do Hoard no Ko-fi no seu navegador, para deixar uma gorjeta se o Hoard for útil para você. O próprio Hoard não envia nada.
-- **Agradecimentos** (5.2.0): tudo o que o Hoard usa ou traz (o navegador que ele controla, as fontes, os pacotes do Python e o que monta os aplicativos), com a licença de cada um. Escolha um para ler a licença, onde o Hoard tem uma cópia; os outros levam às deles. A página [Agradecimentos](https://hoard.furryup.link/acknowledgements.html) do site lista o mesmo.
+- **Agradecimentos** (5.2.0): tudo o que o Hoard usa ou traz (o navegador que ele controla, as fontes, os pacotes do Python e o que monta os aplicativos), com a licença de cada um. Escolha um para ler a licença, onde o Hoard tem uma cópia; os outros levam às deles. A página [Agradecimentos](https://hoard.furryup.link/pt-br/acknowledgements.html) do site lista o mesmo.
 
 ### Recursos
 

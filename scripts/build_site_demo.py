@@ -12,8 +12,8 @@ What it writes:
   Its policy lets it load pictures from the stores' image hosts (and a shared set's photos from the photo sites Hoard
   takes), and fetch nothing but a short link's locked set from Hoard's share server, when one's added: nothing else a
   visitor does can leave their browser.
-- pt-br/: the same two pages in Brazilian Portuguese (each language the website is in: scripts/site_translations.py), as
-  the app shows them in it, with the demo's own words (site/i18n/pt-BR.scripts.json's "demo.js") beside the app's.
+- ja/, ko/, pt-br/: the same two pages in each language the website is in (scripts/site_translations.py), as the app
+  shows them in it, with the demo's own words (site/i18n/ja.scripts.json's "demo.js") beside the app's.
 - fonts/: the app's fonts.
 
 The answers are a real Hoard's: a server with a data folder of its own (the products in products.json, two tags, a
@@ -482,7 +482,8 @@ def build(out: Path, root: Path) -> None:
             (out / info["folder"]).mkdir(parents=True, exist_ok=True)
             (out / info["folder"] / file).write_bytes(page(name, cfg, in_language(data, lang), lang))
     # the app's fonts, as the website has them where it does: the Latin letters only (about 15 KB each, where the
-    # app's, with Japanese and Korean, are over 1 MB: the demo isn't in those, and is mostly opened on a phone)
+    # app's, with Japanese and Korean, are over 1 MB: the demo is mostly opened on a phone, and in those two it's in the
+    # fonts the phone or computer has for them, as the website is)
     fonts = out / "fonts"
     fonts.mkdir(exist_ok=True)
     for f in (REPO / "hoard" / "web" / "fonts").iterdir():

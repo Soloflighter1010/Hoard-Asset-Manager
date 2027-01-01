@@ -7,7 +7,7 @@
 // A short link ("S1.<id>.<key>", hoard/shortlinks.py) is a set kept locked on Hoard's share server for 14 days:
 // it's fetched from there by its id, and unlocked here with its key, which is never sent anywhere.
 // Nothing here draws anything, so the tests run it in Node.js as it is.
-import { LOCALE, tr } from "./say.js";
+import { LANG, LOCALE, tr } from "./say.js";
 
 export const STORES = { booth: "Booth", gumroad: "Gumroad", jinxxy: "Jinxxy", payhip: "Payhip", itch: "itch.io" };
 export const STORE_IMAGE_HOSTS = { booth: ["booth.pximg.net"], gumroad: ["public-files.gumroad.com"], jinxxy: [],
@@ -188,10 +188,11 @@ export const hue = s => { let h = 7; for (const c of s) h = (h * 31 + c.codePoin
 // Up to two initials of a name, for a product with no picture.
 export const initials = s => (s.match(/[\p{L}\p{N}]+/gu) || ["?"]).slice(0, 2).map(w => [...w][0]).join("").toUpperCase();
 
-// Which stores a set's products are from, in words: "Booth and Gumroad", "Booth, Gumroad and itch.io".
+// Which stores a set's products are from, in words: "Booth and Gumroad", "Booth, Gumroad and itch.io", as the page's
+// language lists things.
 export function storesSaid(items) {
   const stores = [...new Set(items.map(i => STORES[i.store]))];
-  return stores.length < 3 ? stores.join(tr(" and ")) : stores.slice(0, -1).join(", ") + tr(" and ") + stores[stores.length - 1];
+  return new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG, { type: "conjunction" }).format(stores);   // (en-GB: no comma before "and")
 }
 // A set's name as Discord shows it: its own markdown taken as letters, and @everyone or @here never a mention.
 export function discordText(name) {

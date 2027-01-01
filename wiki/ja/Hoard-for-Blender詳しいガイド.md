@@ -127,14 +127,14 @@
 
 新しいバージョンをBlenderが届けてくれるように、Hoardのリポジトリからインストールします。
 
-1. **編集 › プリファレンス › エクステンションを入手** で **リポジトリ** を開き、**+ › リモートリポジトリを追加...** を選んで `https://hoard.furryup.link/blender/index.json` を貼り付けます。[HoardのWebサイト](https://hoard.furryup.link/#blender)の **Get Hoard for Blender** ボタンそのものをBlenderのウィンドウにドラッグしてもかまいません。**リポジトリに追加...** を選び、もう一度ドラッグして **OK** を選びます。
+1. **編集 › プリファレンス › エクステンションを入手** で **リポジトリ** を開き、**+ › リモートリポジトリを追加...** を選んで `https://hoard.furryup.link/blender/index.json` を貼り付けます。[HoardのWebサイト](https://hoard.furryup.link/ja/#blender)の **Hoard for Blenderを入手** ボタンそのものをBlenderのウィンドウにドラッグしてもかまいません。**リポジトリに追加...** を選び、もう一度ドラッグして **OK** を選びます。
 2. その一覧から **Hoard** をインストールします。初回はオンラインにしてよいかたずねられるので、**オンラインアクセスを許可** を選びます。
 
 以後、新しいバージョンはほかのエクステンションの更新と一緒に届きます。今すぐ確かめるには、**エクステンションを入手** で **更新を確認** を選びます。
 
 ### Blender 4.0と4.1
 
-Blender 4.0と4.1には、エクステンションのリポジトリがありません。[HoardのWebサイト](https://hoard.furryup.link/#blender)の **Get Hoard for Blender** で `hoard-for-blender-<version>.zip` をダウンロードし、展開はしないでください。**編集 › プリファレンス › アドオン › インストール...** で `.zip` を選んでから、**Hoard** にチェックを入れます。新しいバージョンも同じ方法で入れます。
+Blender 4.0と4.1には、エクステンションのリポジトリがありません。[HoardのWebサイト](https://hoard.furryup.link/ja/#blender)の **Hoard for Blenderを入手** で `hoard-for-blender-<version>.zip` をダウンロードし、展開はしないでください。**編集 › プリファレンス › アドオン › インストール...** で `.zip` を選んでから、**Hoard** にチェックを入れます。新しいバージョンも同じ方法で入れます。
 
 ### ドラッグで入れた `.zip` が更新されない理由
 

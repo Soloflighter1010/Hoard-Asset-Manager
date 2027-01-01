@@ -2,10 +2,11 @@
 looks, with the page's name on it. Hoard's logo, the page's tab, its title, the stores, and a shelf of tiles.
 
     python3 scripts/make_social_cards.py      draws site/img/social*.jpg (1200 × 630, as every site shows them), and each
-                                              other language's in site/img/pt-br/ (its pages take them from there)
+                                              other language's in its folder of site/img/ (its pages take them from there)
 
 Run it after changing a card's words below; the pictures are kept in the repository, so building the site needs
-nothing more. Needs Playwright (as the tests do).
+nothing more. Needs Playwright (as the tests do), and for the cards in Korean, a font with Hangul: Noto Sans CJK KR
+(Ubuntu's fonts-noto-cjk), as the videos do.
 """
 from __future__ import annotations
 
@@ -37,6 +38,30 @@ CARDS = {
 }
 # The same in the website's other languages: (the cards of the pages it has, its tiles' New and Update)
 CARDS_IN = {
+    "ja": ({
+        "": ("ライブラリ", "アセットもプロジェクトも、ひとつの場所に", "手元のファイルを、それを使うUnityプロジェクトと並べて見られます。無料です。"),
+        "docs": ("ドキュメント", "Hoardドキュメント", "インストール、各種設定、Hoard for Unity、Hoard for Blender、よくある質問。"),
+        "how-it-works": ("しくみ", "Hoardのしくみ", "フォルダーを選ぶところから、Unityプロジェクトに入れるまで。"),
+        "trust": ("信頼", "Hoardを信頼できる理由", "サインイン情報はあなたのコンピューターの中だけに。どれも自分で確かめられます。"),
+        "testers": ("テスター", "Hoardのテスターの皆さん", "リリース前のHoardを試してくれた人たち。"),
+        "credits": ("クレジット", "画像のクレジット", "Hoardのスクリーンショットに出てくる商品のクリエイターの皆さん。"),
+        "ai": ("AI", "AIの使用について", "HoardがAIの助けをどう借りて作られ、どう確かめられているか。"),
+        "stores": ("ストア向け", "Hoardとストア", "Hoardがストアですることと、お客さまとストアの安全を守るしくみ。"),
+        "set": ("セット", "共有されたセット", "Hoardで共有されたセットの中身と、それぞれの買える場所。"),
+        "press": ("プレスキット", "Hoardプレスキット", "Hoardの紹介、基本情報、ロゴ、色、スクリーンショット。自由に使えます。"),
+    }, {"New": "新着", "Update": "アップデート"}),
+    "ko": ({
+        "": ("라이브러리", "에셋도 프로젝트도 한곳에", "이미 가진 파일을, 그걸 쓰는 Unity 프로젝트와 나란히 봐요. 무료예요."),
+        "docs": ("문서", "Hoard 문서", "설치, 모든 설정, Hoard for Unity, Hoard for Blender, 자주 묻는 질문."),
+        "how-it-works": ("동작 방식", "Hoard의 동작 방식", "폴더를 고르는 것부터 Unity 프로젝트에 넣는 것까지."),
+        "trust": ("신뢰", "Hoard를 믿을 수 있는 이유", "로그인 정보는 내 컴퓨터에만 있어요. 하나하나 직접 확인할 수 있어요."),
+        "testers": ("테스터", "Hoard의 테스터", "릴리스 전에 Hoard를 시험해 준 사람들."),
+        "credits": ("출처", "그림 출처", "Hoard 스크린샷에 나오는 상품의 제작자들."),
+        "ai": ("AI", "AI 사용 안내", "Hoard를 AI의 도움으로 어떻게 만들고 어떻게 확인하는지."),
+        "stores": ("스토어용", "Hoard와 스토어", "Hoard가 스토어에서 하는 일, 그리고 고객과 플랫폼을 지키는 방법."),
+        "set": ("세트", "공유된 세트", "누군가 Hoard에서 공유한 세트에 든 것과, 하나하나 살 수 있는 곳."),
+        "press": ("프레스 키트", "Hoard 프레스 키트", "Hoard 소개, 기본 정보, 로고, 색, 스크린샷. 자유롭게 쓰세요."),
+    }, {"New": "새 항목", "Update": "업데이트"}),
     "pt-BR": ({
         "": ("Biblioteca", "Seus assets e projetos em um só hoard", "Os arquivos que você já tem, ao lado dos projetos do Unity em que você os usa. Grátis."),
         "docs": ("Docs", "Documentação do Hoard", "Como instalar, cada configuração, o Hoard for Unity, o Hoard for Blender e respostas para dúvidas comuns."),
@@ -59,17 +84,17 @@ TILES = [(14, "OL", "#FF6259", "New"), (186, "UN", "#7ED67A", "Update"), (320, "
          (200, "CL", "#95A0FF", ""), (60, "GE", "#7ED67A", "")]
 
 
-def card(tab: str, title: str, line: str, badges: dict[str, str]) -> str:
+def card(tab: str, title: str, line: str, badges: dict[str, str], lang: str = "en") -> str:
     """One page's social card, as HTML to draw: its tab, title and line beside Hoard's logo and a shelf of tiles, their
     badges in the card's language."""
-    def font(name: str) -> str:   # inline: a page drawn from a string can't load files
-        return "data:font/woff2;base64," + base64.b64encode((SITE / "fonts" / name).read_bytes()).decode()
+    def font(name: str) -> str:   # inline: a page drawn from a string can't load files (the app's fonts: the site's have only Latin letters)
+        return "data:font/woff2;base64," + base64.b64encode((REPO / "hoard" / "web" / "fonts" / name).read_bytes()).decode()
     stores = "".join(f'<span class="st"><i style="background:{c}"></i>{n}</span>' for n, c in STORES)
     tiles = "".join(
         f'<div class="tile"><div class="art" style="--h:{h}"><b>{t}</b>'
         f'{f"<span class=badge>{badges.get(b, b)}</span>" if b else ""}<i style="background:{c}"></i></div>'
         f'<div class="nm"></div><div class="cr"></div></div>' for h, t, c, b in TILES)
-    return f"""<!doctype html><html><head><meta charset="utf-8"><style>
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>
 @font-face {{ font-family: Dela; src: url({font('DelaGothicOne-Regular.woff2')}); }}
 @font-face {{ font-family: Zen; font-weight: 700; src: url({font('ZenMaruGothic-Bold.woff2')}); }}
 @font-face {{ font-family: Zen; font-weight: 500; src: url({font('ZenMaruGothic-Medium.woff2')}); }}
@@ -88,6 +113,11 @@ body {{ width: 1200px; height: 630px; overflow: hidden; position: relative; colo
 .tab {{ align-self: flex-start; margin-top: 40px; padding: 6px 16px; border-radius: 11px; background: #2B2520;
   box-shadow: inset 0 0 0 1.5px #4A4037; font: 700 22px Zen; color: #F4EDE3; }}
 h1 {{ margin-top: 18px; font: 400 60px/1.12 Dela; letter-spacing: 0; text-wrap: balance; }}
+:lang(ja) h1 {{ font-size: 50px; line-height: 1.25; word-break: auto-phrase; }}
+:lang(ja) p {{ word-break: auto-phrase; line-break: strict; }}
+:lang(ko) body {{ font-family: Zen, "Noto Sans CJK KR"; word-break: keep-all; }}
+:lang(ko) h1 {{ font: 900 54px/1.25 Dela, "Noto Sans CJK KR"; font-synthesis: none; }}
+:lang(ko) :is(.tab, .badge) {{ font-family: Zen, "Noto Sans CJK KR"; }}
 p {{ margin-top: 18px; color: #C9BDAE; font-size: 25px; text-wrap: pretty; max-width: 560px; }}
 .stores {{ margin-top: auto; display: flex; gap: 8px; }}
 .st {{ display: inline-flex; align-items: center; gap: 9px; padding: 7px 13px; border-radius: 11px; background: #2B2520cc;
@@ -123,7 +153,7 @@ def main() -> int:
             folder = OUT / LANGS[lang]["folder"] if lang else OUT
             folder.mkdir(exist_ok=True)
             for name, words in cards.items():
-                page.set_content(card(*words, badges), wait_until="load")
+                page.set_content(card(*words, badges, lang or "en"), wait_until="load")
                 page.evaluate("document.fonts.ready")
                 out = folder / (f"social-{name}.jpg" if name else "social.jpg")
                 page.screenshot(path=str(out), type="jpeg", quality=88)

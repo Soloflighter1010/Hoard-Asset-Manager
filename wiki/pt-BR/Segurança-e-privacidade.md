@@ -46,7 +46,7 @@ Em palavras simples, isto é o que protege você. Os detalhes técnicos estão e
 ## A sua privacidade
 
 - **Nada é enviado a quem desenvolve o Hoard,** a não ser que você queira. Sem contas, sem rastreamento, sem anúncios e sem estatísticas, a não ser que você ligue **Compartilhar contagens anônimas** em Configurações: uma
-  vez por dia, três números (a versão, o mês em que o Hoard foi instalado e de quantos assets ele cuida, arredondado para dezenas), sem ID, para a página [O Hoard em números](https://hoard.furryup.link/stats.html) do
+  vez por dia, três números (a versão, o mês em que o Hoard foi instalado e de quantos assets ele cuida, arredondado para dezenas), sem ID, para a página [O Hoard em números](https://hoard.furryup.link/pt-br/stats.html) do
   site. O Hoard só fala com as lojas que você usa, os servidores que hospedam as imagens delas, o GitHub quando procura atualizações (quando você pede, e cada vez que abre e uma vez por dia enquanto está aberto, a não ser que
   você desligue isso), a página de um produto em uma loja quando você adiciona um produto a um conjunto ou lista de desejos pelo link (como qualquer pessoa a vê, sem o seu login), um site de fotos quando você adiciona uma
   [foto](Conjuntos#fotos) de um conjunto pela página dela lá, e o servidor de compartilhamento do Hoard quando você cria ou abre um [link curto](Conjuntos#links-curtos) de um conjunto, que ele não consegue ler: o conjunto é trancado antes

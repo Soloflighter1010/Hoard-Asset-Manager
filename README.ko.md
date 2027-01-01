@@ -65,7 +65,7 @@ Hoard가 있으면 폴더를 다섯 개나 열지 않아도 답을 알 수 있�
 </picture>
 </p>
 
-<sub>로컬, 내 것 추가, 내용 보기, 라이브러리, 상품 상세, Unity 프로젝트, 세트예요. 관리자 본인의 라이브러리에 있는 실제 상품이고, 그림은 제작자의 것이에요. <a href="https://hoard.furryup.link/credits.html">누가 만들었고 어디서 구할 수 있는지</a>. 만들어 주셔서 고마워요.</sub>
+<sub>로컬, 내 것 추가, 내용 보기, 라이브러리, 상품 상세, Unity 프로젝트, 세트예요. 관리자 본인의 라이브러리에 있는 실제 상품이고, 그림은 제작자의 것이에요. <a href="https://hoard.furryup.link/ko/credits.html">누가 만들었고 어디서 구할 수 있는지</a>. 만들어 주셔서 고마워요.</sub>
 
 설치부터 문제 해결까지 모든 안내는 **[위키](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/홈)**에 있어요(한국어).
 
@@ -98,12 +98,12 @@ Hoard가 있으면 폴더를 다섯 개나 열지 않아도 답을 알 수 있�
 
 ---
 
-**먼저 브라우저에서 써 보기:** [Try Hoard](https://hoard.furryup.link/demo/)에서는 실제 상품이 든 라이브러리와 가짜 로그인으로 Hoard의 화면을 그대로 써 볼 수 있어요. 거기서 한 일은 브라우저 밖으로 나가지 않아요.
+**먼저 브라우저에서 써 보기:** [Hoard 써 보기](https://hoard.furryup.link/demo/ko/)에서는 실제 상품이 든 라이브러리와 가짜 로그인으로 Hoard의 화면을 그대로 써 볼 수 있어요. 거기서 한 일은 브라우저 밖으로 나가지 않아요.
 
 이 페이지는 최신 릴리스에 대한 설명이에요. **6.0 베타**라고 적힌 것은 지금은 [6.0 베타](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)에만 있어요.
 
 <a id="install-windows"></a>
-**먼저 브라우저에서 써 보세요:** [Hoard 체험](https://hoard.furryup.link/demo/)에서는 실제 상품 라이브러리와 가짜 로그인으로 Hoard의 화면을 그대로 써 볼 수 있어요(영어). 거기서 무엇을 해도 브라우저 밖으로 나가지 않아요.
+**먼저 브라우저에서 써 보세요:** [Hoard 체험](https://hoard.furryup.link/demo/ko/)에서는 실제 상품 라이브러리와 가짜 로그인으로 Hoard의 화면을 그대로 써 볼 수 있어요. 거기서 무엇을 해도 브라우저 밖으로 나가지 않아요.
 
 ## 설치 (Windows)
 
@@ -197,14 +197,14 @@ Hoard 창은 Microsoft Edge WebView2를 써요(Windows 11에 포함되어 있고
 
 **Hoard for Unity**는 Hoard가 다운로드한 것을 Unity 에디터로 가져와요. **Hoard › Open Hoard**(Unity 메뉴 막대에 있는 전용 메뉴)를 열면 썸네일과 함께 다운로드를 검색하고, 열린 프로젝트에 이미 들어 있는 상품을 확인하고(각 `.unitypackage` 안의 에셋 GUID로 읽어요), Unity 자체 가져오기 창으로 **Import**할 수 있어요. 다시 다운로드할 필요가 없어요. 상품이 `.zip`에 들어 있어도(Booth 상품에 많아요) 그 `.zip` 아래에 나오고, **Import**는 그 패키지만 풀어서 같은 창을 열어요. 이 프로젝트에 없는 것(셰이더나 도구)이 필요한 상품은 그걸 알려 주고, **Import** 전에 물어봐요. Hoard의 카탈로그를 읽기만 하고, Hoard의 봉인을 확인하며, 에디터 전용이라 업로드하는 것에는 아무것도 들어가지 않아요. (Hoard for Unity 화면은 아직 영어예요.)
 
-VRChat Creator Companion에서 추가하려면 [Hoard 웹사이트](https://hoard.furryup.link/#unity)를 열고 **Add to VCC**를 고르거나, **Settings › Packages › Add Repository**에서 `https://hoard.furryup.link/index.json`을 붙여 넣으세요. 그다음 프로젝트에 **Hoard**를 추가하세요. VCC 없이 쓰려면 [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true) 페이지의 릴리스("Hoard for Unity ...", 태그 `unity-v...`)에서 `.unitypackage`를 가져오세요. 자세한 내용은 [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(영어)에 있어요.
+VRChat Creator Companion에서 추가하려면 [Hoard 웹사이트](https://hoard.furryup.link/ko/#unity)를 열고 **VCC에 추가**를 고르거나, **Settings › Packages › Add Repository**에서 `https://hoard.furryup.link/index.json`을 붙여 넣으세요. 그다음 프로젝트에 **Hoard**를 추가하세요. VCC 없이 쓰려면 [Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true) 페이지의 릴리스("Hoard for Unity ...", 태그 `unity-v...`)에서 `.unitypackage`를 가져오세요. 자세한 내용은 [Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(영어)에 있어요.
 
 <a id="hoard-in-blender"></a>
 ## Blender에서 Hoard 쓰기
 
 **Hoard for Blender**는 Blender 4.0 이상용 애드온이에요. 3D 뷰의 사이드바(**N**)에 있는 **Hoard** 탭에 다운로드한 것이 그림과 함께 나와요. 상품을 고르면 `.zip`이나 `.unitypackage` 안까지 포함해 모델, `.blend` 파일, 이미지가 보이고, **가져오기**로 그것만, 또는 체크한 모델을 한꺼번에 꺼낼 수 있어요. Unity 패키지의 모델은 Unity 머티리얼이 쓰는 텍스처와 함께 들어와요.
 
-[Hoard 웹사이트](https://hoard.furryup.link/#blender)에서 **Get Hoard for Blender**를 고르고, `.zip`을 Blender로 끌어다 놓으세요. 쓰는 방법과 업데이트하는 방법은 [Hoard for Blender 사용법](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender-사용법)에 있어요.
+[Hoard 웹사이트](https://hoard.furryup.link/ko/#blender)에서 **Hoard for Blender 받기**를 고르고, `.zip`을 Blender로 끌어다 놓으세요. 쓰는 방법과 업데이트하는 방법은 [Hoard for Blender 사용법](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender-사용법)에 있어요.
 
 <a id="asset-manifests"></a>
 ## 에셋 매니페스트
@@ -227,7 +227,7 @@ Hoard는 **6.0 베타**부터 에셋 매니페스트를 읽어요.
 
 팔거나 나눠 주는 것을 위해:
 
-- **웹사이트에서:** [매니페스트 만들기](https://hoard.furryup.link/manifest.html)(영어). 폴더나 zip을 고르고, 무엇인지 적고, 파일을 저장하세요. 브라우저 안에서만 돌아가고 아무것도 업로드하지 않아요. 예시 상품에서 시작할 수도 있어요.
+- **웹사이트에서:** [매니페스트 만들기](https://hoard.furryup.link/ko/manifest.html). 폴더나 zip을 고르고, 무엇인지 적고, 파일을 저장하세요. 브라우저 안에서만 돌아가고 아무것도 업로드하지 않아요. 예시 상품에서 시작할 수도 있어요.
 - **Hoard에서**(**6.0 베타**): **메뉴**의 **에셋 매니페스트 만들기…**. 폴더에 바로 저장해 줘요.
 - **상품 페이지에서:** [브라우저 확장 프로그램](#extension).
 - **직접:** 이걸 복사해서 내 상품에 맞게 바꾸세요.

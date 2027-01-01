@@ -3,7 +3,7 @@
 
 Hoard는 Windows, macOS, Linux(AppImage, .deb, Flatpak)용 앱이에요. 세 가지 모두에서 소스로 실행할 수도 있어요.
 
-[GitHub의 Hoard 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)에서, 또는 [Hoard 웹사이트](https://hoard.furryup.link/#download)의 다운로드 버튼으로 내려받으세요. 둘 다 같은 파일로 이어져요. Hoard를 공개하는 곳은 이 두 곳뿐이에요.
+[GitHub의 Hoard 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)에서, 또는 [Hoard 웹사이트](https://hoard.furryup.link/ko/#download)의 다운로드 버튼으로 내려받으세요. 둘 다 같은 파일로 이어져요. Hoard를 공개하는 곳은 이 두 곳뿐이에요.
 
 ## Windows
 
@@ -43,7 +43,7 @@ Hoard의 창은 Microsoft Edge WebView2(앱 안에 웹 페이지를 보여 주�
 
 Hoard를 쓰는 데 여기 있는 것은 필요 없어요. 파일이 Hoard 관리자가 공개한 그대로인지 확인하고 싶은 분을 위한 설명이에요.
 
-- **가장 간단한 확인:** [GitHub의 Hoard 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)나 [Hoard 웹사이트](https://hoard.furryup.link/#download)의 다운로드 버튼에서만 내려받으세요. Windows에서는 설치 프로그램의 게시자(위의 경고 안, 또는 파일 **속성**의 **디지털 서명** 탭)가 Hoard 관리자예요.
+- **가장 간단한 확인:** [GitHub의 Hoard 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)나 [Hoard 웹사이트](https://hoard.furryup.link/ko/#download)의 다운로드 버튼에서만 내려받으세요. Windows에서는 설치 프로그램의 게시자(위의 경고 안, 또는 파일 **속성**의 **디지털 서명** 탭)가 Hoard 관리자예요.
 - **바이러스 검사:** 모든 파일은 릴리스를 공개하기 전에 VirusTotal로 검사하고, 릴리스 노트에서 파일마다 보고서를 열 수 있어요. Mac용 Hoard는 Apple의 서명이 없고, 새로 서명한 프로그램은 아직 평판이 적어서, 드물게 한두 개의 엔진이 잘못 탐지할 수 있어요. 어느 엔진인지는 보고서에서 알 수 있어요. 어쨌든 각 릴리스는 공개 전에 사람이 직접 확인해요.
 - **파일의 지문:** 각 릴리스에는 파일마다 SHA-256 지문이 있어요. 파일이 1바이트라도 바뀌면 달라지는 긴 영문과 숫자예요. 릴리스 페이지의 `SHA256SUMS-windows-x86_64.txt`(Windows 설치 프로그램), `SHA256SUMS-macos-apple-silicon.txt`와 `SHA256SUMS-macos-intel.txt`(Mac용 파일), `SHA256SUMS-linux-x86_64.txt`(AppImage와 .deb), `SHA256SUMS-flatpak.txt`(Flatpak), `SHA256SUMS.txt`(소스 zip)에 있어요. 내 파일의 지문을 보려면, Windows에서는 시작 메뉴에서 **PowerShell**을 열고 `Get-FileHash `(뒤에 한 칸 띄우기)를 입력한 뒤, 내려받은 파일을 창으로 끌어다 놓고 Enter를 누르세요. Mac에서는 **터미널**을 열고 `shasum -a 256 `을 입력한 뒤 파일을 끌어다 놓으세요. Linux에서는 `sha256sum`으로 똑같이 하세요. 나온 문자열이 그 파일에 적힌 것과 같으면 돼요(대문자든 소문자든 상관없어요).
 - **어떻게 빌드했나:** 모든 릴리스는 이 저장소에서 GitHub Actions로 바로 빌드되고, 어떻게 빌드했는지에 대한 서명된 기록이 있어요. [GitHub CLI](https://cli.github.com/)로 `gh attestation verify <file> -R Soloflighter1010/Hoard-Asset-Manager`를 실행하면 파일을 그 기록과 대조해요.
@@ -66,7 +66,7 @@ Hoard의 브라우저가 처음 스토어에 로그인할 때, macOS가 키체�
 
 **진행하는 방법:** **완료**를 고르세요(휴지통으로 이동하지 마세요). **시스템 설정 › 개인정보 보호 및 보안**을 열어 Hoard에 관한 메시지까지 스크롤한 뒤 **그래도 열기**를 고르세요. macOS가 한 번 더 물으면 허용하세요. 이 버전은 다시 막히지 않아요.
 
-**진짜 Hoard인지 확인하려면:** [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)나 [Hoard 웹사이트](https://hoard.furryup.link/#download)에서만 내려받으세요. 다른 확인 방법은 [다운로드한 파일 확인하기](#다운로드한-파일-확인하기)를 보세요.
+**진짜 Hoard인지 확인하려면:** [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)나 [Hoard 웹사이트](https://hoard.furryup.link/ko/#download)에서만 내려받으세요. 다른 확인 방법은 [다운로드한 파일 확인하기](#다운로드한-파일-확인하기)를 보세요.
 
 **업데이트:** **설정 › Hoard 업데이트**에서 새 버전으로 **업데이트**하세요. Windows와 같이 Hoard가 내려받아, Hoard의 서명이 있을 때만 남기고, 응용 프로그램의 앱을 바꾼 뒤 다시 열어요. **제거:** **Hoard**를 응용 프로그램에서 휴지통으로 끌어다 놓으세요. 설정, 라이브러리, 로그인, 태그는 `~/Library/Application Support/Hoard`에 있고, 지우지 않는 한 남아 있어요([Hoard가 저장하는 곳](Hoard가-저장하는-곳#모두-삭제하기)을 보세요).
 

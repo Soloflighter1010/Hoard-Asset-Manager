@@ -65,7 +65,7 @@ Hoardなら、フォルダーを5つも開かずに答えが分かります。
 </picture>
 </p>
 
-<sub>ローカル、自分のものを追加、中身を見る、ライブラリ、商品の詳細、Unityプロジェクト、セット。写っているのはメンテナー自身のライブラリにある実際の商品で、画像はクリエイターのものです。<a href="https://hoard.furryup.link/credits.html">それぞれの作者と入手先</a>。作ってくださった皆さん、ありがとうございます。</sub>
+<sub>ローカル、自分のものを追加、中身を見る、ライブラリ、商品の詳細、Unityプロジェクト、セット。写っているのはメンテナー自身のライブラリにある実際の商品で、画像はクリエイターのものです。<a href="https://hoard.furryup.link/ja/credits.html">それぞれの作者と入手先</a>。作ってくださった皆さん、ありがとうございます。</sub>
 
 インストールから問題の解決まで、すべてのガイドは **[Wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/ホーム)** にあります(日本語)。
 
@@ -98,12 +98,12 @@ Hoardなら、フォルダーを5つも開かずに答えが分かります。
 
 ---
 
-**まずはブラウザーで試す:** [Try Hoard](https://hoard.furryup.link/demo/)では、実際の商品のライブラリと見せかけのサインインで、Hoardそのものの画面を動かせます。そこでしたことは、ブラウザーの外へは出ません。
+**まずはブラウザーで試す:** [Hoardを試す](https://hoard.furryup.link/demo/ja/)では、実際の商品のライブラリと見せかけのサインインで、Hoardそのものの画面を動かせます。そこでしたことは、ブラウザーの外へは出ません。
 
 このページは最新リリースについて書いています。**6.0ベータ** とあるものは、今は[6.0ベータ](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)だけにあります。
 
 <a id="install-windows"></a>
-**まずはブラウザーで試せます:** [Hoardを試す](https://hoard.furryup.link/demo/)では、本物の商品のライブラリーと仮のサインインで、Hoard自身の画面を動かせます(英語)。そこで何をしても、ブラウザーの外には出ません。
+**まずはブラウザーで試せます:** [Hoardを試す](https://hoard.furryup.link/demo/ja/)では、本物の商品のライブラリーと仮のサインインで、Hoard自身の画面を動かせます。そこで何をしても、ブラウザーの外には出ません。
 
 ## インストール(Windows)
 
@@ -197,14 +197,14 @@ HoardのウィンドウはMicrosoft Edge WebView2を使います(Windows 11に�
 
 **Hoard for Unity** は、HoardがダウンロードしたものをUnityエディターに持ち込みます。**Hoard › Open Hoard**(Unityのメニューバーにある専用のメニュー)を開くと、サムネイルつきでダウンロードを検索し、開いているプロジェクトにすでに入っている商品を確認し(各 `.unitypackage` 内のアセットのGUIDから読み取ります)、Unity自身のインポート画面で **Import** できます。もう一度ダウンロードする必要はありません。商品が `.zip` に入っている場合(Boothの商品によくあります)も、その `.zip` の下に表示され、**Import** でそのパッケージだけを展開して同じ画面を開きます。そのプロジェクトにないもの(シェーダーやツール)が必要な商品は、それを表示し、**Import** の前に確認します。Hoardのカタログを読むだけで、Hoardの封印を確認し、エディター専用なので、アップロードするものには何も入りません。(Hoard for Unityの画面は今のところ英語です。)
 
-VRChat Creator Companionで追加するには、[HoardのWebサイト](https://hoard.furryup.link/#unity)を開いて **Add to VCC** を選ぶか、**Settings › Packages › Add Repository** を開いて `https://hoard.furryup.link/index.json` を貼り付けます。そのあと、プロジェクトに **Hoard** を追加します。VCCを使わない場合は、[Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true)ページのリリース(「Hoard for Unity ...」、タグ `unity-v...`)から `.unitypackage` をインポートしてください。詳しくは[Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(英語)をご覧ください。
+VRChat Creator Companionで追加するには、[HoardのWebサイト](https://hoard.furryup.link/ja/#unity)を開いて **VCCに追加** を選ぶか、**Settings › Packages › Add Repository** を開いて `https://hoard.furryup.link/index.json` を貼り付けます。そのあと、プロジェクトに **Hoard** を追加します。VCCを使わない場合は、[Releases](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases?q=unity-v&expanded=true)ページのリリース(「Hoard for Unity ...」、タグ `unity-v...`)から `.unitypackage` をインポートしてください。詳しくは[Packages/soloflighter.hoard/README.md](Packages/soloflighter.hoard/README.md)(英語)をご覧ください。
 
 スクリプトやデスクトップのないコンピューター向けに、<a id="hoard-in-blender"></a>
 ## BlenderでHoardを使う
 
 **Hoard for Blender** は、Blender 4.0以降のアドオンです。3Dビューのサイドバー(**N**)の **Hoard** タブに、ダウンロードしたものが画像つきで並びます。商品を選ぶと、`.zip` や `.unitypackage` の中も含めて、モデル、`.blend` ファイル、画像が表示され、**インポート** でそれだけ、またはチェックを入れたモデルをまとめて取り出せます。Unityパッケージのモデルは、Unityのマテリアルが使うテクスチャつきで入ります。
 
-[HoardのWebサイト](https://hoard.furryup.link/#blender)で **Get Hoard for Blender** を選び、`.zip` をBlenderにドラッグしてください。使い方とアップデートのしかたは[Hoard for Blenderの使い方](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blenderの使い方)にあります。
+[HoardのWebサイト](https://hoard.furryup.link/ja/#blender)で **Hoard for Blenderを入手** を選び、`.zip` をBlenderにドラッグしてください。使い方とアップデートのしかたは[Hoard for Blenderの使い方](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blenderの使い方)にあります。
 
 <a id="asset-manifests"></a>
 ## アセットマニフェスト
@@ -227,7 +227,7 @@ Hoardがアセットマニフェストを読むのは **6.0ベータ** からで
 
 販売するもの、配布するもののために:
 
-- **Webサイトで:** [マニフェストメーカー](https://hoard.furryup.link/manifest.html)(英語)。フォルダーかzipを選び、内容を書いて、ファイルを保存します。ブラウザーの中で動き、何もアップロードしません。見本の商品から始めることもできます。
+- **Webサイトで:** [マニフェストメーカー](https://hoard.furryup.link/ja/manifest.html)。フォルダーかzipを選び、内容を書いて、ファイルを保存します。ブラウザーの中で動き、何もアップロードしません。見本の商品から始めることもできます。
 - **Hoardで**(**6.0ベータ**):**メニュー** の **アセットマニフェストを作る…**。フォルダーにそのまま保存します。
 - **商品のページから:** [ブラウザー拡張機能](#extension)。
 - **手で:** これをコピーして、自分の商品に合わせて書き換えます。

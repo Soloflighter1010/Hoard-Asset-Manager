@@ -21,6 +21,8 @@ REPO = Path(__file__).resolve().parent.parent
 PARTS = REPO / "site-ui"
 NODE = shutil.which("node")
 OWN = ("mascot-core.js", "mind.svelte.js", "Mascot.svelte", "HeapMascot.svelte", "Companion.svelte", "MascotSwitch.svelte")
+# what the button to pet it says in the site's other languages
+PET = {"ja": "Hoardのマスコットをなでる", "ko": "Hoard 마스코트 쓰다듬기", "pt-BR": "Fazer carinho no mascote do Hoard"}
 # where the mascot is and what it's doing
 IS = """() => { const f = document.querySelector('.follower'), h = document.querySelector('.heap-mascot:not(.gone)'), s = (f || h)?.querySelector('svg');
   const r = f?.getBoundingClientRect();
@@ -80,12 +82,13 @@ class ItsParts(IsolatedTestCase):
         self.assertEqual(raw, {("Mascot.svelte", "{@html drawing}")})
         self.assertIn('const drawing = mascotMarkup("idle");', (PARTS / "Mascot.svelte").read_text("utf-8"))
 
-    def test_everything_it_says_is_in_portuguese_too(self):
+    def test_everything_it_says_is_in_every_language(self):
         said = "\n".join((PARTS / f).read_text("utf-8") for f in OWN)
         words = set(re.findall(r'\bsay(?:: |\()"([^"]+)"', said)) | set(re.findall(r'(?:aria-label|title)="([A-Z][^"{]+)"', said))
         words |= set(re.findall(r'"((?:Bring|Send) the mascot [a-z]+)"', said))
         self.assertGreater(len(words), 12)
-        self.assertEqual(words, set(site_translations.scripts_words("pt-BR")["mascot"]))
+        for lang in site_translations.LANGS:
+            self.assertEqual(words, set(site_translations.scripts_words(lang)["mascot"]), lang)
         has = {f"{p.stem}.js" for p in PARTS.glob("*.js") if 'import "./mascots.js"' in p.read_text("utf-8")}
         self.assertEqual(has, site_translations.MASCOT)
         for page in sorted(site_translations.pages()):
@@ -94,8 +97,9 @@ class ItsParts(IsolatedTestCase):
             if not loads:   # (a page whose button leads to a page of its own: nothing else on it)
                 self.assertIn(page, ("save-for-hoard.html", "send-to-hoard.html"))
                 continue
-            made = site_translations.translated(page, "pt-BR", site_translations.words("pt-BR"), site_translations.scripts_words("pt-BR"))
-            self.assertIn("Fazer carinho no mascote do Hoard", made, page)
+            for lang, petted in PET.items():
+                made = site_translations.translated(page, lang, site_translations.words(lang), site_translations.scripts_words(lang))
+                self.assertIn(petted, made, f"{lang}: {page}")
 
 
 @unittest.skipUnless(_browser(), "needs Playwright's Chromium (python -m playwright install chromium)")
@@ -229,12 +233,12 @@ class InABrowser(IsolatedTestCase):
         self.assertTrue(self.page.locator('#heroHeap [data-box="gold"]').is_visible())
 
     def test_every_page_has_it(self):
-        """Each of the site's pages with a script, in English and Portuguese, whose own rules for what may load let it."""
-        for address in ("set.html", "manifest.html", "stats.html", "theme-builder.html", "pt-br/trust.html", "404.html"):
+        """Each of the site's pages with a script, in English and the other languages, whose own rules for what may load let it."""
+        for address in ("set.html", "manifest.html", "stats.html", "theme-builder.html", "ja/trust.html", "ko/trust.html", "pt-br/trust.html", "404.html"):
             with self.subTest(address):
                 self.open(address)
                 self.until("is.at === 'along'")
-                said = "Fazer carinho no mascote do Hoard" if address.startswith("pt-br/") else "Pet Hoard's mascot"
+                said = next((petted for lang, petted in PET.items() if address.startswith(f"{lang.lower()}/")), "Pet Hoard's mascot")
                 self.page.locator(f'.follower [aria-label="{said}"]').wait_for(timeout=4000)
                 self.assertEqual(self.errors, [])
 

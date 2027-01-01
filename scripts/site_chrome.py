@@ -19,7 +19,7 @@ GITHUB = "https://github.com/Soloflighter1010/Hoard-Asset-Manager"
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hoard import heap  # noqa: E402   (the Heap, Hoard's logo: issue #280)
-from site_translations import ADDRESS, ENGLISH_ONLY, LANGS  # noqa: E402
+from site_translations import ADDRESS, ENGLISH_ONLY, LANGS, places  # noqa: E402
 
 LOGO = ('<svg viewBox="0 0 226 64" role="img" aria-label="Hoard, home"><g class="boxes heap">\n'
         f'{heap.boxes_svg(heap.FULL, line_style="stroke: var(--cave)", indent="  ")}\n</g><g class="word">{heap.word()}</g></svg>')
@@ -63,8 +63,8 @@ def _href(h: str, up: str) -> str:
     return up + (h[2:] if h.startswith("./") else h)
 
 
-# Each language's own name for itself: the website's, and the docs' (the wiki's)
-NAMES = {"en": "English", "ja": "日本語", "ko": "한국어", **{code: lang["name"] for code, lang in LANGS.items()}}
+# Each language's own name for itself
+NAMES = {"en": "English", **{code: lang["name"] for code, lang in LANGS.items()}}
 # Translation's usual sign, a character of one script beside a letter of another: 文 and A
 TRANSLATE = ('<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
              'stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6h11.5M8.2 2.8V6M11.6 6c-.9 4.2-4 7.9-8.6 9.9M4.9 6c1 3.3 2.9 5.9 5.6 7.7"/>'
@@ -81,11 +81,11 @@ def menu(langs: dict[str, str], here: str = "en", up: str = "") -> str:
     return f'<details class="langs"><summary class="ghost" aria-label="Language" title="Language">{TRANSLATE}</summary><div class="langs-list">{listed}</div></details>'
 
 
-def _language(there: str, up: str) -> str:
-    """The footer's link to the page in the site's other language (there: its address in Portuguese, from the site's root; on
-    the page in Portuguese, scripts/site_translations.py makes it the way back to English)."""
-    [(code, info)] = LANGS.items()   # (one so far)
-    return f'<a class="lang-link" href="{up}{there}" lang="{code}" hreflang="{code}">{info["name"]}</a>'
+def _languages(langs: dict[str, str], here: str, up: str) -> str:
+    """The footer's links to the page in the other languages (langs, here, up: as menu takes them; on a page in another
+    language, scripts/site_translations.py makes them the links from there)."""
+    return "\n".join(f'      <a class="lang-link" href="{up}{there}" lang="{code}" hreflang="{code}" translate="no">{NAMES[code]}</a>'
+                     for code, there in langs.items() if code != here)
 
 
 def alternates(name: str) -> str:
@@ -93,13 +93,12 @@ def alternates(name: str) -> str:
     for the note that offers it (site-theme.js)."""
     here = "" if name == "index.html" else name
     return "".join(f'  <link rel="alternate" hreflang="{code}" href="{ADDRESS}{folder}{here}">\n'
-                   for code, folder in (("en", ""), *((c, i["folder"]) for c, i in LANGS.items()), ("x-default", "")))
+                   for code, folder in (*places("").items(), ("x-default", "")))
 
 
-def header(current: str | None = None, up: str = "", there: str = "pt-br/", langs: dict[str, str] | None = None, here: str = "en") -> str:
-    """The bar, with the tab for the page you're on marked (current: its href in TABS). there: the page in Portuguese,
-    from the site's root (the front page there, for one that's only in English); langs, here: as menu takes them, for a page
-    that's in more languages (the docs)."""
+def header(current: str | None = None, up: str = "", langs: dict[str, str] | None = None, here: str = "en") -> str:
+    """The bar, with the tab for the page you're on marked (current: its href in TABS). langs, here: as menu takes them (the
+    front page in each, unless they're given)."""
     mark = ' aria-current="page"'
     tabs = "\n".join(f'      <a href="{_href(h, up)}"{mark if h == current else ""}>{t}</a>' for h, t in TABS)
     return f"""<header class="bar">
@@ -108,22 +107,22 @@ def header(current: str | None = None, up: str = "", there: str = "pt-br/", lang
 {tabs}
     </nav>
     <div class="bar-tools">
-      {menu(langs or {"en": "", **dict.fromkeys(LANGS, there)}, here, up)}
+      {menu(langs or places(""), here, up)}
       <a class="ghost star-us" href="{GITHUB}" title="Star Hoard on GitHub: it helps others find it"><svg class="star" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.05 4.3 4.7.55-3.47 3.22.92 4.65L8 11.6l-4.2 2.32.92-4.65L1.25 6.05l4.7-.55z"/></svg>Star on GitHub</a>
       <a class="primary" href="{_href('./#download', up)}">Download</a>
     </div>
   </header>"""
 
 
-def footer(extra: str = "", up: str = "", there: str = "pt-br/") -> str:
-    """The footer; extra: a sentence of the page's own (where it's built from), in the small print. there: the page in
-    Portuguese (header)."""
+def footer(extra: str = "", up: str = "", langs: dict[str, str] | None = None, here: str = "en") -> str:
+    """The footer; extra: a sentence of the page's own (where it's built from), in the small print. langs, here: as the
+    bar has them (header)."""
     links = "\n".join(f'      <a href="{_href(h, up)}">{t}</a>' for h, t in FOOT_LINKS)
     return f"""<footer class="foot">
     <div class="foot-brand">{MARK}<span>Hoard</span></div>
     <nav class="foot-links" aria-label="About Hoard">
 {links}
-      {_language(there, up)}
+{_languages(langs or places(""), here, up)}
     </nav>
     <p class="foot-note">Free and open source under the MIT license. Made by <a href="https://x.com/SoloFlighter101" rel="noopener">@SoloFlighter101</a>.{extra}
       Not affiliated with VRChat, Booth, Gumroad, Jinxxy, Payhip or itch.io.</p>
@@ -132,9 +131,9 @@ def footer(extra: str = "", up: str = "", there: str = "pt-br/") -> str:
 
 def apply(page: str, name: str) -> str:
     """A page of site/ with the bar, footer, font preloads and alternates as written here."""
-    there = "pt-br/" if name in ENGLISH_ONLY or name == "index.html" else f"pt-br/{name}"
-    page, n1 = re.subn(r'<header class="bar">.*?</header>', lambda m: header(CURRENT.get(name), there=there), page, count=1, flags=re.S)
-    page, n2 = re.subn(r'<footer class="foot">.*?</footer>', lambda m: footer(there=there), page, count=1, flags=re.S)
+    langs = places("" if name in ENGLISH_ONLY or name == "index.html" else name)   # (one that's only in English: the front page)
+    page, n1 = re.subn(r'<header class="bar">.*?</header>', lambda m: header(CURRENT.get(name), langs=langs), page, count=1, flags=re.S)
+    page, n2 = re.subn(r'<footer class="foot">.*?</footer>', lambda m: footer(langs=langs), page, count=1, flags=re.S)
     page, n3 = re.subn(r'(?:  <link rel="preload" href="[^"]*" as="font"[^>]*>\n|  <script src="site-theme\.js"></script>\n)*(  <link rel="stylesheet" href="styles\.css">)',
                        lambda m: preloads() + m.group(1), page, count=1)
     page, n4 = re.subn(r'(?:  <link rel="alternate" [^>]*>\n)*(  <link rel="icon")',

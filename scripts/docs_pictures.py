@@ -251,8 +251,8 @@ def projects(d: Docs) -> None:
 
 
 def website(d: Docs) -> None:
-    """The website's own tools: a shared set in its viewer, making a set, and the theme builder. In the docs' language when the website is
-    in it (scripts/site_translations.py), else in English."""
+    """The website's own tools: a shared set in its viewer, making a set, and the theme builder, in the docs'
+    language (scripts/site_translations.py)."""
     if d.only and not d.only & {"site-set", "site-make", "site-theme"}:
         return
     from urllib.parse import urlsplit

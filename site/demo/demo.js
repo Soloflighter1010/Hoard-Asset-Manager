@@ -359,12 +359,12 @@
                                            adult: s.items.some(i => i.adult) }));
   }
 
-  // The language, chosen in Settings: the demo's in it, when the website is (the page comes again there, see GO).
+  // The language, chosen in Settings: the demo's in each that Hoard is (the page comes again there, see GO).
   function languageChange(chosen) {
     const has = Object.keys(LANGUAGES);
     if (chosen === "system")   // (your computer's: the first of the browser's that the demo has)
       chosen = (navigator.languages || []).map(l => has.find(h => h.split("-")[0] === l.toLowerCase().split("-")[0])).find(Boolean) || "en";
-    if (!has.includes(chosen)) return needs("Hoard in Japanese or Korean");
+    if (!has.includes(chosen)) return needs("Hoard in another language");
     try { sessionStorage.setItem(GO, chosen); }
     catch (e) { return needs("Hoard in another language"); }
     return json({ ok: true, settings: at("/api/settings") });
@@ -502,7 +502,7 @@
 .demo-card { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 28px; border-radius: 18px;
   background: var(--ledge, #2B2520); color: var(--bone, #F4EDE3); box-shadow: 0 20px 60px rgba(0,0,0,.45);
   font: 15px/1.5 "Zen Maru Gothic", system-ui, sans-serif; }
-.demo-card h1 { margin: 0 0 6px; font: 28px "Dela Gothic One", system-ui, sans-serif; }
+.demo-card h1 { margin: 0 0 6px; font: 28px var(--display, "Dela Gothic One", system-ui, sans-serif); }
 .demo-card p { margin: 0 0 14px; opacity: .85; }
 .demo-picture { margin: 10px 0; padding: 10px 14px 4px; border: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
   border-radius: 12px; }
@@ -514,7 +514,15 @@
 .demo-go { width: 100%; margin-top: 12px; padding: 12px; border: 0; border-radius: 12px; cursor: pointer;
   font: 700 16px "Zen Maru Gothic", system-ui, sans-serif; background: var(--gold, #F0B429); color: var(--gold-ink, #2A1D00); }
 .demo-go[disabled] { opacity: .7; cursor: progress; }
-.demo-language { display: block; width: fit-content; margin: 12px auto; color: var(--gold-text, var(--gold, #F0B429)); font-weight: 700; }
+.demo-languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 12px 0; }
+.demo-language { color: var(--gold-text, var(--gold, #F0B429)); font-weight: 700; }
+/* Japanese and Korean headings: the fonts beside the page have English's letters only, and the computer's own for the
+   rest are as heavy as they come, beside those */
+:root:lang(ja):not([data-font="dyslexic"]) {
+  --display: "Dela Gothic One", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif; }
+:root:lang(ko):not([data-font="dyslexic"]) {
+  --display: "Dela Gothic One", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif; }
+:lang(ja) :is(h1, h2), :lang(ko) :is(h1, h2), .demo-card:lang(ja) h1, .demo-card:lang(ko) h1 { font-weight: 900; font-synthesis: none; }
 .demo-note { position: fixed; left: 16px; bottom: 16px; z-index: 2147482000; display: flex; gap: 10px; align-items: center;
   max-width: calc(100vw - 32px); padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--ledge, #2B2520);
   color: var(--bone, #F4EDE3); box-shadow: 0 6px 24px rgba(0,0,0,.35); font: 13px/1.3 "Zen Maru Gothic", system-ui, sans-serif; }
@@ -634,7 +642,7 @@
       el("p", { textContent: "Hoard keeps what you've bought for VRChat, from Booth, Gumroad, Payhip and itch.io, in one " +
                              "library on your computer: it downloads your products, keeps them in order, and puts them " +
                              "into your Unity projects. This is Hoard in your browser, with a library of real products." }),
-      picture, go, ...others,
+      picture, go, el("div", { className: "demo-languages" }, ...others),
       el("p", { textContent: "Nothing you do here leaves your browser. Downloading, opening folders and Unity need " +
                              "Hoard on your computer." }));
     const cover = el("div", { className: "demo-cover", role: "dialog" }, card);

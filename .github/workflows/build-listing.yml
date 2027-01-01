@@ -145,12 +145,13 @@ jobs:
           cp -r "$GITHUB_WORKSPACE/site/." .
           test -f index.html && test -f vcc/index.html && test -f index.json && test -f vpm/index.json
 
-      # Each of the website's pages in each language it's in (pt-br/), from the page and the words in site/i18n/, and the
+      # Each of the website's pages in each language it's in (ja/, ko/, pt-br/), from the page and the words in site/i18n/, and the
       # translator their scripts use (words.js), which the docs and Try Hoard in that language use too.
       - name: The website in other languages
         run: |
           python3 scripts/site_translations.py "${{ env.listPublishDirectory }}"
-          test -s "${{ env.listPublishDirectory }}/pt-br/index.html" && test -s "${{ env.listPublishDirectory }}/words.js"
+          for lang in ja ko pt-br; do test -s "${{ env.listPublishDirectory }}/$lang/index.html" || exit 1; done
+          test -s "${{ env.listPublishDirectory }}/words.js"
 
       # Where to report a security problem, as RFC 9116 asks (/.well-known/security.txt): a private report on GitHub,
       # as SECURITY.md says. It has to say when it runs out, so it's written here, a year on from each deploy.
@@ -229,7 +230,7 @@ jobs:
         run: |
           python3 scripts/build_site_docs.py "${{ env.listPublishDirectory }}/docs"
           test -s "${{ env.listPublishDirectory }}/docs/index.html" && test -s "${{ env.listPublishDirectory }}/docs/search.json"
-          test -s "${{ env.listPublishDirectory }}/docs/pt-br/index.html"
+          for lang in ja ko pt-br; do test -s "${{ env.listPublishDirectory }}/docs/$lang/index.html" || exit 1; done
 
       # Try Hoard (issue #394): the app's own pages at demo/, running in the visitor's browser with a stand-in for
       # Hoard's server, built from this commit's pages and what a real Hoard answers them (its server, with the demo's
@@ -246,7 +247,9 @@ jobs:
         run: |
           python scripts/build_site_demo.py "${{ env.listPublishDirectory }}/demo"
           test -s "${{ env.listPublishDirectory }}/demo/index.html" && test -s "${{ env.listPublishDirectory }}/demo/downloads.html"
-          test -s "${{ env.listPublishDirectory }}/demo/pt-br/index.html" && test -s "${{ env.listPublishDirectory }}/demo/pt-br/downloads.html"
+          for lang in ja ko pt-br; do
+            test -s "${{ env.listPublishDirectory }}/demo/$lang/index.html" && test -s "${{ env.listPublishDirectory }}/demo/$lang/downloads.html" || exit 1
+          done
 
       # The asset manifest's example product (manifest.html's download; Try Hoard has it in Local too): its package made
       # by Hoard's own package maker, beside its picture, README and manifest, checked as Hoard checks one.

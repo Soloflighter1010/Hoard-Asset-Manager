@@ -23,7 +23,7 @@ errado com ele. O Hoard lê o arquivo no seu computador e nunca abre os links qu
 
 Para algo que você vende ou dá:
 
-- **No site:** [o criador de manifestos](https://hoard.furryup.link/manifest.html). Escolha a sua pasta ou zip, preencha o que ele é e salve o arquivo.
+- **No site:** [o criador de manifestos](https://hoard.furryup.link/pt-br/manifest.html). Escolha a sua pasta ou zip, preencha o que ele é e salve o arquivo.
   Ele funciona no seu navegador e não envia nada. Há um produto de exemplo para começar.
 - **No Hoard:** **Fazer um manifesto de asset…**, no **Menu**. Ele salva o arquivo na pasta para você.
 - **Pela página do seu produto:** [a extensão do navegador](#a-extensão-do-navegador).
