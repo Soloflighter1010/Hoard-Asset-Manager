@@ -2880,6 +2880,157 @@ def hair_goes_by_its_tip():
     same(([b.name for b in rig.data.bones], [c.name for c in rig.data.collections if "Pose Controls" in c.name], [b.name for b in rig.pose.bones if b.constraints]), (own, [], []))
 
 
+def one_with_eyes(*names, above="Head"):
+    """A made-up avatar with eyes that point up, as VRChat has them, one of them turned a little: its armature, and all its own bones."""
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+    rig = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Plain.prefab")}["Kitsu"]
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    edit = rig.data.edit_bones
+    for name, x in zip(names, (0.03, -0.03, 0.05, -0.05)):
+        bone = edit.new(name)
+        bone.head = edit["Head"].head + Vector((x, -0.06, 0.08))
+        bone.tail, bone.parent, bone.roll = bone.head + Vector((0, 0, 0.02)), edit[above], x * 9
+    bpy.ops.object.mode_set(mode="OBJECT")
+    rig.pose.bones[names[0]].rotation_quaternion = Euler((0.05, 0, 0)).to_quaternion()
+    bpy.context.view_layer.update()
+    return rig, [b.name for b in rig.data.bones]
+
+
+def eyes_look_at_a_ball():
+    """Both eyes go on looking where they do as it's added, and then at the ball, as far as an eye turns; the head too when you say so."""
+    rig, own = one_with_eyes("LeftEye", "RightEye")
+    posing, gazing, riding, sorting = (importlib.import_module(f"{NAME}.{n}") for n in ("posing", "gazing", "riding", "sorting"))
+    before = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves as it's added")
+    there, pose, size = posing.added(rig)[0][gazing.WHOSE], rig.pose.bones, max(rig.dimensions) / max(rig.scale)
+    ball, same_way = pose[there["hold"]], ball_way(rig)
+    same((ball.name, posing.lacking(rig), ball[riding.WITH], ball[posing.SEES], ball[posing.GLANCES], sorting.figure(rig)[0][3]), ("Look at", False, riding.FACE, 1.0, 0.0, "Look at"))
+    assert (ball.head - pose["LeftEye"].head).y < -0.2 * size, "it's in front of the face"
+    shift = lambda *by: setattr(ball, "location", ball.bone.matrix_local.to_3x3().inverted() @ (Vector(by) * size))   # noqa: E731
+    for by in ((0.08, 0, 0.03), (-0.1, 0.05, -0.05)):
+        shift(*by)
+        bpy.context.view_layer.update()
+        same_way(before, 1.0)
+    shift(2, 0, 2)
+    bpy.context.view_layer.update()
+    for eye in ("LeftEye", "RightEye"):
+        turned = degrees(turn_of(pose[eye].matrix, before[eye]))
+        assert 25 < turned < 30, f"no further than an eye turns: {turned}"
+    shift(0.08, 0, 0.03)
+    # With the head: it turns, and they look the same way from it. With nothing: it turns, and they still look at the ball
+    top = pose[posing.head(rig)["hold"]]
+    top.rotation_mode = "XYZ"
+    bpy.context.view_layer.update()
+    was = an_avatars_pose(rig, own)
+    was_ball = ball.head.copy()
+    turn_ring(top, 20)
+    bpy.context.view_layer.update()
+    for eye in ("LeftEye", "RightEye"):
+        a, b = (m["Head"].inverted() @ m[eye] for m in (was, {n: pose[n].matrix for n in ("Head", eye)}))
+        assert turn_of(a, b) < 0.01, "the same way from the head"
+    assert (ball.head - was_ball).length > 0.05 * size, "the ball goes with the head"
+    now = an_avatars_pose(rig, own)
+    picked(rig, ball.name)
+    for to in (riding.CHEST, riding.HIPS, riding.NOTHING, riding.FLOOR):
+        same((bpy.ops.hoard.go_with(to=to), ball[riding.WITH]), ({"FINISHED"}, to))
+        still(rig, now, f"nothing moves as it goes with {to}", 1e-4)
+    was_ball = ball.head.copy()
+    turn_ring(top, 8)
+    bpy.context.view_layer.update()
+    same((ball.head - was_ball).length < 1e-5 * size, True, "the ball stays")
+    same_way(before, 2.0)
+    # The head turns to it as far as you say, on its ring, on its joined bones, and from one to the other
+    turn_ring(top, 0)
+    shift(0.3, 0, 0.1)
+    bpy.context.view_layer.update()
+    was = an_avatars_pose(rig, own)
+    whole = head_way(rig, ball, before)
+    for much in (0.5, 1.0):
+        ball[posing.GLANCES] = much
+        rig.update_tag()
+        bpy.context.view_layer.update()
+        left = head_way(rig, ball, before)
+        assert abs(left - whole * (1 - much)) < max(3, 0.1 * whole), f"at {much} the head has {left} left of {whole}"
+        now = an_avatars_pose(rig, own)
+        for ik in (False, True):
+            posing.turn(bpy.context, rig, posing.HEAD, ik)
+            still(rig, now, f"the head, {ik}, looking {much}")
+    same(was["Neck"].to_quaternion().rotation_difference(pose["Neck"].matrix.to_quaternion()).angle < 0.02, True, "its neck doesn't")
+    now = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.remove_controls(), {"FINISHED"})
+    still(rig, now, "and it stays so when they go", 1e-4)
+    same([b.name for b in rig.data.bones], own, "nothing's left of it")
+
+
+def turn_ring(bone, far):
+    """Turn a control by so many degrees about what's up for the avatar."""
+    up = bone.bone.matrix_local.to_3x3().inverted() @ Vector((0, 0, 1))
+    bone.rotation_euler = Quaternion(up, radians(far)).to_euler()
+
+
+def turn_of(a, b):
+    """How far one is turned from another, whatever they're called."""
+    angle = (a.to_quaternion() @ b.to_quaternion().inverted()).angle
+    return min(angle, 2 * pi - angle)
+
+
+def ball_way(rig):
+    """What says that both eyes look at the ball: each is turned, from where it looked, by what the ball's way from it has."""
+    ball = rig.pose.bones["Look at"].bone.head_local.copy()
+
+    def looks(before, near):
+        """Within so many degrees."""
+        bpy.context.view_layer.update()
+        pose = rig.pose.bones
+        for eye in ("LeftEye", "RightEye"):
+            was = (before[eye].to_3x3().inverted() @ (ball - before[eye].translation)).normalized()
+            now = (pose[eye].matrix.to_3x3() @ was).angle(pose["Look at"].head - pose[eye].head)
+            assert degrees(now) < near, f"{eye} looks at it: {degrees(now)}"
+    return looks
+
+
+def head_way(rig, ball, before):
+    """How many degrees the head still is from facing the ball."""
+    pose, rest = rig.pose.bones, ball.bone.head_local
+    was = before["Head"].to_3x3().inverted() @ (rest - before["Head"].translation)
+    return degrees((pose["Head"].matrix.to_3x3() @ was).angle(ball.head - pose["Head"].head))
+
+
+def whose_eyes_they_are():
+    """An avatar's eyes are found by what Unity says or by their names, in its head; one that's animated goes on as it is; and what's deleted comes back."""
+    gazing, posing = (importlib.import_module(f"{NAME}.{n}") for n in ("gazing", "posing"))
+    for names, want in ((("Eye_L", "eye.R", "EyeBrow_L", "Eyelid_R"), ("Eye_L", "eye.R")), (("J_Adj_L_FaceEye", "J_Adj_R_FaceEye"), ("J_Adj_L_FaceEye", "J_Adj_R_FaceEye")),
+                        (("Left Eye", "Glasses", "Left Eyeball"), ("Left Eye",))):
+        rig, _ = one_with_eyes(*names)
+        same(tuple(gazing.eyes_of(rig).values()), want)
+    rig, _ = one_with_eyes("Eye_L", "Eye_R", above="Chest")
+    same((gazing.eyes_of(rig), bpy.ops.hoard.add_controls(), gazing.WHOSE in posing.added(rig)[0]), ({}, {"FINISHED"}, False), "not in its head")
+    rig, own = one_with_eyes("LeftEye", "RightEye")
+    rig[posing.HUMANS] = json.dumps({**posing._read(rig.get(posing.HUMANS, "{}")), "LeftEye": "RightEye", "RightEye": "LeftEye"})
+    same(gazing.eyes_of(rig), {"LeftEye": "RightEye", "RightEye": "LeftEye"}, "as Unity has it")
+    rig.pose.bones["RightEye"].constraints.new("COPY_ROTATION")
+    same(gazing.eyes_of(rig), {"RightEye": "LeftEye"}, "one that something turns already is left alone")
+    rig, own = one_with_eyes("LeftEye", "RightEye")
+    for frame, turn in ((1, 0.0), (10, 0.3)):
+        rig.pose.bones["LeftEye"].rotation_quaternion = Euler((turn, 0, 0)).to_quaternion()
+        rig.pose.bones["LeftEye"].keyframe_insert("rotation_quaternion", frame=frame)
+    bpy.context.scene.frame_set(10)
+    before = an_avatars_pose(rig, own)
+    bpy.ops.hoard.add_controls()
+    bpy.context.scene.frame_set(10)
+    still(rig, before, "its animation goes on")
+    same(rig.pose.bones["Look at"][posing.SEES], 0.0)
+    bpy.ops.object.mode_set(mode="EDIT")
+    rig.data.edit_bones.remove(rig.data.edit_bones["Look at (LeftEye as)"])
+    bpy.ops.object.mode_set(mode="OBJECT")
+    rig.pose.bones["Look at"].location.x = 0.1
+    same(gazing.lacking(rig, posing.added(rig), {}), True)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    same((gazing.lacking(rig, posing.added(rig), {}), round(rig.pose.bones["Look at"].location.x, 3)), (False, 0.1), "what's deleted comes back, and the ball stays")
+
+
 def whose_hair_it_is():
     """An outfit's goes by its PhysBones, on the avatar too; what has controls of another kind, is held, or is animated is left alone; and any you select will do."""
     strands, rig, names, own = one_with_hair()
@@ -6122,7 +6273,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_mascot_is_built_and_comes_to_life, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, hair_and_clothes_get_controls, hair_goes_by_its_tip, whose_hair_it_is, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, controls_for_the_fingers, hand_poses, controls_for_the_feet, a_foot_whose_toes_are_animated, shoulders_go_with_their_hands, controls_from_0_16, fingers_feet_and_shoulders_you_deleted_some_of, hands_go_with_what_you_choose, controls_from_0_17, the_chests_ring_turns, controls_are_sorted_and_picked, whose_fingers_they_are, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, hair_and_clothes_get_controls, hair_goes_by_its_tip, eyes_look_at_a_ball, whose_eyes_they_are, whose_hair_it_is, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, controls_for_the_fingers, hand_poses, controls_for_the_feet, a_foot_whose_toes_are_animated, shoulders_go_with_their_hands, controls_from_0_16, fingers_feet_and_shoulders_you_deleted_some_of, hands_go_with_what_you_choose, controls_from_0_17, the_chests_ring_turns, controls_are_sorted_and_picked, whose_fingers_they_are, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, pictures_there_is_no_room_for, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

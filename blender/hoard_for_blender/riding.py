@@ -1,5 +1,5 @@
 """What each control goes with: a hand with nothing, the circle on the floor, the hips, the chest or the head; a foot with the first three; an elbow or a
-knee with its hand or foot too; and the head with the chest or the circle.
+knee with its hand or foot too; the head with the chest or the circle; and what the eyes look at with any of the first five.
 
 A bone that doesn't show is over each of them, in nothing itself, and a constraint has it go with one of those. Which is a number on the control, Goes
 With, so it can be keyframed; choosing another here leaves the control where it is. A hand on a hip stays there as the body walks, and one on a wall
@@ -11,7 +11,7 @@ from __future__ import annotations
 import bpy
 from mathutils import Matrix
 
-from . import posing
+from . import gazing, posing
 from .animated import curves
 from .assembling import free_name, grow
 from .contents import LONGEST_NAME
@@ -34,14 +34,17 @@ def _could(rig, seen: tuple, limbs: dict) -> dict[tuple[str, str], tuple[str, st
     parts = whole.get("parts", {})
     back, root = next((parts[part] for part in reversed(posing.BACK) if part in parts), None), whole.get("root")
     low = {NOTHING: None, **({FLOOR: root} if root else {}), **({HIPS: parts["Hips"][2]} if parts else {})}
-    chest, face = {CHEST: back[2]} if back else {}, {FACE: parts["Head"][2]} if "Head" in parts else {}
+    chest, its_head = {CHEST: back[2]} if back else {}, {FACE: parts["Head"][2]} if "Head" in parts else {}
     out = {}
     for limb, k in limbs.items():
         arm = limb.endswith("arm")
-        out[_whose(limb), "hold"] = k["hold"], k["hold"], {**low, **(chest | face if arm else {})}
+        out[_whose(limb), "hold"] = k["hold"], k["hold"], {**low, **(chest | its_head if arm else {})}
         out[_whose(limb), "aim"] = k["aim"], k["aim"], {**low, **(chest if arm else {}), END: k["hold"]}
     if top and top["goes"] and back and root:   # (by its control: its own bone leans to the head, that can't go with what goes with it)
         out[posing.HEAD, "space"] = top["hold"], top["goes"], {FLOOR: root, CHEST: back[0]}
+    ball, face = (seen[0].get(gazing.WHOSE, {}).get(part) for part in ("hold", "head"))
+    if ball and face:   # (by where the head is before it turns to this)
+        out[gazing.WHOSE, "space"] = ball, ball, {**low, **chest, FACE: face}
     return {which: one for which, one in out.items() if len(one[2]) > 1}
 
 
@@ -104,7 +107,7 @@ def _hold(context, rig, those: dict, root: str | None) -> None:
     bones, went, stand = rig.data.bones, {}, {control: rig.pose.bones[control].matrix.copy() for control, *_ in those.values()}
     for which, (control, bone, places) in those.items():
         chosen, inside = rig.pose.bones[control].get(WITH), bones[bone].parent
-        went[which] = chosen if chosen in places else CHEST if which[0] == posing.HEAD else FLOOR if root and inside is not None and inside.name == root else NOTHING
+        went[which] = chosen if chosen in places else CHEST if which[0] == posing.HEAD else FACE if which[0] == gazing.WHOSE else FLOOR if root and inside is not None and inside.name == root else NOTHING
     posing._clear(context, rig, lambda whose, part: (whose, part) in those)
     bones, taken, new, under, marks, sets = rig.data.bones, {b.name for b in rig.data.bones}, [], {}, {}, {posing.WORKINGS: []}
     for (whose, part), (control, bone, _) in those.items():

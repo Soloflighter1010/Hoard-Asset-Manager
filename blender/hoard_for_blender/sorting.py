@@ -119,10 +119,10 @@ def forget(rig) -> None:
 
 def _figure() -> tuple:
     """Each row of the figure, seven wide: what's at each place, the one of these that shows. Its right side is on your left, as it faces you."""
-    middle = [("Head|hold", "Body|Head"), ("Body|Neck",), ("Body|reach",), ("Body|UpperChest",), ("Body|Chest",), ("Body|Spine",), ("Body|Hips",), ("Body|move",),
+    middle = [("Eyes|hold",), ("Head|hold", "Body|Head"), ("Body|Neck",), ("Body|reach",), ("Body|UpperChest",), ("Body|Chest",), ("Body|Spine",), ("Body|Hips",), ("Body|move",),
               (), (), (), ("Body|root",)]
-    sides = {1: {2: ("Body|{}Shoulder",)}, 2: {1: ("{} arm|fk 0",)}, 3: {1: ("{} arm|aim", "{} arm|fk 1")}, 5: {0: ("{} arm|hold", "{} arm|fk 2")},
-             8: {2: ("{} leg|aim", "{} leg|fk 0")}, 9: {2: ("{} leg|fk 1",), 1: ("{} foot|roll",)}, 10: {2: ("{} leg|hold", "{} leg|fk 2"), 1: ("{} foot|toes",)}}
+    sides = {2: {2: ("Body|{}Shoulder",)}, 3: {1: ("{} arm|fk 0",)}, 4: {1: ("{} arm|aim", "{} arm|fk 1")}, 6: {0: ("{} arm|hold", "{} arm|fk 2")},
+             9: {2: ("{} leg|aim", "{} leg|fk 0")}, 10: {2: ("{} leg|fk 1",), 1: ("{} foot|roll",)}, 11: {2: ("{} leg|hold", "{} leg|fk 2"), 1: ("{} foot|toes",)}}
     rows = []
     for n, at in enumerate(middle):
         row: list[tuple] = [(), (), (), at, (), (), ()]

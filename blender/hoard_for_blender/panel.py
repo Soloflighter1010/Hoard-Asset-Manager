@@ -1135,7 +1135,7 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
             return
         called = {posing.TWIST: say("Forearm Twist") if "arm|" in bone.bone[posing.PART] else say("Shin Twist"),
                   posing.NECK: say("Neck Share"), posing.LEAN: say("Chest Lean"), posing.AHEAD: say("Turn with the Body"),
-                  posing.SHRUG: say("Shoulder Share"), posing.ALONG: say("Turn with the Body")}
+                  posing.SHRUG: say("Shoulder Share"), posing.ALONG: say("Turn with the Body"), posing.SEES: say("Eyes Look Here"), posing.GLANCES: say("Head Turns Here")}
         box = layout.box()
         box.label(text=bone.name, icon="BONE_DATA", translate=False)
         if places:
