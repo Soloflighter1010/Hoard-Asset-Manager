@@ -4,21 +4,19 @@ it too, and the page in every other language is a click away from the same place
 Try Hoard in test_site_demo.py."""
 from __future__ import annotations
 
-import functools
 import html
-import http.server
 import io
 import json
 import re
 import shutil
 import sys
 import tempfile
-import threading
 import unittest
 import zipfile
 from pathlib import Path
 
 from tests.isolation import IsolatedTestCase
+from tests.serving import not_come, serve
 
 REPO = Path(__file__).resolve().parent.parent
 SITE = REPO / "site"
@@ -194,13 +192,6 @@ def _browser() -> bool:
         return False
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    """The website's files, served without a line for each."""
-
-    def log_message(self, *args):
-        pass
-
-
 # What's the same in every language: the names of files, addresses, sizes, stores and products (and a name's first letters,
 # in place of its picture)
 NAMES = re.compile(r"[\w.-]+\.(?:json|png|txt|unitypackage|zip|hoardtheme)|https?://\S+|(?:Booth|Gumroad): \S+|[\d.,]+ [KMG]B|[a-z-]+\.[a-z-]+|[A-Z]{2}|Novabeast Rexouium|Poiyomi Toon Shader|Tail Physics")
@@ -229,8 +220,7 @@ class Opened:
         shutil.copytree(SITE, cls.root / "site", ignore=shutil.ignore_patterns("docs", "credits"))
         site_translations.build(cls.root / "site")
         (cls.root / "site" / "latest.json").write_text('{"tag_name": "v5.3.5", "assets": []}')
-        cls.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(cls.root / "site")))
-        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.srv = serve(cls.root / "site")
         cls.base = f"http://127.0.0.1:{cls.srv.server_port}/"
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch()
@@ -255,6 +245,7 @@ class Opened:
         self.errors: list[str] = []
         self.page = self.reader(self.LANG)
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.missing = not_come(self.page)
 
     def reader(self, locale: str):
         """A new page, in a browser in that language."""
@@ -275,7 +266,7 @@ class Opened:
         """No error so far, and nothing the scripts drew that has no translation."""
         self.page.wait_for_timeout(60)
         left = [t for t in self.page.evaluate("() => HOARD_I18N.untranslated()") if _flat(t) not in self.page_words and not NAMES.fullmatch(t)]
-        self.assertEqual((left, self.errors), ([], []), where)
+        self.assertEqual((left, self.errors, self.missing), ([], [], []), where)
 
 
 @unittest.skipUnless(_browser(), "needs Playwright's Chromium (python -m playwright install chromium)")
@@ -317,8 +308,11 @@ class TheLanguages(Opened, IsolatedTestCase):
             for width in (360, 390, 1280):
                 with self.subTest(f"{folder} {width}"):
                     self.page.set_viewport_size({"width": width, "height": 800})
+                    self.missing.clear()
                     self.page.goto(self.base + folder)
-                    self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+                    self.assertEqual(self.missing, [], "the page isn't whole, so its width says nothing")
+                    wide = self.page.evaluate("document.documentElement.scrollWidth")
+                    self.assertLessEqual(wide, width, "how wide the page is")
                     row = ".brand, .bar-tools > *" + (", .apptabs > *" if width > 1000 else "")
                     tops = self.page.evaluate("at => [...document.querySelectorAll(at)].map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })", row)
                     self.assertLessEqual(max(tops) - min(tops), 2, tops)

@@ -15,6 +15,7 @@ import unittest
 from unittest import mock
 from tests.isolation import IsolatedTestCase
 from tests.installed import needs
+from tests.serving import serve
 from html.parser import HTMLParser
 from urllib.parse import unquote
 from pathlib import Path
@@ -1037,9 +1038,6 @@ class InABrowser(IsolatedTestCase):
         """Issue #464: each button, the Linux card's three among them, links straight to its file on the latest
         release (as GitHub names them), and the version it says is that release's. The Windows and Mac buttons
         looked for names releases stopped using (Hoard-Setup-, .pkg), so they opened the releases page instead."""
-        import functools
-        import http.server
-        import threading
         from playwright.sync_api import sync_playwright
         names = ["Hoard-5.2.1-linux-amd64.deb", "Hoard-5.2.1-linux-x86_64.AppImage", "Hoard-5.2.1-linux-x86_64.flatpak",
                  "Hoard-5.2.1-macos-apple-silicon.app.tar.gz", "Hoard-5.2.1-macos-apple-silicon.dmg",
@@ -1047,9 +1045,7 @@ class InABrowser(IsolatedTestCase):
                  "Hoard-5.2.1.zip", "Hoard-update.json", "SHA256SUMS-flatpak.txt", "SHA256SUMS.txt"]
         dl = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/download/v5.2.1/"
         latest = json.dumps({"tag_name": "v5.2.1", "assets": [{"name": n, "browser_download_url": dl + n} for n in names]})
-        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(SITE)))
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        srv = serve(SITE)
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
         with sync_playwright() as p:
@@ -1341,12 +1337,7 @@ class ThemeBuilder(IsolatedTestCase):
         except Exception:
             self.skipTest("no Playwright browser here")
         import base64
-        import functools
-        import http.server
-        import threading
-        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(SITE)))
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        srv = serve(SITE)
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
         here = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -1413,14 +1404,9 @@ class ThemeBuilder(IsolatedTestCase):
         """The page itself: it starts with every check passing; a colour changed so text can't be read fails a
         check, and Fix them for me fixes it (Undo brings the change back); and Save theme file saves a file Hoard
         imports. Nothing in it asks anything of the network."""
-        import functools
-        import http.server
-        import threading
         from playwright.sync_api import sync_playwright
         from hoard import themes
-        quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(SITE)))
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        srv = serve(SITE)
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)
         asked, errors = [], []

@@ -6,8 +6,6 @@ goes anywhere but the website, the stores' image hosts and (for a short link's s
 from __future__ import annotations
 
 import base64
-import functools
-import http.server
 import json
 import re
 import os
@@ -15,12 +13,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
 
 from tests.isolation import IsolatedTestCase
+from tests.serving import Files, serve
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
@@ -33,16 +31,13 @@ WORDS = "(step => [].concat(step.body()).map(p => typeof p === 'string' ? p : p.
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+class Quiet(Files):
     """The website's files, served without a line for each: what was asked for is kept in served."""
     served: list[str] = []
 
     def do_GET(self):
         self.served.append(self.path)
         super().do_GET()
-
-    def log_message(self, *args):
-        pass
 
 
 class TryHoard(IsolatedTestCase):
@@ -66,8 +61,7 @@ class TryHoard(IsolatedTestCase):
             shutil.rmtree(cls.root, ignore_errors=True)
             raise AssertionError(f"The demo didn't build:\n{done.stdout}\n{done.stderr}")
         shutil.copy2(REPO / "site" / "set.html", cls.root / "set.html")
-        cls.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(cls.root)))
-        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.srv = serve(cls.root, Quiet)
         cls.base = f"http://127.0.0.1:{cls.srv.server_port}"
         cls.data = json.loads(cls.root.joinpath("demo", "index.html").read_text("utf-8")
                               .split('<script type="application/json" id="demo-data">', 1)[1].split("</script>", 1)[0])
