@@ -121,14 +121,14 @@
 
 Blender가 새 버전을 알려 주도록, Hoard의 리포지토리에서 설치하세요.
 
-1. **편집 › 환경 설정 › 확장 프로그램 받기**에서 **리포지토리**를 열고, **+ › 원격 저장소 추가...** 를 고른 다음 `https://hoard.furryup.link/blender/index.json`을 붙여 넣으세요. [Hoard 웹사이트](https://hoard.furryup.link/#blender)의 **Get Hoard for Blender** 버튼 자체를 Blender 창으로 끌어다 놓아도 돼요. **리포지토리 추가...** 를 고른 다음, 다시 끌어다 놓고 **OK**를 누르세요.
+1. **편집 › 환경 설정 › 확장 프로그램 받기**에서 **리포지토리**를 열고, **+ › 원격 저장소 추가...** 를 고른 다음 `https://hoard.furryup.link/blender/index.json`을 붙여 넣으세요. [Hoard 웹사이트](https://hoard.furryup.link/ko/#blender)의 **Hoard for Blender 받기** 버튼 자체를 Blender 창으로 끌어다 놓아도 돼요. **리포지토리 추가...** 를 고른 다음, 다시 끌어다 놓고 **OK**를 누르세요.
 2. 그 목록에서 **Hoard**를 설치하세요. 처음에는 온라인에 연결해도 되는지 물어봐요. **온라인 액세스 허용**을 누르세요.
 
 그러면 새 버전이 다른 확장 프로그램의 업데이트와 함께 나와요. 지금 확인하려면 **확장 프로그램 받기**에서 **업데이트 확인**을 누르세요.
 
 ### Blender 4.0과 4.1
 
-Blender 4.0과 4.1에는 확장 프로그램 리포지토리가 없어요. [Hoard 웹사이트](https://hoard.furryup.link/#blender)의 **Get Hoard for Blender**로 `hoard-for-blender-<version>.zip`을 받고, 압축은 풀지 마세요. **편집 › 환경 설정 › 애드온 › 설치...** 에서 `.zip`을 고른 다음 **Hoard**에 체크하세요. 새 버전도 같은 방법으로 설치해요.
+Blender 4.0과 4.1에는 확장 프로그램 리포지토리가 없어요. [Hoard 웹사이트](https://hoard.furryup.link/ko/#blender)의 **Hoard for Blender 받기**로 `hoard-for-blender-<version>.zip`을 받고, 압축은 풀지 마세요. **편집 › 환경 설정 › 애드온 › 설치...** 에서 `.zip`을 고른 다음 **Hoard**에 체크하세요. 새 버전도 같은 방법으로 설치해요.
 
 ### 끌어다 놓은 `.zip`이 업데이트되지 않는 이유
 

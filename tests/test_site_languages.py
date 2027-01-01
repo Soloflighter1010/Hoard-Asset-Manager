@@ -1,6 +1,7 @@
-"""The website in Brazilian Portuguese (scripts/site_translations.py): every page's words have a translation and none is
-left over, each page's links lead to the pages in it, what the pages' scripts draw is in it too, and the English page is
-a click away from the same place. The docs in it are in test_site.py, and Try Hoard in test_site_demo.py."""
+"""The website in Japanese, Korean and Brazilian Portuguese (scripts/site_translations.py): every page's words have a
+translation and none is left over, each page's links lead to the pages in its language, what the pages' scripts draw is in
+it too, and the page in every other language is a click away from the same place. The docs in them are in test_site.py, and
+Try Hoard in test_site_demo.py."""
 from __future__ import annotations
 
 import functools
@@ -23,25 +24,43 @@ REPO = Path(__file__).resolve().parent.parent
 SITE = REPO / "site"
 sys.path.insert(0, str(REPO / "scripts"))
 import site_translations  # noqa: E402
+from hoard import i18n  # noqa: E402
 
-LANG, FOLDER = "pt-BR", "pt-br/"
+LANGS = {code: lang["folder"] for code, lang in site_translations.LANGS.items()}   # each language's folder: {"ja": "ja/", ...}
 # the site's scripts a page loads that aren't built from site-ui/
 WRITTEN = ("site-theme.js", "manifest-rules.js", "manifest-zip.js", "theme-core.js", "theme-link.js", "theme-presets.js", "demo/demo.js")
 
 
-def translated(page: str) -> str:
-    """One of the site's pages, in Portuguese."""
-    return site_translations.translated(page, LANG, site_translations.words(LANG), site_translations.scripts_words(LANG))
+def translated(page: str, lang: str = "pt-BR") -> str:
+    """One of the site's pages, in another language."""
+    return site_translations.translated(page, lang, site_translations.words(lang), site_translations.scripts_words(lang))
 
 
 class ThePages(IsolatedTestCase):
     """The pages as they're made, read without a browser."""
 
-    def test_every_page_is_whole_in_portuguese(self):
+    def test_it_is_in_the_apps_languages(self):
+        """The website, its docs and Try Hoard come in each language Hoard itself does."""
+        self.assertEqual(set(LANGS) | {"en"}, set(i18n.LANGUAGES) - {"auto"})
+        self.assertEqual(set(LANGS), {p.name.removesuffix(".json") for p in (SITE / "i18n").glob("*.json") if not p.name.endswith(".scripts.json")})
+
+    def test_every_page_is_whole_in_each(self):
         """Each piece of a page's words has a translation, and no translation is of words that are gone."""
-        none, over = site_translations.missing(LANG)
-        self.assertEqual(none, {}, "words with no translation in site/i18n/pt-BR.json: python3 scripts/site_translations.py --list")
-        self.assertEqual(over, [], "translations of words no page has")
+        for lang in LANGS:
+            with self.subTest(lang):
+                none, over = site_translations.missing(lang)
+                self.assertEqual(none, {}, f"words with no translation in site/i18n/{lang}.json: python3 scripts/site_translations.py --list")
+                self.assertEqual(over, [], "translations of words no page has")
+
+    def test_what_the_scripts_say_is_in_each(self):
+        """What the scripts say is translated in every language, or in none, with the same places ({0}, <0>) in it."""
+        first, *others = (site_translations.scripts_words(lang) for lang in LANGS)
+        for lang, words in zip(list(LANGS)[1:], others):
+            self.assertEqual({s: set(c) for s, c in words.items()}, {s: set(c) for s, c in first.items()}, lang)
+        places = lambda text: sorted(re.findall(r"</?\d+/?>|\{\d+\}", text))   # noqa: E731
+        for lang in LANGS:
+            self.assertEqual([(lang, english) for c in site_translations.scripts_words(lang).values() for english, to in c.items()
+                              if places(english) != places(to)], [])
 
     def test_no_words_are_left_over_from_what_a_script_said(self):
         """Each translation of a script's words is of words the scripts still say. They put many together as they go (one file,
@@ -53,7 +72,7 @@ class ThePages(IsolatedTestCase):
         said = [w for text in texts for one in (text, re.sub(r"<[^<>]*>", " ", text)) for w in plain(one)]
         words, pairs = set(said), set(zip(said, said[1:]))
         gone = []
-        for script, catalog in site_translations.scripts_words(LANG).items():
+        for script, catalog in site_translations.scripts_words("pt-BR").items():   # (the others have the same: above)
             for english in catalog:
                 one = plain(re.sub(r"</?\d+/?>|\{\d+\}", " ", english))
                 two = list(zip(one, one[1:]))
@@ -61,18 +80,23 @@ class ThePages(IsolatedTestCase):
                     gone.append((script, english))
         self.assertEqual(gone, [])
 
-    def test_each_page_and_its_english_one_link_each_other(self):
+    def test_each_page_links_it_in_every_other_language(self):
+        """The list in the bar and the links at the foot lead to the same page in each language there is, and search engines
+        are told of them all."""
         for name in sorted(site_translations.pages()):
             here = "" if name == "index.html" else name
-            english, ours = (SITE / name).read_text("utf-8"), translated(name)
-            with self.subTest(name):
-                self.assertIn(f'<html lang="{LANG}" data-folder="{FOLDER}"', ours)
-                self.assertIn(f'href="{FOLDER}{here}"', english, "the English page's way to it")
-                self.assertRegex(ours, rf'<a class="[^"]*lang-link" href="\.\./{re.escape(here)}"[^>]* lang="en"')
-                for page in (english, ours):   # (search engines show each in its language)
-                    self.assertIn(f'<link rel="alternate" hreflang="{LANG}" href="{site_translations.ADDRESS}{FOLDER}{here}">', page)
-                    self.assertIn(f'<link rel="alternate" hreflang="en" href="{site_translations.ADDRESS}{here}">', page)
-                self.assertIn(f'<meta property="og:url" content="{site_translations.ADDRESS}{FOLDER}{here}">', ours)
+            for lang, folder in {"en": "", **LANGS}.items():
+                with self.subTest(f"{folder}{name}"):
+                    page = translated(name, lang) if folder else (SITE / name).read_text("utf-8")
+                    self.assertIn(f'<html lang="{lang}"' + (f' data-folder="{folder}"' if folder else ""), page)
+                    others = {code: ("../" if folder else "") + there + here or "./" for code, there in {"en": "", **LANGS}.items() if code != lang}
+                    links = [(code, to) for to, code in re.findall(r'<a class="lang-link" href="([^"]*)" lang="([^"]*)"', page)]
+                    self.assertEqual(links, [*others.items()] * 2, "the bar's, and the footer's")
+                    self.assertIn(f'<b lang="{lang}" translate="no" aria-current="true">', page)
+                    for code, there in {"en": "", "x-default": "", **LANGS}.items():
+                        self.assertIn(f'<link rel="alternate" hreflang="{code}" href="{site_translations.ADDRESS}{there}{here}">', page)
+                    if folder:
+                        self.assertIn(f'<meta property="og:url" content="{site_translations.ADDRESS}{folder}{here}">', page)
 
     def test_a_languages_folder_is_its_code(self):
         """Try Hoard works a language's folder out from its code (demo.js's folderOf), so that's what each folder is."""
@@ -82,9 +106,9 @@ class ThePages(IsolatedTestCase):
         self.assertIn('const folderOf = code => code === "en" ? "" : `${code.toLowerCase()}/`;', demo)
 
     def test_links_stay_in_the_language(self):
-        """A link leads to the page in Portuguese where there is one (a docs heading by its own anchor there), and the rest
+        """A link leads to the page in the language where there is one (a docs heading by its own anchor there), and the rest
         (styles, scripts, What's new) to the English site's."""
-        to = lambda target: site_translations.in_language(target, LANG)   # noqa: E731
+        to = lambda target: site_translations.in_language(target, "pt-BR")   # noqa: E731
         self.assertEqual(to("trust.html"), "pt-br/trust.html")
         self.assertEqual(to("./#download"), "pt-br/#download")
         self.assertEqual(to("demo/downloads#store=Local"), "demo/pt-br/downloads#store=Local")
@@ -95,26 +119,30 @@ class ThePages(IsolatedTestCase):
         self.assertEqual(to("docs/Development.html"), "docs/Development.html", "only in English")
         with self.assertRaises(ValueError):
             to("docs/Stores.html#no-such-heading")
-        page = translated("index.html")
-        self.assertIn('href="../styles.css"', page)
-        self.assertNotRegex(page, r'<a [^>]*href="(?:\.\./)*docs/(?!pt-br/|ja/|ko/|Development|Releasing)', "every docs link is to the Portuguese docs")
+        for lang, folder in LANGS.items():
+            page = translated("index.html", lang)
+            self.assertIn('href="../styles.css"', page)
+            self.assertNotRegex(page, rf'<a [^>]*href="(?:\.\./)*docs/(?!{folder}|Development|Releasing)', f"{lang}: every docs link is to the docs in it")
+            self.assertEqual(site_translations.in_language("trust.html", lang), f"{folder}trust.html")
 
     def test_its_pictures_are_in_the_language(self):
-        """The screenshots of Hoard are of it in Portuguese, at every size the page asks for, and so is the card a link to
-        the page shows; a picture there's no Portuguese one of is the English site's."""
-        page = translated("index.html")
-        shown = set(re.findall(r'(?:src=|srcset=|, )"?(\.\./img/[\w./-]+?)-(?:dark|light)(?:-\d+)?\.webp', page))
-        self.assertTrue(shown)
-        for shot in shown - {"../img/blender"}:
-            self.assertTrue(shot.startswith("../img/pt-br/"), shot)
-        for file in set(re.findall(r"\.\./(img/[\w./-]+)", page)):
-            self.assertTrue((SITE / file).is_file(), file)
-        for name in sorted(site_translations.pages()):
-            card = re.search(r'<meta property="og:image" content="https://hoard\.furryup\.link/([^"]+)">', translated(name))
-            if card:
-                self.assertRegex(card.group(1), r"^img/pt-br/social", name)
-                self.assertTrue((SITE / card.group(1)).is_file(), name)
-        self.assertEqual(site_translations.picture("img/mark.svg", LANG), "img/mark.svg")
+        """The screenshots of Hoard are of it in the page's language, at every size the page asks for, and so is the card a
+        link to the page shows; a picture there's none of in the language is the English site's."""
+        for lang, folder in LANGS.items():
+            with self.subTest(lang):
+                page = translated("index.html", lang)
+                shown = set(re.findall(r'(?:src=|srcset=|, )"?(\.\./img/[\w./-]+?)-(?:dark|light)(?:-\d+)?\.webp', page))
+                self.assertTrue(shown)
+                for shot in shown - {"../img/blender"}:
+                    self.assertTrue(shot.startswith(f"../img/{folder}"), shot)
+                for file in set(re.findall(r"\.\./(img/[\w./-]+)", page)):
+                    self.assertTrue((SITE / file).is_file(), file)
+                for name in sorted(site_translations.pages()):
+                    card = re.search(r'<meta property="og:image" content="https://hoard\.furryup\.link/([^"]+)">', translated(name, lang))
+                    if card:
+                        self.assertRegex(card.group(1), rf"^img/{folder}social", name)
+                        self.assertTrue((SITE / card.group(1)).is_file(), name)
+                self.assertEqual(site_translations.picture("img/mark.svg", lang), "img/mark.svg")
 
     def test_a_sentence_keeps_what_is_in_it(self):
         """A paragraph is translated whole, its links and code put where the translation has them; a name (translate="no"), code
@@ -122,6 +150,10 @@ class ThePages(IsolatedTestCase):
         page = ('<html lang="en"><body><p>Open <a href="x.html">the <b>list</b></a>, or run <code>hoard</code>.<br> Then wait.</p>'
                 '<p lang="ja">日本語</p><button title="Close it">Close</button><pre>sudo rm</pre></body></html>')
         english = "Open <0>the <1>list</1></0>, or run <2>hoard</2>.<3/> Then wait."
+        # (a link's own label, in a sentence that's translated: it's the translation's too)
+        linked = site_translations.Reader('<p>Read <a href="x.html" title="The code">it</a> all.</p>').root
+        site_translations._translate(linked, site_translations.Words({"Read <0>it</0> all.": "Leia <0>tudo</0>.", "The code": "O código"}), "x")
+        self.assertEqual(linked.write(), '<p>Leia <a href="x.html" title="O código">tudo</a>.</p>')
         self.assertEqual(site_translations.keys(page), ["Close it", english, "Close"])
 
         def said(words: str) -> str:
@@ -145,7 +177,7 @@ class ThePages(IsolatedTestCase):
         self.assertNotRegex(made, r"\(\?<[=!]")
         for script in SITE.glob("*.js"):
             self.assertNotRegex(script.read_text("utf-8"), r"\(\?<[=!]", script.name)
-        for words in (translated("set.html"), translated("index.html")):
+        for words in (translated(name, lang) for name in ("set.html", "index.html") for lang in LANGS):
             self.assertLess(words.index('id="i18n"'), words.index('src="../words.js"'))
             self.assertLess(words.index('src="../words.js"'), re.search(r'src="\.\./(site|set)\.js"', words).start(),
                             "the words come before what draws them")
@@ -171,7 +203,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 # What's the same in every language: the names of files, addresses, sizes, stores and products (and a name's first letters,
 # in place of its picture)
-NAMES = re.compile(r"[\w.-]+\.(?:json|png|txt|unitypackage|zip|hoardtheme)|https?://\S+|(?:Booth|Gumroad): \S+|[\d.,]+ [KMG]B|[a-z-]+\.[a-z-]+|[A-Z]{2}|Novabeast Rexouium|Poiyomi Toon Shader")
+NAMES = re.compile(r"[\w.-]+\.(?:json|png|txt|unitypackage|zip|hoardtheme)|https?://\S+|(?:Booth|Gumroad): \S+|[\d.,]+ [KMG]B|[a-z-]+\.[a-z-]+|[A-Z]{2}|Novabeast Rexouium|Poiyomi Toon Shader|Tail Physics")
 
 # A stats server's answer (made up), for the page that shows it
 STATS = {"schema": 1, "updated": "2026-12-30T12:00:00Z",
@@ -183,15 +215,17 @@ STATS = {"schema": 1, "updated": "2026-12-30T12:00:00Z",
          "downloads": {"total": 12345, "releases": [{"version": "5.3.5", "downloads": 900}]}}
 
 
-@unittest.skipUnless(_browser(), "needs Playwright's Chromium (python -m playwright install chromium)")
-class InABrowser(IsolatedTestCase):
-    """The Portuguese pages, opened: nothing their scripts draw is in English."""
+class Opened:
+    """The website with its pages in every language, served and opened in a browser."""
+
+    LANG = "en"
 
     @classmethod
     def setUpClass(cls):
-        """The site with its Portuguese pages, served."""
+        """The site, as it's built on deploy (but for the docs and Try Hoard), served."""
         from playwright.sync_api import sync_playwright
-        cls.root = Path(tempfile.mkdtemp(prefix="hoard-site-pt-"))
+        super().setUpClass()
+        cls.root = Path(tempfile.mkdtemp(prefix="hoard-site-langs-"))
         shutil.copytree(SITE, cls.root / "site", ignore=shutil.ignore_patterns("docs", "credits"))
         site_translations.build(cls.root / "site")
         (cls.root / "site" / "latest.json").write_text('{"tag_name": "v5.3.5", "assets": []}')
@@ -200,9 +234,10 @@ class InABrowser(IsolatedTestCase):
         cls.base = f"http://127.0.0.1:{cls.srv.server_port}/"
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch()
+        cls.folder = LANGS.get(cls.LANG, "")
         # (a sentence whole, and each of its pieces: a headline's, between its boxes)
-        cls.page_words = {_flat(piece) for v in json.loads((SITE / "i18n" / f"{LANG}.json").read_text("utf-8")).values()
-                          for piece in (v, *re.split(r"</?\d+/?>", v))}
+        words = json.loads((SITE / "i18n" / f"{cls.LANG}.json").read_text("utf-8")) if cls.folder else {}
+        cls.page_words = {_flat(piece) for v in words.values() for piece in (v, *re.split(r"</?\d+/?>", v))}
 
     @classmethod
     def tearDownClass(cls):
@@ -212,22 +247,28 @@ class InABrowser(IsolatedTestCase):
         cls.srv.shutdown()
         cls.srv.server_close()
         shutil.rmtree(cls.root, ignore_errors=True)
+        super().tearDownClass()
 
     def setUp(self):
-        """A page as someone in Brazil opens it, with nothing asked for outside the site but the made-up stats."""
+        """A page as someone who reads the language opens it, with nothing asked for outside the site but the made-up stats."""
+        super().setUp()
         self.errors: list[str] = []
-        self.context = self.browser.new_context(viewport={"width": 1280, "height": 900}, locale="pt-BR", reduced_motion="reduce")
-        self.addCleanup(self.context.close)
-        self.context.route(re.compile("^https://"), lambda route: route.abort())
-        self.context.route("https://hoard-stats.furryup.link/**", lambda route: route.fulfill(
-            body=json.dumps(STATS), headers={"access-control-allow-origin": "*", "content-type": "application/json"}))
-        self.page = self.context.new_page()
+        self.page = self.reader(self.LANG)
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+
+    def reader(self, locale: str):
+        """A new page, in a browser in that language."""
+        context = self.browser.new_context(viewport={"width": 1280, "height": 900}, locale=locale, reduced_motion="reduce")
+        self.addCleanup(context.close)
+        context.route(re.compile("^https://"), lambda route: route.abort())
+        context.route("https://hoard-stats.furryup.link/**", lambda route: route.fulfill(
+            body=json.dumps(STATS), headers={"access-control-allow-origin": "*", "content-type": "application/json"}))
+        return context.new_page()
 
     def open(self, address: str, wait: str) -> None:
         """Open a page, once its script has drawn it."""
         self.page.goto("about:blank")
-        self.page.goto(self.base + FOLDER + address)
+        self.page.goto(self.base + self.folder + address)
         self.page.locator(wait).first.wait_for(timeout=10000)
 
     def check(self, where: str) -> None:
@@ -236,20 +277,10 @@ class InABrowser(IsolatedTestCase):
         left = [t for t in self.page.evaluate("() => HOARD_I18N.untranslated()") if _flat(t) not in self.page_words and not NAMES.fullmatch(t)]
         self.assertEqual((left, self.errors), ([], []), where)
 
-    def test_the_front_page(self):
-        self.open("", "html.js")
-        self.assertEqual(self.page.get_attribute("html", "lang"), LANG)
-        self.page.locator("button[data-copies]").first.click()
-        self.page.locator(".gallery figure img").first.click()
-        self.page.locator("dialog[open]").wait_for()
-        self.check("a picture opened big")
-        self.page.keyboard.press("Escape")
-        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
-        self.page.set_viewport_size({"width": 390, "height": 800})
-        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"), "nor on a phone")
-        with self.page.expect_navigation():
-            self.page.locator(".foot .lang-link").click()
-        self.assertEqual((self.page.url, self.page.get_attribute("html", "lang")), (self.base, "en"))
+
+@unittest.skipUnless(_browser(), "needs Playwright's Chromium (python -m playwright install chromium)")
+class TheLanguages(Opened, IsolatedTestCase):
+    """Going from one language to another."""
 
     def test_the_list_of_languages(self):
         """The bar's button opens the list of them, each by its own name, and the page opens in another at the same place. It
@@ -259,7 +290,7 @@ class InABrowser(IsolatedTestCase):
         self.assertEqual(button.get_attribute("aria-label"), "Language")
         self.assertFalse(listed.is_visible())
         button.click()
-        self.assertEqual(listed.locator("> *").all_text_contents(), ["English", "Português (Brasil)"])
+        self.assertEqual(listed.locator("> *").all_text_contents(), ["English", "日本語", "한국어", "Português (Brasil)"])
         self.assertEqual(listed.locator("[aria-current]").text_content(), "English")
         self.page.keyboard.press("Escape")
         self.assertFalse(listed.is_visible())
@@ -267,45 +298,73 @@ class InABrowser(IsolatedTestCase):
         button.click()
         self.page.mouse.click(20, 700)
         self.assertFalse(listed.is_visible())
-        button.click()
-        listed.locator("a").click()
-        self.page.wait_for_url(f"**/{FOLDER}trust.html#source")
-        self.assertEqual(self.page.locator(".langs summary").get_attribute("aria-label"), "Idioma")
-        self.page.locator(".langs summary").click()
-        self.page.locator(".langs-list a").click()
-        self.page.wait_for_url(re.compile(r":\d+/trust\.html#source$"))
+        # (from each to the next, and back to English)
+        for lang, label in (("ja", "言語"), ("ko", "언어"), ("pt-BR", "Idioma"), ("en", "Language")):
+            button.click()
+            listed.locator(f'a[lang="{lang}"]').click()
+            self.page.wait_for_url(self.base + LANGS.get(lang, "") + "trust.html#source")
+            self.assertEqual(self.page.get_attribute("html", "lang"), lang)
+            self.assertEqual(button.get_attribute("aria-label"), label)
+            button.click()
+            self.assertEqual(listed.locator("> *").all_text_contents(), ["English", "日本語", "한국어", "Português (Brasil)"])
+            button.click()
         self.assertEqual(self.errors, [])
 
-    def test_the_bar_on_a_phone(self):
-        """The logo and the buttons share a row, in both languages, and the list of languages is whole."""
-        for width, folder in ((390, ""), (390, FOLDER), (360, ""), (360, FOLDER)):
-            with self.subTest(f"{width} {folder}"):
-                self.page.set_viewport_size({"width": width, "height": 800})
-                self.page.goto(self.base + folder + "trust.html")
-                tops = self.page.evaluate("[...document.querySelectorAll('.brand, .bar-tools > *')].map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })")
-                self.assertLessEqual(max(tops) - min(tops), 2, tops)
-                self.page.locator(".langs summary").click()
-                box = self.page.locator(".langs-list").bounding_box()
-                self.assertTrue(box["x"] >= 0 and box["x"] + box["width"] <= width, box)
+    def test_it_fits_the_window(self):
+        """Every page is as wide as the window in each language, and on a phone the logo and the buttons share a row and the
+        list of languages is whole. On a wide window, the whole bar is one row."""
+        for folder in ("", *LANGS.values()):
+            for width in (360, 390, 1280):
+                with self.subTest(f"{folder} {width}"):
+                    self.page.set_viewport_size({"width": width, "height": 800})
+                    self.page.goto(self.base + folder)
+                    self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+                    row = ".brand, .bar-tools > *" + (", .apptabs > *" if width > 1000 else "")
+                    tops = self.page.evaluate("at => [...document.querySelectorAll(at)].map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })", row)
+                    self.assertLessEqual(max(tops) - min(tops), 2, tops)
+                    self.page.locator(".langs summary").click()
+                    box = self.page.locator(".langs-list").bounding_box()
+                    self.assertTrue(box["x"] >= 0 and box["x"] + box["width"] <= width, box)
 
-    def test_someone_reading_portuguese_is_offered_it(self):
-        """The English page offers the Portuguese one to a browser in Portuguese, with what's after the # (a set's link), until
-        it's closed; a browser in another language isn't offered it, and nobody is taken there on their own."""
-        self.page.goto(self.base + "set.html#new")
-        offer = self.page.locator(".lang-offer")
-        offer.wait_for()
-        self.assertEqual(offer.locator("a").get_attribute("href"), f"/{FOLDER}set.html#new")
-        offer.locator("button").click()
-        self.page.goto(self.base)
-        self.page.wait_for_function("document.documentElement.classList.contains('js')")
-        self.assertEqual((offer.count(), self.page.url), (0, self.base), "closed on every page")
-        other = self.browser.new_context(locale="en-US")
-        self.addCleanup(other.close)
-        other.route(re.compile("^https://"), lambda route: route.abort())
-        page = other.new_page()
-        page.goto(self.base)
-        page.wait_for_function("document.documentElement.classList.contains('js')")
-        self.assertEqual(page.locator(".lang-offer").count(), 0)
+    def test_someone_who_reads_another_is_offered_it(self):
+        """The English page offers the one in the browser's language, with what's after the # (a set's link), until it's closed;
+        a browser in a language there's none in isn't offered any, and nobody is taken there on their own."""
+        for locale, lang in (("ja-JP", "ja"), ("ko", "ko"), ("pt-BR", "pt-BR"), ("pt-PT", "pt-BR")):
+            with self.subTest(locale):
+                page = self.reader(locale)
+                page.goto(self.base + "set.html#new")
+                offer = page.locator(".lang-offer")
+                offer.wait_for()
+                self.assertEqual(offer.get_attribute("lang"), lang)
+                self.assertEqual(offer.locator("a").get_attribute("href"), f"/{LANGS[lang]}set.html#new")
+                offer.locator("button").click()
+                page.goto(self.base)
+                page.wait_for_function("document.documentElement.classList.contains('js')")
+                self.assertEqual((offer.count(), page.url), (0, self.base), "closed on every page")
+        for locale in ("en-US", "fr"):
+            page = self.reader(locale)
+            page.goto(self.base)
+            page.wait_for_function("document.documentElement.classList.contains('js')")
+            self.assertEqual(page.locator(".lang-offer").count(), 0, locale)
+
+
+
+class ItsPages(Opened):
+    """The pages in one language, opened: nothing their scripts draw is in English."""
+
+    SET = ""   # (a set's name, as someone who reads the language gives one)
+
+    def test_the_front_page(self):
+        self.open("", "html.js")
+        self.assertEqual(self.page.get_attribute("html", "lang"), self.LANG)
+        self.page.locator("button[data-copies]").first.click()
+        self.page.locator(".gallery figure img").first.click()
+        self.page.locator("dialog[open]").wait_for()
+        self.check("a picture opened big")
+        self.page.keyboard.press("Escape")
+        with self.page.expect_navigation():
+            self.page.locator('.foot .lang-link[lang="en"]').click()
+        self.assertEqual((self.page.url, self.page.get_attribute("html", "lang")), (self.base, "en"))
 
     def test_the_stats(self):
         self.open("stats.html", "#trendChart svg")
@@ -319,7 +378,7 @@ class InABrowser(IsolatedTestCase):
         self.open("set.html", "main h1")
         self.check("a link with no set in it")
         self.open("set.html#new", "#makeName")
-        self.page.fill("#makeName", "Roupa de inverno")
+        self.page.fill("#makeName", self.SET)
         self.page.fill("#makeLinks", "https://booth.pm/en/items/1234567\nhttps://nope.example/x")
         self.page.click("#makeAdd")
         self.check("links added")
@@ -335,7 +394,7 @@ class InABrowser(IsolatedTestCase):
         self.page.click("#ageYes")
         self.page.locator("#setSummary").wait_for()
         self.check("the set")
-        self.assertIn("Roupa de inverno", self.page.title())
+        self.assertIn(self.SET, self.page.title())
 
     def test_the_manifest_maker(self):
         self.open("manifest.html", "#mfName")
@@ -372,6 +431,27 @@ class InABrowser(IsolatedTestCase):
         self.page.fill("#tbName", "")
         self.page.click("#tbSave")
         self.check("a theme with no name")
+
+
+@unittest.skipUnless(_browser(), "needs Playwright's Chromium (python -m playwright install chromium)")
+class InJapanese(ItsPages, IsolatedTestCase):
+    """The pages in Japanese."""
+
+    LANG, SET = "ja", "冬の服"
+
+
+@unittest.skipUnless(_browser(), "needs Playwright's Chromium (python -m playwright install chromium)")
+class InKorean(ItsPages, IsolatedTestCase):
+    """The pages in Korean."""
+
+    LANG, SET = "ko", "겨울 옷"
+
+
+@unittest.skipUnless(_browser(), "needs Playwright's Chromium (python -m playwright install chromium)")
+class InPortuguese(ItsPages, IsolatedTestCase):
+    """The pages in Brazilian Portuguese."""
+
+    LANG, SET = "pt-BR", "Roupa de inverno"
 
 
 def _flat(text: str) -> str:

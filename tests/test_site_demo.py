@@ -23,6 +23,8 @@ from pathlib import Path
 from tests.isolation import IsolatedTestCase
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+import site_translations  # noqa: E402
 SHARE = "https://hoard-share.furryup.link"
 IMAGE_HOSTS = ("https://public-files.gumroad.com/", "https://booth.pximg.net/",
                "https://images.payhip.com/", "https://img.itch.zone/")
@@ -171,48 +173,57 @@ class TryHoard(IsolatedTestCase):
         self.page.locator(".slot").first.wait_for(timeout=15000)
         self.assertEqual(self.errors, [])
 
-    def test_in_portuguese(self):
-        """Try Hoard in Brazilian Portuguese (demo/pt-br/): its card, the library, a set, Local and Add your own with nothing
-        left in English but the products' own names and tags; what needs Hoard says so in Portuguese, and its links lead to
-        the website's Portuguese pages."""
-        self.page.goto(self.base + "/demo/pt-br/")
-        self.assertEqual(self.evaluate("document.documentElement.lang"), "pt-BR")
-        self.page.get_by_role("heading", name="Experimente o Hoard").wait_for(timeout=15000)
-        left = set(self.evaluate("I18N.untranslated()"))
-        self.page.locator(".demo-go").click()
-        self.page.locator(".slot").first.wait_for(timeout=15000)
-        left.update(self.evaluate("I18N.untranslated()"))
-        self.page.locator('#storeSeg [data-store="Sets"]').first.click()
-        self.page.locator("[data-setopen]").first.click()
-        self.page.get_by_text("Noite assombrada").first.wait_for(timeout=10000)   # (its made-up set, named in Portuguese)
-        left.update(self.evaluate("I18N.untranslated()"))
-        self.page.locator('nav.apptabs a[href*="store=Local"]').click()   # (its tab: no GitHub Pages here for /demo/pt-br/downloads)
-        self.page.locator('#viewBar [data-local-do="add"]').first.click(timeout=15000)
-        self.page.locator(".demo-try").wait_for()
-        left.update(self.evaluate("I18N.untranslated()"))
+    def test_in_other_languages(self):
+        """Try Hoard in each language the website is in (demo/ja/, ...): its card, the library, a set, Local and Add your own
+        with nothing left in English but the products' own names and tags; what needs Hoard says so in the language, and its
+        links lead to the website's pages in it."""
         names = json.dumps(self.data, ensure_ascii=False).lower()   # (the products, sets, creators and tags it's filled with)
         plain = lambda text: re.sub(r"^#|[\s\d]+$", "", text).lower()   # noqa: E731
-        # (nor are sizes, a program's path, browsers and the examples in a field words of a language)
-        same = re.compile(r"[\d.,]+ [KMG]B|[A-Z]:\\.+|Google Chrome|Microsoft Edge|discord://\.\.\.|[\w.]+\.(?:store|com)(?:/\w+)?(?: [\w./]+)*")
-        self.assertEqual([t for t in sorted(left) if plain(t) not in names and not same.fullmatch(t)], [])
-        self.assertEqual(self.evaluate("[...document.querySelectorAll('.demo-try a')].map(a => new URL(a.href).pathname)"), ["/pt-br/manifest.html"])
-        self.evaluate("fetch('/api/refresh', {method: 'POST', body: '{}'})")
-        self.assertRegex(self.page.locator(".demo-note").text_content(), r"precisa do Hoard|Hoard no seu computador")
-        self.assertEqual(self.errors, [])
-        self.assertEqual(self.elsewhere(), [])
+        # (nor are sizes, a program's path, browsers, the examples in a field, and a tile's label: its name, creator and store)
+        same = re.compile(r".+\(.+, (?:Gumroad|Local)\)|[\d.,]+ [KMG]B|[A-Z]:\\.+|Google Chrome|Microsoft Edge|discord://\.\.\.|[\w.]+\.(?:store|com)(?:/\w+)?(?: [\w./]+)*")
+        for lang, title, its_set, needs_hoard in (("ja", "Hoardを試す", "ハロウィンの夜", "コンピューターのHoardが必要です"),
+                                                  ("ko", "Hoard 써 보기", "으스스한 밤", "컴퓨터의 Hoard가 필요해요"),
+                                                  ("pt-BR", "Experimente o Hoard", "Noite assombrada", "precisa do Hoard|Hoard no seu computador")):
+            with self.subTest(lang):
+                folder = site_translations.LANGS[lang]["folder"]
+                self.page.goto(self.base + "/demo/")
+                self.page.evaluate("sessionStorage.clear()")   # (as someone who's just come, each time)
+                self.page.goto(self.base + f"/demo/{folder}")
+                self.assertEqual(self.evaluate("document.documentElement.lang"), lang)
+                self.page.get_by_role("heading", name=title).wait_for(timeout=15000)
+                self.assertEqual(self.page.locator(".demo-language").all_text_contents(),
+                                 ["English", *(info["name"] for code, info in site_translations.LANGS.items() if code != lang)])
+                left = set(self.evaluate("I18N.untranslated()"))
+                self.page.locator(".demo-go").click()
+                self.page.locator(".slot").first.wait_for(timeout=15000)
+                left.update(self.evaluate("I18N.untranslated()"))
+                self.page.locator('#storeSeg [data-store="Sets"]').first.click()
+                self.page.locator("[data-setopen]").first.click()
+                self.page.get_by_text(its_set).first.wait_for(timeout=10000)   # (its made-up set, named in the language)
+                left.update(self.evaluate("I18N.untranslated()"))
+                self.page.locator('nav.apptabs a[href*="store=Local"]').click()   # (its tab: no GitHub Pages here for /demo/ja/downloads)
+                self.page.locator('#viewBar [data-local-do="add"]').first.click(timeout=15000)
+                self.page.locator(".demo-try").wait_for()
+                left.update(self.evaluate("I18N.untranslated()"))
+                self.assertEqual([t for t in sorted(left) if plain(t) not in names and not same.fullmatch(t)], [])
+                self.assertEqual(self.evaluate("[...document.querySelectorAll('.demo-try a')].map(a => new URL(a.href).pathname)"), [f"/{folder}manifest.html"])
+                self.evaluate("fetch('/api/refresh', {method: 'POST', body: '{}'})")
+                self.assertRegex(self.page.locator(".demo-note").text_content(), needs_hoard)
+                self.assertEqual(self.errors, [])
+                self.assertEqual(self.elsewhere(), [])
 
     def test_its_language_goes_there_and_back(self):
-        """Settings' language: English and Portuguese are the same demo at another address, opened there with what you've
-        changed; the system's own stays, and Japanese says it needs Hoard."""
+        """Settings' language: each is the same demo at another address, opened there with what you've changed; the system's own
+        stays."""
         self.signed_in()
         choose = "to => fetch('/api/settings', {method: 'POST', body: JSON.stringify({display: {language: to}})}).then(r => { if (r.ok) location.reload(); return r.status; })"
-        for to, path in (("pt-BR", "/demo/pt-br/"), ("en", "/demo/")):
+        for to, path in (("ja", "/demo/ja/"), ("pt-BR", "/demo/pt-br/"), ("ko", "/demo/ko/"), ("en", "/demo/")):
             with self.page.expect_navigation(wait_until="load"):
                 self.evaluate(choose, to)
             self.page.wait_for_url(self.base + path)
             self.page.locator(".slot").first.wait_for(timeout=15000)
             self.assertEqual(self.evaluate("document.documentElement.lang"), to)
-        self.assertEqual(self.evaluate(choose, "ja"), 409)
+        self.assertEqual(self.evaluate(choose, "fr"), 409, "a language Hoard isn't in")
         self.assertEqual(self.page.url, self.base + "/demo/")
 
     def test_changes_last_until_the_tab_is_closed(self):

@@ -179,7 +179,7 @@ seu fuso horário.
 
 ### Como criar um conjunto no site
 
-Você pode criar um conjunto sem o Hoard no site do Hoard, em [hoard.furryup.link/set.html#new](https://hoard.furryup.link/set.html#new) (5.2.0). Dê a ele um nome e, se quiser, uma nota, cole links de produtos do Booth, do Gumroad, do
+Você pode criar um conjunto sem o Hoard no site do Hoard, em [hoard.furryup.link/pt-br/set.html#new](https://hoard.furryup.link/pt-br/set.html#new) (5.2.0). Dê a ele um nome e, se quiser, uma nota, cole links de produtos do Booth, do Gumroad, do
 Jinxxy, do Payhip ou do itch.io, um por linha, e escolha **Adicionar**. (O site só dá nome a um produto pelo link dele: ele nunca lê a página de uma loja.)
 
 ![Como criar um conjunto no site do Hoard, com dois produtos adicionados](https://hoard.furryup.link/img/docs/site-make-pt-BR.webp)
@@ -218,7 +218,7 @@ Desde a 5.2.0 beta 11, um link `hoard://` abre o Hoard (ou o traz para a frente,
 - **Um link longo:** um navegador não passa a outro programa um link muito maior que 2.000 caracteres, então um conjunto feito no site com muitos produtos não tem **Abrir no Hoard**. Copie o link dele e cole em **Adicionar um conjunto
   compartilhado...**.
 - **Send to Hoard**, um favorito para o seu navegador de sempre, envia a página em que você está como um desses links: na página de um produto do Booth, do Gumroad, do Payhip ou do itch.io, `hoard://add?link=` com aquela página; em um conjunto
-  compartilhado do Hoard, `hoard://set/` com ele. Em qualquer outro lugar, ele diz onde funciona. Pegue-o na [página dele](https://hoard.furryup.link/send-to-hoard.html), arrastando-o para a barra de favoritos, ou em **Encontrar mais para
+  compartilhado do Hoard, `hoard://set/` com ele. Em qualquer outro lugar, ele diz onde funciona. Pegue-o na [página dele](https://hoard.furryup.link/pt-br/send-to-hoard.html), arrastando-o para a barra de favoritos, ou em **Encontrar mais para
   adicionar**, de uma lista de desejos, onde **copie** o copia. Ele envia só o endereço da página.
 
 ## A imagem dele

@@ -68,7 +68,7 @@ avatar era? O Hoard responde sem você precisar abrir cinco pastas.
 </picture>
 </p>
 
-<sub>As imagens mostram a tela Local, a janela para adicionar algo seu, o conteúdo de um pacote, a biblioteca, os detalhes de um produto, um projeto do Unity e os conjuntos. São produtos reais da biblioteca pessoal de quem mantém o Hoard, com as imagens dos próprios criadores. <a href="https://hoard.furryup.link/credits.html">Veja quem criou cada produto e onde encontrá-lo</a>. Agradecemos a todos que criaram esses assets.</sub>
+<sub>As imagens mostram a tela Local, a janela para adicionar algo seu, o conteúdo de um pacote, a biblioteca, os detalhes de um produto, um projeto do Unity e os conjuntos. São produtos reais da biblioteca pessoal de quem mantém o Hoard, com as imagens dos próprios criadores. <a href="https://hoard.furryup.link/pt-br/credits.html">Veja quem criou cada produto e onde encontrá-lo</a>. Agradecemos a todos que criaram esses assets.</sub>
 
 A **[wiki](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Início)** tem guias que vão da instalação à
 solução de problemas, em português. Dá para ler tudo também no

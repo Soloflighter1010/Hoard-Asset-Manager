@@ -39,7 +39,7 @@ A pull request is reviewed and merged by the maintainer. Only the maintainer's r
 - **The wiki.** A change people will see is described in `wiki/` (in plain words: what happens and what to do,
   buttons named as they appear). When an English page changes, its Japanese, Korean and Portuguese pages are updated too;
   `python3 scripts/wiki_translations.py` shows which are behind.
-- **The website, translated.** Its pages are in Brazilian Portuguese too, made from the English ones and their words in
+- **The website, translated.** Its pages are in Japanese, Korean and Brazilian Portuguese too, made from the English ones and their words in
   `site/i18n/`: `python3 scripts/site_translations.py` shows what has no translation yet.
 - **Comments.** Each module, class and function says what it's for, in a sentence or two; anything that isn't
   obvious says why.

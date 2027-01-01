@@ -1,6 +1,5 @@
-"""The website in other languages: a copy of each page (site/*.html) in a folder of its own (pt-br/), made from the
-English page and the language's words (site/i18n/pt-BR.json) when the site is deployed, so the two are never out of
-step.
+"""The website in other languages: a copy of each page (site/*.html) in a folder of its own (ja/, ko/, pt-br/), made from
+the English page and the language's words (site/i18n/ja.json) when the site is deployed, so they're never out of step.
 
     python3 scripts/site_translations.py             checks every page's words have a translation, and none is left over
     python3 scripts/site_translations.py --list      writes out what has none, as JSON to fill in
@@ -12,14 +11,14 @@ another order. An element's title, label and picture description are too, and th
 {0} in a translation's English stands for words that change (a package's name). Names, code, files of the repository
 and anything marked translate="no" or in a language of its own (lang) stay as they are.
 
-A link goes to the same page in the language where there is one: the site's own pages, the docs (docs/pt-br/, at the
-same heading there: scripts/build_site_docs.py) and Try Hoard (demo/pt-br/). A picture is the one in the language
-where there is one (img/pt-br/: the screenshots, from scripts/site_images.py, and the cards a link shows, from
+A link goes to the same page in the language where there is one: the site's own pages, the docs (docs/ja/, at the
+same heading there: scripts/build_site_docs.py) and Try Hoard (demo/ja/). A picture is the one in the language
+where there is one (img/ja/: the screenshots, from scripts/site_images.py, and the cards a link shows, from
 scripts/make_social_cards.py). The rest (styles, scripts, the changelog) are the English site's, a folder up. The docs'
 bar and footer are translated the same way (chrome).
 
 What a page's script draws (site-ui/) is translated as it's drawn, by the app's own translator (hoard/web/shared.js's
-I18N, written out as words.js), from the words listed for that script (site/i18n/pt-BR.scripts.json). Standard library
+I18N, written out as words.js), from the words listed for that script (site/i18n/ja.scripts.json). Standard library
 only.
 """
 from __future__ import annotations
@@ -36,8 +35,10 @@ REPO = Path(__file__).resolve().parent.parent
 SITE = REPO / "site"
 WORDS = SITE / "i18n"
 ADDRESS = "https://hoard.furryup.link/"
-# Each language the website is in, but English: its folder on the site, and its name in its own words
-LANGS = {"pt-BR": {"folder": "pt-br/", "name": "Português (Brasil)"}}
+# Each language the website is in, but English: its folder on the site, and its name in its own words (the lists of
+# languages are in this order, English first)
+LANGS = {"ja": {"folder": "ja/", "name": "日本語"}, "ko": {"folder": "ko/", "name": "한국어"},
+         "pt-BR": {"folder": "pt-br/", "name": "Português (Brasil)"}}
 ENGLISH_ONLY = {"404.html"}   # (GitHub Pages has one 404 page, for every address: it says so in each language)
 
 INLINE = {"a", "strong", "b", "em", "i", "code", "kbd", "span", "small", "br", "abbr", "mark", "sup", "sub", "u", "s", "q", "time", "svg", "img", "wbr"}
@@ -280,7 +281,9 @@ def _set(node: Node, name: str, value: str) -> None:
 
 def _translate(root: Node, said: Words, name: str) -> None:
     """Put a page's words in another language, in place; what has no translation stays in English."""
-    for kind, node, *at in reversed(list(spoken(root))):
+    # (from the last, so a run's place among its neighbours holds; titles and labels first, as a run is written out with
+    # the elements in it as they are by then)
+    for kind, node, *at in sorted(reversed(list(spoken(root))), key=lambda part: part[0] == "words"):
         if kind == "words":
             a, b = at
             kids = node.kids[a:b]
@@ -304,6 +307,11 @@ def _translate(root: Node, said: Words, name: str) -> None:
 def pages() -> frozenset[str]:
     """The site's pages that are in every language, by file name."""
     return frozenset(p.name for p in SITE.glob("*.html")) - ENGLISH_ONLY
+
+
+def places(here: str) -> dict[str, str]:
+    """A page's address in each language, from the site's root. here: its English one ("" for the front page)."""
+    return {"en": here, **{code: info["folder"] + here for code, info in LANGS.items()}}
 
 
 @lru_cache
@@ -343,13 +351,13 @@ def in_language(target: str, lang: str) -> str:
 
 
 def picture(path: str, lang: str) -> str:
-    """A picture (its address from the site's root) in this language, where there's one (img/pt-br/)."""
+    """A picture (its address from the site's root) in this language, where there's one (img/ja/)."""
     ours = path.replace("img/", f"img/{LANGS[lang]['folder']}", 1)
     return ours if path.startswith("img/") and (SITE / ours).is_file() else path
 
 
 def _from(folder: str, path: str) -> str:
-    """An address from the site's root, as a page in folder ("pt-br/") links to it."""
+    """An address from the site's root, as a page in folder ("ja/") links to it."""
     if not path.startswith(folder):
         return "../" * folder.count("/") + path
     here = path[len(folder):]
@@ -373,27 +381,28 @@ def _relink(root: Node, lang: str, folder: str) -> None:
             _set(node, "content", ADDRESS + picture(node.attrs["content"].removeprefix(ADDRESS), lang))
 
 
-def _to_english(root: Node, lang: str, langs: dict[str, str]) -> None:
-    """The bar's list of languages for the page in this one, and the footer's link to it as the way back to English (langs:
-    the page's address in each language, from the site's root)."""
-    from site_chrome import menu
+def _other_languages(root: Node, lang: str, langs: dict[str, str]) -> None:
+    """The bar's list of languages for the page in this one, and the footer's links to the others: where the English page
+    has one to each but English, this has one to each but its own (langs: the page's address in each language, from the
+    site's root)."""
+    from site_chrome import NAMES, menu
     folder = langs[lang].rpartition("/")[0] + "/"
+    others = iter([code for code in langs if code != lang])
     todo = [root]
-    while todo:
-        node = todo.pop()
+    while todo:   # (as the page reads: a link on the page is the next of the others')
+        node = todo.pop(0)
         kinds = (node.attrs.get("class") or "").split()
-        if "langs" in kinds:
+        if node.tag == "details" and "langs" in kinds:
             node.kids = Reader(menu(langs, lang, "../" * folder.count("/"))).root.kids[0].kids
             for kid in node.kids:
                 kid.parent = node
             continue
-        todo += [k for k in node.kids if k.tag not in ("#", "!")]
+        todo = [k for k in node.kids if k.tag not in ("#", "!")] + todo
         if "lang-link" in kinds:
-            for name, value in (("href", _from(folder, langs["en"])), ("lang", "en"), ("hreflang", "en")):
-                if name in node.attrs:
-                    _set(node, name, value)
-            node.attrs["translate"], node.raw = "no", node.raw[:-1] + ' translate="no">'   # (nothing for words.js to look up)
-            node.kids = [Node("#", "English", parent=node)]
+            code = next(others)
+            for name, value in (("href", _from(folder, langs[code])), ("lang", code), ("hreflang", code)):
+                _set(node, name, value)
+            node.kids = [Node("#", NAMES[code], parent=node)]
 
 
 def chrome(part: str, lang: str, langs: dict[str, str], folder: str, said: Words) -> str:
@@ -401,7 +410,7 @@ def chrome(part: str, lang: str, langs: dict[str, str], folder: str, said: Words
     of site/'s: the docs'. langs: the page's address in each language, from the root; folder: the translated page's."""
     root = Reader(part).root
     _relink(root, lang, folder)   # (before its words: a sentence is put together with its links in it)
-    _to_english(root, lang, langs)
+    _other_languages(root, lang, langs)
     _translate(root, said, langs["en"])
     return root.write()
 
@@ -412,7 +421,7 @@ def translated(name: str, lang: str, said: Words, scripts: dict[str, dict[str, s
     root = Reader((SITE / name).read_text("utf-8")).root
     _relink(root, lang, folder)   # (before its words: a sentence is put together with its links in it)
     here = "" if name == "index.html" else name
-    _to_english(root, lang, {"en": here, **{code: info["folder"] + here for code, info in LANGS.items()}})
+    _other_languages(root, lang, places(here))
     _translate(root, said, name)
     text = root.write()
     text = text.replace('<html lang="en"', f'<html lang="{lang}" data-folder="{folder}"', 1)

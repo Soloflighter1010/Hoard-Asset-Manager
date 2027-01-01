@@ -549,30 +549,30 @@ class TheOtherPages(IsolatedTestCase):
             page = (site / name).read_text("utf-8")
             bar = re.search(r'<header class="bar">.*?</header>', page, re.S).group(0)
             foot = re.search(r'<footer class="foot">.*?</footer>', page, re.S).group(0)
-            if any(folder in name.split("/")[:-1] for folder in TRANSLATED):
-                self.assertIn(">Baixar</a>", bar, name)
-                self.assertIn("Gratuito e de código aberto", foot, name)
-                for part in (bar, foot):   # (the way back to the same page in English)
-                    self.assertRegex(part, r'<a class="[^"]*lang-link"[^>]* lang="en" hreflang="en"[^>]*>', name)
+            there = [lang for lang, info in site_translations.LANGS.items() if info["folder"].rstrip("/") in name.split("/")[:-1]]
+            if there:
+                said = json.loads((SITE / "i18n" / f"{there[0]}.json").read_text("utf-8"))
+                self.assertIn(f">{said['Download']}</a>", bar, name)
+                self.assertIn(next(v for k, v in said.items() if k.startswith("Free and open source under")).split("<0>")[0], foot, name)
+                for part in (bar, foot):   # (the way to the same page in each other language)
+                    self.assertEqual(re.findall(r'<a class="lang-link"[^>]* lang="([^"]+)" hreflang="\1"[^>]*>', part),
+                                     [code for code in ("en", *site_translations.LANGS) if code != there[0]], name)
             elif name.startswith("docs/"):
                 up = "../" * name.count("/")
-                there = "docs/pt-br/" + ("" if re.search(r"/(index|Development|Releasing)\.html$", name) else name.rsplit("/", 1)[-1])
                 compare = name.rsplit("/", 1)[-1] == "Hoard-and-Other-Tools.html"   # (issue #293: a tab of its own)
                 tab = site_chrome.COMPARE if compare else "docs/"
-                page_in = {code: path for code, path in re.findall(r'hreflang="(en|ja|ko|pt-BR)" href="https://hoard\.furryup\.link/([^"]*)"', page)}
-                here = re.search(r'<html lang="([^"]+)"', page).group(1)
-                langs = {code: page_in.get(code, f"docs/{folder}").removesuffix("index.html")
-                         for code, folder in (("en", ""), ("ja", "ja/"), ("ko", "ko/"), ("pt-BR", "pt-br/"))}
-                self.assertEqual(langs["pt-BR"], there, name)
-                self.assertEqual(bar, site_chrome.header(tab, up=up, langs=langs, here=here), name)
-                self.assertEqual(foot, site_chrome.footer(up=up, there=there), name)
+                # (Home, and the pages that are only in English: the docs' first page there)
+                file = "" if re.search(r"/(index|Development|Releasing)\.html$", name) else name.rsplit("/", 1)[-1]
+                langs = {"en": name.removesuffix("index.html"), **{code: f"docs/{info['folder']}{file}" for code, info in site_translations.LANGS.items()}}
+                self.assertEqual(bar, site_chrome.header(tab, up=up, langs=langs), name)
+                self.assertEqual(foot, site_chrome.footer(up=up, langs=langs), name)
                 self.assertIn(f'<a href="{up}{tab}" aria-current="page">{"Compare" if compare else "Docs"}</a>', bar)
             else:
-                there = "pt-br/" + (name if name in site_translations.pages() and name != "index.html" else "")
-                self.assertEqual(bar, site_chrome.header(site_chrome.CURRENT.get(name), there=there), name)
-                self.assertIn(foot, (site_chrome.footer(there=there), site_chrome.footer(
+                langs = site_translations.places(name if name in site_translations.pages() and name != "index.html" else "")
+                self.assertEqual(bar, site_chrome.header(site_chrome.CURRENT.get(name), langs=langs), name)
+                self.assertIn(foot, (site_chrome.footer(langs=langs), site_chrome.footer(
                     ' This page is built from <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/CHANGELOG.md">CHANGELOG.md</a>.',
-                    there=there)), name)
+                    langs=langs)), name)
             self.assertIn('class="boxes heap"', bar, f"{name}: the app's logo, the Heap")
             self.assertIn('class="hb"', bar, f"{name}: whose boxes move")
         css = (SITE / "styles.css").read_text("utf-8")
@@ -615,7 +615,7 @@ class TheOtherPages(IsolatedTestCase):
             built = {p.stem for p in (site / "docs" / folder).glob("*.html")}
             self.assertEqual(built, english - {"Development", "Releasing"}, lang)
             page = (site / "docs" / folder / "Settings.html").read_text("utf-8")
-            self.assertRegex(page, f'<html lang="{lang}"( data-folder="{folder}/")?>')
+            self.assertIn(f'<html lang="{lang}" data-folder="{folder}/">', page)
             self.assertIn(f"<title>{settings_title} · {title}</title>", page)
             self.assertIn(f'<a href="Settings.html" aria-current="page">{settings_title}</a>', page)
             self.assertIn('<a href="../Development.html">Development</a>', (site / "docs" / folder / "index.html").read_text("utf-8"),

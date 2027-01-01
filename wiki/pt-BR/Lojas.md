@@ -153,7 +153,7 @@ O Payhip não tem uma biblioteca só: suas compras ficam em cada loja em que voc
 - **Importar as páginas** (o jeito fácil). No seu navegador de sempre, abra a página da biblioteca de cada loja (o endereço da loja seguido
   de `/b-account`, como `myshop.store/b-account`), entre se ela pedir e salve a página:
   - **Com o favorito Save for Hoard** (o mais rápido). Adicione-o ao seu navegador de sempre na
-    [página dele](https://hoard.furryup.link/save-for-hoard.html), arrastando-o para a barra de favoritos. Em **Lojas**, em **Importar
+    [página dele](https://hoard.furryup.link/pt-br/save-for-hoard.html), arrastando-o para a barra de favoritos. Em **Lojas**, em **Importar
     páginas salvas**, **pegue na página dele** abre essa página no seu navegador (não dá para arrastar um link para fora da janela do
     Hoard); ou escolha **copie**, crie um favorito novo e cole como endereço dele. Na página da biblioteca de uma loja, escolha o favorito:
     ele lê todas as páginas da biblioteca daquela loja, como você, e as salva em um arquivo só, `Payhip library - <shop>.html`, nos seus

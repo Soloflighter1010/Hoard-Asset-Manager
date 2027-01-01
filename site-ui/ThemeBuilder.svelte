@@ -90,7 +90,7 @@
     return `${found.length} ${found.length === 1 ? "check doesn't" : "checks don't"} pass: ${dark} in dark, ${found.length - dark} in light.`;
   });
   // A contrast's number, as the page's language writes it (4.5, 4,5).
-  const ratio = n => (Number.isInteger(n) ? String(n) : n.toFixed(1)).replace(".", LANG === "en" ? "." : ",");
+  const ratio = n => new Intl.NumberFormat(LANG, { minimumFractionDigits: Number.isInteger(n) ? 0 : 1, maximumFractionDigits: 1 }).format(n);
   // What a check is, in words.
   function describe(c) {
     if (c.like) return tr("{0} isn't taken for the accent", name(c.colour));

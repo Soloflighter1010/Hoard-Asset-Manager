@@ -85,8 +85,10 @@ UI = {
 }
 for _code, _info in LANGS.items():
     UI[_code]["name"] = _info["name"]
-# The picture a link to the docs shows (scripts/make_social_cards.py), and what it says is on it: in Portuguese, its own
+# The picture a link to the docs shows (scripts/make_social_cards.py), and what it says is on it
 CARD = {"en": ("img/social-docs.jpg", "Hoard's logo and “Hoard docs”, beside a shelf of tiles in each store's colour"),
+        "ja": ("img/ja/social-docs.jpg", "Hoardのロゴと「Hoardドキュメント」の文字。横に、ストアごとの色のタイルが並んだ棚"),
+        "ko": ("img/ko/social-docs.jpg", "Hoard 로고와 “Hoard 문서”, 그 옆에 스토어마다 다른 색의 타일이 놓인 선반"),
         "pt-BR": ("img/pt-br/social-docs.jpg", "O logo do Hoard e “Documentação do Hoard”, ao lado de uma prateleira de quadros nas cores de cada loja")}
 
 LIST = re.compile(r"^( *)([-*]|\d+\.) +(.*)$")
@@ -512,16 +514,13 @@ def also(pages: Pages, name: str) -> dict[str, str]:
 
 def bar_and_footer(lang: str, page: str, up: str, have: dict[str, set[str]]) -> tuple[str, str]:
     """The site's bar and footer for a docs page, with the links to it in the docs' other languages (the docs' first page
-    there, for a page one hasn't got); in Portuguese, themselves too."""
+    there, for a page one hasn't got), themselves in the page's language."""
     tab = COMPARE if page == "Hoard-and-Other-Tools" else "docs/"   # (the comparison has a tab of its own)
     langs = {code: f"docs/{FOLDER[code]}" + (page_file(page) if page in there and page != "Home" else "") for code, there in have.items()}
-    if lang in site_translations.LANGS:
-        folder, said = f"docs/{FOLDER[lang]}", site_translations.words(lang)
-        return tuple(site_translations.chrome(part, lang, langs, folder, said) for part in (header(tab), footer()))
-    [other] = site_translations.LANGS
-    if other not in have:   # (a trial build, of a wiki without it)
-        return header(tab, up=up), footer(up=up)
-    return header(tab, up=up, langs=langs, here=lang), footer(up=up, there=langs[other])
+    if lang == "en":
+        return header(tab, up=up, langs=langs), footer(up=up, langs=langs)
+    folder, said = f"docs/{FOLDER[lang]}", site_translations.words(lang)
+    return tuple(site_translations.chrome(part, lang, langs, folder, said) for part in (header(tab, langs=langs), footer(langs=langs)))
 
 
 def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos: Path | None = None) -> list[str]:
@@ -545,8 +544,8 @@ def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos
         edit = ui["edit"].format(wiki=f"{GITHUB}/wiki/{quote(name)}", source=f"{GITHUB}/blob/main/wiki/{quote(name)}.md",
                                  english=f"../{page_file(page)}", issue=html.escape(ISSUE, quote=True))
         top, foot = bar_and_footer(lang, page, up, have)
-        folder = f' data-folder="{FOLDER[lang]}"' if lang in site_translations.LANGS else ""   # (the site's pages in it: site-ui/say.js)
-        card, card_said = CARD.get(lang, CARD["en"])
+        folder = f' data-folder="{FOLDER[lang]}"' if FOLDER[lang] else ""   # (the site's pages in it: site-ui/say.js)
+        card, card_said = CARD[lang]
         text = (PAGE.replace("{header}", top).replace("{footer}", foot).replace("{folder}", folder)
                 .replace("{preloads}", preloads(up)).replace("{alternates}", alternates).replace("{up}", up)
                 .replace("{langs}", langs).replace("{sidebar}", side).replace("{tocs}", toc).replace("{edit}", edit)

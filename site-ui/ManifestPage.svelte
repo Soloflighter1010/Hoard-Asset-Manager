@@ -81,7 +81,7 @@
     if (shownSrc.startsWith("blob:")) URL.revokeObjectURL(shownSrc);
     shownPicture = src ? key : "";
     shownSrc = src;
-    shownAlt = src ? `Its picture: ${file}` : "";
+    shownAlt = src ? tr("Its picture: {0}", file) : "";
   }
 
   // Step 1's choice (null for a manifest alone, which has no files beside it).
@@ -268,7 +268,7 @@
 <section id="example" class="mf-example">
   <!-- (its words say whose picture it is, as the page always has) -->
   <!-- svelte-ignore a11y_img_redundant_alt -->
-  <img src={EXAMPLE_PICTURE} width="120" height="120" alt="Hoard Mascot Sticker's picture: Hoard's box mascot">
+  <img src={EXAMPLE_PICTURE} width="120" height="120" alt={tr("Hoard Mascot Sticker's picture: Hoard's box mascot")}>
   <div>
     <h2>See one first</h2>
     <p>Hoard Mascot Sticker is a real product with its <code>asset-manifest.json</code>: Hoard's box mascot as a
@@ -354,8 +354,8 @@
   <h2>The Hoard Ready badge</h2>
   <p>Your manifest checks out. Once it's at the top of the folder or zip you sell, you can show this on the
     product's page, so buyers know Hoard reads it as you describe it.</p>
-  <p class="mf-badges"><img src="{UP}img/hoard-ready.png" width="388" height="80" alt={BADGE_WORDS}>
-    <img src="{UP}img/hoard-ready-light.png" width="388" height="80" alt={BADGE_WORDS}></p>
+  <p class="mf-badges"><img src="{UP}img/hoard-ready.png" width="388" height="80" alt={tr(BADGE_WORDS)}>
+    <img src="{UP}img/hoard-ready-light.png" width="388" height="80" alt={tr(BADGE_WORDS)}></p>
   <p class="sv-buttons"><a class="button primary" href="{UP}img/hoard-ready.png" download>Save it (dark)</a>
     <a class="button ghost" href="{UP}img/hoard-ready-light.png" download>Save it (light)</a>
     <a class="button ghost" href="{UP}img/hoard-ready.svg" download>SVG (dark)</a>

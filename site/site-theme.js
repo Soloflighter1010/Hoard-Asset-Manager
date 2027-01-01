@@ -81,7 +81,9 @@
 (function () {
   "use strict";
   const KEY = "hoard-site-english";   // "1" once it's been closed
-  const OFFER = { "pt-BR": ["Esta página também está em português.", "Ver em português", "Fechar"] };
+  const OFFER = { "ja": ["このページは日本語でも読めます。", "日本語で見る", "閉じる"],
+                  "ko": ["이 페이지는 한국어로도 볼 수 있어요.", "한국어로 보기", "닫기"],
+                  "pt-BR": ["Esta página também está em português.", "Ver em português", "Fechar"] };
   // Draw the line, when there's a page to offer.
   function offer() {
     const wants = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase().split("-")[0];

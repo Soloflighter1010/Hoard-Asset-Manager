@@ -82,7 +82,6 @@
   "Hoards by the month they were installed: {0}": "Hoards pelo mês em que foram instalados: {0}"
  },
  "set.js": {
-  "and": " e ",
   "A set shared from Hoard": "Um conjunto compartilhado do Hoard",
   "{0} · a set shared from Hoard": "{0} · um conjunto compartilhado do Hoard",
   "A shared set": "Um conjunto compartilhado",
@@ -610,7 +609,6 @@
   "That change to a set": "Essa mudança em um conjunto",
   "That setting": "Essa configuração",
   "Local's sync folder": "A pasta de sincronização do Local",
-  "Hoard in Japanese or Korean": "O Hoard em japonês ou coreano",
   "Hoard in another language": "O Hoard em outro idioma",
   "That set is too large.": "Esse conjunto é grande demais.",
   "That isn't a Hoard set code.": "Isso não é um código de conjunto do Hoard.",

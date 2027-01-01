@@ -13,16 +13,21 @@
   --radius: 14px;
   color-scheme: dark;
 }
-/* The docs in Japanese and Korean (docs/ja/, docs/ko/): the site's fonts carry no kana, kanji or hangul, so those
-   come from the system's own Japanese or Korean fonts */
+/* The pages in Japanese and Korean (ja/, ko/, and the docs' and Try Hoard's): the site's fonts carry no kana, kanji or hangul,
+   so those come from the system's own Japanese or Korean fonts, headings in their heaviest, to stand beside the display
+   font's Latin letters (which are drawn as they are, never thickened). Korean keeps its words whole when it wraps, and
+   Japanese headings break between phrases, where a browser can tell. */
 :root:lang(ja) {
-  --display: "Dela Gothic One", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
-  --body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --display: "Dela Gothic One", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif;
+  --body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", system-ui, sans-serif;
 }
 :root:lang(ko) {
-  --display: "Dela Gothic One", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-  --body: "Zen Maru Gothic", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --display: "Dela Gothic One", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif;
+  --body: "Zen Maru Gothic", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif;
 }
+:root:lang(ja) body { line-break: strict; }
+:root:lang(ko) body { word-break: keep-all; overflow-wrap: anywhere; }
+:root:lang(ja) :is(h1, h2, h3, .hero-sub, .button) { word-break: auto-phrase; }
 @media (prefers-color-scheme: light) {
   :root {
     --cave: #EEECE8; --ledge: #FFFFFF; --stone: #E3DFD8; --seam: #D2CCC3;
@@ -44,6 +49,7 @@ a { color: var(--gold-text); text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
 h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.15; letter-spacing: 0; }
+:root:is(:lang(ja), :lang(ko)) :is(h1, h2) { font-weight: 900; font-synthesis: none; line-height: 1.25; }
 h3 { font-weight: 700; margin: 0 0 .4em; font-size: 1.1rem; }
 code { font-size: .9em; background: var(--stone); padding: .1em .35em; border-radius: 5px; }
 .small { font-size: .9rem; color: var(--dust); }
@@ -167,6 +173,9 @@ section:first-child { border-top: 0; }
 .hero-top { display: grid; justify-items: center; gap: 8px; }
 .hero-top h1 { font-size: clamp(1.6rem, 8.3vw, 3.4rem); line-height: 1.12; margin-bottom: .34em; }
 :lang(pt) .hero-top h1 { font-size: clamp(1.4rem, 6.7vw, 3rem); }
+:lang(ja) .hero-top h1 { font-size: clamp(1.2rem, 6.8vw, 3.2rem); }
+:lang(ko) .hero-top h1 { font-size: clamp(1.3rem, 7.4vw, 3.3rem); }
+:lang(ja) .gem { margin-left: .14em; }   /* (Japanese has no space before it) */
 .hero-sub { max-width: 30em; margin: 0 auto 14px; font-size: 1.2rem; font-weight: 700; line-height: 1.4; text-wrap: balance; }
 .gem { position: relative; display: inline-block; padding: .02em .26em .1em; margin: .2em -.04em .1em; border-radius: .26em; background: #F0B429; color: #2A1D00;
   box-shadow: 0 .085em 0 #A87400; transform: rotate(-2deg); white-space: nowrap; animation: gem-in .7s cubic-bezier(.3, 1.7, .5, 1) .15s both; }
@@ -192,6 +201,8 @@ section:first-child { border-top: 0; }
   .hero-top :is(h1, .hero-sub, .lede) { margin-left: 0; margin-right: 0; }
   .hero-top h1 { font-size: clamp(3.1rem, 5.6vw, 4.3rem); }
   :lang(pt) .hero-top h1 { font-size: clamp(2.6rem, 4.7vw, 3.5rem); }
+  :lang(ja) .hero-top h1 { font-size: clamp(2.6rem, 4.7vw, 3.5rem); }
+  :lang(ko) .hero-top h1 { font-size: clamp(2.7rem, 4.9vw, 3.7rem); }
   .hero-sub { max-width: none; }
   .hero-top .actions { justify-content: flex-start; gap: 10px; }
   .hero-top .actions a { padding-inline: 16px; }
