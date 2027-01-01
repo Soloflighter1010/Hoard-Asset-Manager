@@ -124,7 +124,21 @@ code { font-size: .9em; background: var(--stone); padding: .1em .35em; border-ra
 .bar-tools { display: flex; gap: 8px; margin-left: auto; }
 /* Star us on GitHub (issue #380): a star before the words */
 .star-us svg.star { vertical-align: -2px; margin-right: 6px; color: var(--gold, currentColor); }
-.bar-tools .lang-link { padding: 0 11px; }   /* (the page in the site's other language: PT, or EN) */
+/* The languages: a button with the sign for translation, and the list it opens, each by its own name for itself */
+.langs { position: relative; flex: none; }
+.bar-tools .langs summary { padding: 0 9px; cursor: pointer; list-style: none; }
+.langs summary::-webkit-details-marker { display: none; }
+.langs[open] summary { background: var(--stone); }
+.langs-list {
+  position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; display: grid; gap: 2px; min-width: 196px; padding: 6px;
+  border-radius: 14px; background: var(--ledge); box-shadow: inset 0 0 0 1px var(--seam), 0 16px 38px rgba(0, 0, 0, .42);
+  transform-origin: 20px 0; animation: langs-open .18s cubic-bezier(.2, .9, .3, 1.3);
+}
+@keyframes langs-open { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+.langs-list > * { padding: 10px 12px; border-radius: 9px; font: 600 15px var(--body); line-height: 1.2; color: var(--bone); text-decoration: none; white-space: nowrap; }
+.langs-list a:hover { background: var(--stone); }
+.langs-list b { display: flex; justify-content: space-between; gap: 16px; color: var(--gold-text); }
+.langs-list b::after { content: "✓"; content: "✓" / ""; }   /* (the second: not read out, where that can be said) */
 .ghost.star-us svg.star { margin-right: 0; }   /* (the button's own gap spaces it) */
 .ghost, .primary {
   height: 38px; padding: 0 16px; border-radius: 10px; border: 0; font: 600 15px var(--body); line-height: 1;
@@ -148,6 +162,42 @@ section { padding: 56px 0; border-top: 1px solid var(--seam); }
 section:first-child { border-top: 0; }
 .hero { text-align: center; padding-top: 40px; }
 .hero h1 { font-size: clamp(2rem, 5vw, 3.4rem); max-width: 16em; margin: 0 auto .4em; text-wrap: balance; }
+/* The front page's top: the headline big, with your assets on a gold box and your projects on the cream one with a cube, as
+   they are in the logo, and beside it the logo's heap, whose own gold box wakes as the mascot (site-ui/HeapMascot.svelte; without scripts it's the logo) */
+.hero-top { display: grid; justify-items: center; gap: 8px; }
+.hero-top h1 { font-size: clamp(1.6rem, 8.3vw, 3.4rem); line-height: 1.12; margin-bottom: .34em; }
+:lang(pt) .hero-top h1 { font-size: clamp(1.4rem, 6.7vw, 3rem); }
+.hero-sub { max-width: 30em; margin: 0 auto 14px; font-size: 1.2rem; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.gem { position: relative; display: inline-block; padding: .02em .26em .1em; margin: .2em -.04em .1em; border-radius: .26em; background: #F0B429; color: #2A1D00;
+  box-shadow: 0 .085em 0 #A87400; transform: rotate(-2deg); white-space: nowrap; animation: gem-in .7s cubic-bezier(.3, 1.7, .5, 1) .15s both; }
+.gem.of-projects { padding-bottom: .19em; background: #EDE4D3; color: #211C18; box-shadow: 0 .085em 0 #A8987A; transform: rotate(1.4deg); animation-delay: .3s; animation-name: gem-in-2; }
+.gem .cube { width: .84em; height: .94em; margin: 0 .16em -.1em 0; }
+.gem:not(.of-projects)::after { content: ""; position: absolute; right: .1em; top: .1em; width: .34em; height: .34em; background: #FFF8E6;
+  clip-path: polygon(50% 0, 63.8% 36.2%, 100% 50%, 63.8% 63.8%, 50% 100%, 36.2% 63.8%, 0 50%, 36.2% 36.2%); animation: gem-spark 5s ease-in-out 1.2s infinite; }
+@keyframes gem-in { from { transform: rotate(-9deg) scale(.86); } }
+@keyframes gem-in-2 { from { transform: rotate(8deg) scale(.86); } }
+@keyframes gem-spark { 0%, 62%, 100% { transform: none; } 72% { transform: scale(1.5) rotate(90deg); } 82% { transform: scale(1) rotate(180deg); } }
+.hero-heap { position: relative; order: -1; width: min(140px, 38vw); aspect-ratio: 64 / 78; }
+.hero-heap::before { content: ""; position: absolute; inset: -14% -10% -12%; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(240 180 41 / .2), transparent); }
+.hero-heap > .heap { display: block; width: 100%; height: 100%; overflow: visible; }
+.hero-heap[data-is="stirring"] [data-box="gold"] { animation: gold-stirs .75s ease-in-out both; }
+.hero-heap:is([data-is="up"], [data-is="out"]) [data-box="gold"] { visibility: hidden; }
+.hero-heap .hb:not([data-box="gold"]) { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.hero-heap .hb:not([data-box="gold"]):hover { transform: translateY(-1.4px) rotate(6deg); }
+@keyframes gold-stirs { 0%, 100% { transform: none; } 18% { transform: rotate(-7deg); } 36% { transform: rotate(6deg); } 54% { transform: rotate(-6deg); }
+  72% { transform: rotate(4deg); } 90% { transform: scale(1.1, .82); } }
+@media (min-width: 900px) {
+  .hero-top { grid-template-columns: minmax(0, 1fr) clamp(230px, 25vw, 300px); align-items: center; gap: 24px; text-align: left; }
+  .hero-top :is(h1, .hero-sub, .lede) { margin-left: 0; margin-right: 0; }
+  .hero-top h1 { font-size: clamp(3.1rem, 5.6vw, 4.3rem); }
+  :lang(pt) .hero-top h1 { font-size: clamp(2.6rem, 4.7vw, 3.5rem); }
+  .hero-sub { max-width: none; }
+  .hero-top .actions { justify-content: flex-start; gap: 10px; }
+  .hero-top .actions a { padding-inline: 16px; }
+  .hero-heap { order: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .gem, .gem::after { animation: none; } .hero-heap .hb { transition: none; } .hero-heap .hb:hover { transform: none !important; } }
 .lede { font-size: 1.15rem; max-width: 38em; margin: 0 auto 1.4em; color: var(--dust); }
 .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .shot { display: block; margin: 36px auto 0; }
@@ -469,7 +519,7 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
 @keyframes confetti-fall { to { transform: translateY(calc(100vh + 32px)) rotate(var(--spin)); } }
 .heap-confetti i { width: 13px; height: 13px; border-radius: 4px; box-shadow: 0 0 0 2px #211C18; }   /* (the heap's boxes) */
 @media (prefers-reduced-motion: reduce) {
-  .heap .hb, .heap .spark { animation: none !important; }
+  .heap .hb, .heap .spark, .langs-list { animation: none !important; }
   .art, .seg button { transition: none; }
   .slot:hover .art, figure:hover .art { transform: none; }
 }
@@ -483,11 +533,10 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
   .apptabs a { font-size: 14px; }
   .bar-tools { gap: 6px; }
   .bar-tools :is(.ghost, .primary) { padding: 0 11px; font-size: 14px; }
-  .bar-tools .lang-link { padding: 0 8px; }
 }
 @media (max-width: 860px) {
   .bar-tools { margin-left: 0; }
-  .bar { position: static; }
+  .bar { position: relative; }   /* (it goes with the page; its list of languages is over what's below it) */
 }
 /* On a phone, GitHub and Download sit beside the logo, the tabs on their own rows under them: a row less before the
    page begins (it took four: the logo, two of tabs, then the buttons) */
@@ -495,12 +544,19 @@ h2.count { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: .005em; }
   .bar-tools { order: 2; margin-left: auto; }
   .apptabs { order: 3; flex-basis: 100%; }
 }
-@media (max-width: 380px) {   /* a small phone: the logo and both buttons still on one row, the tabs on two */
-  .bar { padding: 12px 14px; gap: 10px 12px; }
+@media (max-width: 480px) {   /* a phone: the star without its words, so the logo and the three buttons are on one row */
+  .bar-tools .ghost.star-us { font-size: 0; gap: 0; padding: 0 11px; }
+  .bar-tools { position: relative; }
+  .langs { position: static; }
+  .langs-list { left: auto; right: 0; transform-origin: 40% 0; }   /* (by the window's edge, so it's whole) */
+}
+@media (max-width: 380px) {   /* a small phone: the same, a little tighter */
+  .bar { padding: 12px 14px; gap: 10px; }
+  .bar-tools { gap: 6px; }
   .button { height: auto; min-height: 44px; white-space: normal; }   /* (Portuguese words are longer) */
   .seg button { padding: 0 9px; }
   .brand svg { height: 28px; }
-  .bar-tools .ghost, .bar-tools .primary { padding-left: 11px; padding-right: 11px; font-size: 14px; }
+  .bar-tools .primary { padding: 0 11px; font-size: 14px; }
   .apptabs a { padding: 6px 8px; font-size: 14px; }
 }
 @media (max-width: 760px) {

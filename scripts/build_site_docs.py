@@ -511,18 +511,17 @@ def also(pages: Pages, name: str) -> dict[str, str]:
 
 
 def bar_and_footer(lang: str, page: str, up: str, have: dict[str, set[str]]) -> tuple[str, str]:
-    """The site's bar and footer for a docs page, with the link to it in Portuguese (the docs' first page there, for a
-    page it hasn't got); in Portuguese, themselves too."""
+    """The site's bar and footer for a docs page, with the links to it in the docs' other languages (the docs' first page
+    there, for a page one hasn't got); in Portuguese, themselves too."""
     tab = COMPARE if page == "Hoard-and-Other-Tools" else "docs/"   # (the comparison has a tab of its own)
+    langs = {code: f"docs/{FOLDER[code]}" + (page_file(page) if page in there and page != "Home" else "") for code, there in have.items()}
     if lang in site_translations.LANGS:
         folder, said = f"docs/{FOLDER[lang]}", site_translations.words(lang)
-        here = "docs/" + ("" if page == "Home" else page_file(page))
-        return tuple(site_translations.chrome(part, lang, here, folder, said) for part in (header(tab), footer()))
+        return tuple(site_translations.chrome(part, lang, langs, folder, said) for part in (header(tab), footer()))
     [other] = site_translations.LANGS
     if other not in have:   # (a trial build, of a wiki without it)
         return header(tab, up=up), footer(up=up)
-    there = f"docs/{FOLDER[other]}" + (page_file(page) if page in have[other] and page != "Home" else "")
-    return header(tab, up=up, there=there), footer(up=up, there=there)
+    return header(tab, up=up, langs=langs, here=lang), footer(up=up, there=langs[other])
 
 
 def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos: Path | None = None) -> list[str]:

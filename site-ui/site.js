@@ -11,13 +11,15 @@
 //   in Japanese, and so on),
 // - a screenshot, clicked (or chosen with the keyboard), opens bigger, with the others a key away (Lightbox.svelte),
 // - and there are a few things to find, as in the app (Confetti.svelte, and the notes Toast.svelte shows).
-import { mount, unmount } from "svelte";
+import { mount } from "svelte";
+import "./mascots.js";
 import Toast from "./Toast.svelte";
 import { toast } from "./toast.svelte.js";
 import Latest from "./Latest.svelte";
 import DocSearch from "./DocSearch.svelte";
 import Lightbox from "./Lightbox.svelte";
-import Confetti from "./Confetti.svelte";
+import { confetti } from "./confetti.js";
+import { feel } from "./mind.svelte.js";
 import { UP, tr } from "./say.js";
 
 document.documentElement.classList.add("js");
@@ -157,13 +159,6 @@ if (search && results) {
 }
 
 // ---------- a few things to find, as in the app. Each stays still when motion is reduced.
-const motionOk = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
-// The heap's boxes, falling over the page for a moment (issue #279).
-function confetti() {
-  if (!motionOk()) return;
-  const fall = mount(Confetti, { target: document.body });
-  setTimeout(() => unmount(fall), 4000);
-}
 // up, up, down, down, left, right, left, right, B, A
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 let konami = 0;
@@ -171,7 +166,7 @@ document.addEventListener("keydown", e => {
   if (e.target.closest && e.target.closest("input, textarea, select, [role=radio]")) { konami = 0; return; }
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   konami = k === KONAMI[konami] ? konami + 1 : k === KONAMI[0] ? 1 : 0;
-  if (konami === KONAMI.length) { konami = 0; confetti(); toast("Every store at once. A fine hoard."); }
+  if (konami === KONAMI.length) { konami = 0; confetti(); feel({ pose: "success", face: "stars" }, 4000); toast("Every store at once. A fine hoard."); }
 });
 
 // The screenshots open bigger, in the lightbox.
@@ -192,6 +187,7 @@ if (brand) {
     pokes = [];
     clearTimeout(tumbled);   // (the heap topples one box at a time and builds itself back up: issue #279)
     brand.classList.remove("tumble"); void brand.offsetWidth; brand.classList.add("tumble");
+    feel({ pose: "problems" }, 3000, { pose: "success" }, 1600);   // (the mascot sees it)
     tumbled = setTimeout(() => brand.classList.remove("tumble"), 3600);
     toast("Careful: everything in here is somebody's treasure.");
   });

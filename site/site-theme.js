@@ -108,3 +108,23 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", offer); else offer();
 })();
+
+// The bar's list of languages (<details class="langs">, which opens without this): it closes when you go elsewhere on the page
+// or press Escape, and a page opens in the other language with what's after the "#" too: a shared set's or theme's link
+// shows it there.
+(function () {
+  "use strict";
+  // Close it, unless this is in it.
+  const elsewhere = e => { for (const list of document.querySelectorAll(".langs[open]")) if (!list.contains(e.target)) list.open = false; };
+  // The link to a language, as it's about to be opened (or copied).
+  const along = e => { const link = e.target.closest && e.target.closest("a.lang-link"); if (link) link.hash = location.hash; };
+  document.addEventListener("pointerdown", elsewhere);
+  for (const kind of ["pointerdown", "focusin"]) document.addEventListener(kind, along);
+  document.addEventListener("focusin", elsewhere);
+  document.addEventListener("keydown", e => {
+    const list = e.key === "Escape" && document.querySelector(".langs[open]");
+    if (!list) return;
+    list.open = false;
+    list.querySelector("summary").focus();
+  });
+})();
