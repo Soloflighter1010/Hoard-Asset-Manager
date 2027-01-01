@@ -71,6 +71,8 @@ window Hoard drives, as before 2.11 (without Google sign-in).
 copy of it is left anywhere, and tells you what it did. That store's items leave your library too, so the next
 person to sign in on this computer never sees what you bought. Your downloaded files stay where they are.
 
+![What Hoard asks before it signs you out of a store](https://hoard.furryup.link/img/docs/signing-out-en.webp)
+
 **Sign out of every store** does the same for all of them.
 
 Hoard asks before it signs you out, and says how many products will leave your library list. Signing out of one
@@ -82,6 +84,13 @@ To read a store with a different browser, choose **Sign in again** on its row. Y
 and your library list stays as it is.
 
 ## Booth
+
+![Booth's row in the Stores window](https://hoard.furryup.link/img/docs/store-booth-en.webp)
+
+1. **Refresh** reads all of your library.
+2. **Quick refresh** only looks for what's new.
+3. **Download** gets what you haven't downloaded yet.
+4. **Sign out** of Booth.
 
 - Hoard reads your library, your gifts and your free downloads. Gifts and free downloads can be switched off
   in [Settings](Settings).
@@ -96,6 +105,12 @@ and your library list stays as it is.
 - Booth signs you in through pixiv.
 
 ## Gumroad
+
+![Gumroad's row in the Stores window, before you sign in](https://hoard.furryup.link/img/docs/store-gumroad-en.webp)
+
+1. **Sign in** first, once.
+2. Then **Refresh** reads your library.
+3. **Download** gets what you haven't downloaded yet.
 
 - Hoard reads your library, including purchases you archived on Gumroad. Those start in your **Archive** (see
   [Your library](Library#archive-removed-and-hidden)); leave them out altogether in [Settings](Settings).
@@ -117,6 +132,11 @@ Jinxxy. So Hoard doesn't sign in to it, read your inventory, gifts or wishlists,
 download or check files there, from the app, the command line or the routine check. Hoard's saved Jinxxy sign-in is
 deleted on your computer when 5.2.1 first starts. Jinxxy itself isn't told, so sign out on its website if you want
 that session ended too.
+
+![Jinxxy's row in the Stores window](https://hoard.furryup.link/img/docs/store-jinxxy-en.webp)
+
+1. Jinxxy's own site, in your usual browser: that's where you download from it now.
+2. Bring a Jinxxy list back from a backup.
 
 What you have from Jinxxy stays, as it was: its products in your library, their downloaded files, your tags, sets,
 projects and the pictures Hoard saved. In **Stores**, Jinxxy's row says **Managed by hand**, with **Open Jinxxy** to go
@@ -143,6 +163,12 @@ version the same way when a creator tells you there is one.
 Hoard **lists** what you bought on Payhip, and doesn't download it: Payhip's check for automated browsers made
 downloading unreliable. Open a product in your library and choose **Open on Payhip** to get its files from
 Payhip. (Files earlier versions of Hoard downloaded from Payhip stay where they are, in [Downloads](Downloads).)
+
+![Payhip's row in the Stores window](https://hoard.furryup.link/img/docs/store-payhip-en.webp)
+
+1. **Sign in**, to have Hoard read your shops itself.
+2. **Refresh** reads them again.
+3. Or **Import pages** you saved in your own browser.
 
 Payhip has no single library: your purchases live in each shop you bought from, on that shop's own library page
 (`<shop>/b-account`), and a page shows 15 products at a time. There are two ways to read them:
@@ -186,6 +212,11 @@ also offered in **Stores**: choose **Review** to add them all. Then refresh Payh
 
 ## itch.io
 
+![Where itch.io's API key goes](https://hoard.furryup.link/img/docs/store-itch-en.webp)
+
+1. Paste the key here.
+2. **Save key**. Hoard tries it, then reads your library.
+
 - If you set Hoard up before 2.5.0, turn itch.io on in [Settings](Settings) first: Hoard keeps the
   stores you chose, so it starts switched off.
 - **itch.io signs in with an API key,** not your password: its website doesn't let automated browsers sign in
@@ -223,6 +254,12 @@ Instead of signing in, or when a store blocks the automatic refresh:
 Hoard reads them all together and shows what came of each page: how many items it found, and why a page
 couldn't be read (a page from somewhere else, say), without that stopping the rest. Importing adds to what's
 there, so importing a page again, or the pages in any order, is fine.
+
+![Importing saved pages, at the bottom of the Stores window](https://hoard.furryup.link/img/docs/saved-pages-en.webp)
+
+1. **Import pages**: choose the files you saved.
+2. **Import a folder** with all of them in it.
+3. A button for your own browser that saves a shop's pages in one go.
 
 Imported pages are read with scripts switched off and nothing allowed to load, so a saved page can't do
 anything on your computer. A Payhip shop named inside an imported page is only added to your shops after you

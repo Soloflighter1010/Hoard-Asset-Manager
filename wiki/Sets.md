@@ -68,6 +68,12 @@ Hoard for Unity's **Sets** pill lists your sets, and **Import set** imports the 
 
 ## Making a set
 
+![Adding products to a set](https://hoard.furryup.link/img/docs/set-add-products-en.webp)
+
+1. Find a product by name.
+2. Tick the ones you want.
+3. **Add** puts them in the set.
+
 - **New set**, in the Sets tab, then add products to it.
 - **Add products...**, in an open set (6.0): everything you own that isn't in it yet, with a box to find it by name or
   creator. Tick what you want, then **Add**.
@@ -116,6 +122,12 @@ informational; listing a dependency does not install it in a project.
 most 640 pixels across. Hoard keeps it in `set-pictures` in its app-data folder; it isn't shared with the set (a
 link holds no pictures) or kept in backups. **Take the picture off** goes back to its products' pictures. Your own
 packages can have a picture of your choosing too: see [Your own packages](Your-Own-Packages#its-picture).
+
+![A set, with its note and photos open](https://hoard.furryup.link/img/docs/set-note-photos-en.webp)
+
+1. **Choose a picture...** for its tile.
+2. **Add a photo link...** to a photo you've put online.
+3. **Save** the note and the photos.
 
 ## Photos
 
@@ -239,6 +251,10 @@ out, with your time zone.
 
 ### Short links
 
+![Sharing a set as a short link](https://hoard.furryup.link/img/docs/set-share-en.webp)
+
+1. **Make a short link**, then send it to anyone.
+
 - **What's uploaded:** a locked copy of the set, kept on Hoard's share server (`hoard-share.furryup.link`) for 14
   days. Hoard locks it on your computer first (AES-GCM, with a new random key), and the key is only in the link,
   after the `#`, which a browser never sends anywhere. So the share server can't read the set, and neither can
@@ -326,6 +342,12 @@ The Sets tab has your **Wishlists** too, below your sets: what you'd like from e
 product costs. A wishlist is a set (you can share it, give it a picture, a note and photos), and the products
 already in your library show as yours.
 
+![Two wishlists in the Sets tab](https://hoard.furryup.link/img/docs/wishlists-en.webp)
+
+1. **Read my wishlists...** from the stores you're signed in to.
+2. Or import wishlist pages you saved.
+3. One of them. Press it to open it.
+
 - **Read my wishlists...** reads them from the stores you choose (only those you're signed in to are offered; sign
   in to the others in **Stores** first), each in its own signed-in window, as a refresh reads your library: Booth's loved items (all of them as one wishlist, and each list of them you made as one more),
   each of your Gumroad wishlists, and the wishlists in each Payhip shop you've added. (Hoard no longer
@@ -366,6 +388,11 @@ already in your library show as yours.
 
 ### Adding to a wishlist
 
+![Adding products to a wishlist by their links](https://hoard.furryup.link/img/docs/wishlist-add-links-en.webp)
+
+1. Paste their links, one per line.
+2. **Add them**. Hoard reads each one's page.
+
 - **Add products by link...**, in an open wishlist (on wishlists only, as a set is made from
   what's in your library): paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, up to
   400 (6.0). A card says how far it's got, with **Stop**. Hoard reads each one's page as anyone sees it (no sign-in is
@@ -393,6 +420,11 @@ An open wishlist shows its products in two groups: **Not yours yet**, with what 
 search, filter or price range narrows them), and **Yours already**. Click a group's heading to fold it away; it stays folded next time. They're in the order
 **Sort** says: **Name**, **Creator** (those with none last) or **Store**; **Recently added** keeps the wishlist's own
 order, as the store lists it.
+
+![An open wishlist, with what isn't yours yet and what is](https://hoard.furryup.link/img/docs/wishlist-en.webp)
+
+1. **Add products by link...** to put more in it.
+2. A price that has gone down since Hoard last looked.
 
 The filters on the left are the wishlist's own (before, its tags were above it):
 

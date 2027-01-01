@@ -1,4 +1,4 @@
-<!-- Translated from Your-Own-Packages (English d1484161678f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Your-Own-Packages (English f0eaa66f72ce). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Your-Own-Packages">English</a> · <a href="自分のパッケージ">日本語</a> · <a href="내-패키지">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O Hoard guarda o que você faz ao lado do que você compra. Pacotes que você monta para levar texturas e materiais de um projeto a outro,
@@ -58,6 +58,11 @@ oferece isso quando encontra mais de um.
 Arraste arquivos do Explorador de Arquivos, do Finder ou do seu gerenciador de arquivos para a janela do Hoard, na Biblioteca ou em Downloads. O `.zip` de um produto ou um
 `.unitypackage` funciona, e qualquer outro arquivo seu também. O Hoard pergunta antes de adicionar:
 
+![Dois arquivos soltos na janela do Hoard](https://hoard.furryup.link/img/docs/local-dropped-pt-BR.webp)
+
+1. Mude o nome, se quiser.
+2. **Adicionar ao Local**.
+
 - Cada arquivo vira um produto próprio, com o nome do arquivo. Mude o nome se quiser, e cole a página dele em uma loja (Booth, Gumroad, Payhip ou itch.io; uma página do Jinxxy pode
   ficar guardada como link, mas o Hoard não consegue lê-la), se ele tiver uma: **Preencher pela página dele** pode então trazer a imagem e as tags do criador.
 - **Feito por** e **Nota** valem para todos. Tire um arquivo da lista com o **×** dele.
@@ -113,6 +118,10 @@ desinstalado, as opções dele se retiram sozinhas na próxima vez que você esc
 
 ### Fazer um pacote do Unity
 
+![Fazer um pacote do Unity, nos detalhes de um item do Local](https://hoard.furryup.link/img/docs/local-package-pt-BR.webp)
+
+1. **Fazer um pacote do Unity**. É uma tarefa, e o pacote fica pronto quando ela termina.
+
 **Fazer um pacote do Unity**, nos detalhes de um item do Local, faz um `.unitypackage` dele sem abrir o Unity, em **Unity packages**, na sua pasta de cópias editáveis, e o mostra na pasta. Os arquivos vão para `Assets/<its name>/`. Um
 arquivo com o próprio `.meta` ao lado (copiado de um projeto do Unity) o mantém, então o que se refere a ele ainda o encontra; um sem ele recebe um ID novo, e o Unity dá a ele as configurações de importação de sempre. O Hoard diz quais
 receberam um ID novo, e o que deixou de fora (arquivos ocultos, os que terminam em `~` e arquivos `.meta` soltos). Nada é escrito na pasta do próprio item. Mais em
@@ -131,6 +140,10 @@ pasta de novo depois só adiciona as pastas novas: as que já estão no Local s�
 Está vindo do [KonoAsset](https://github.com/siloneco/KonoAsset)? Escolha **Trazer do KonoAsset...** em Configurações, em Trazer de outra ferramenta (ou, na primeira vez, no último passo do assistente de configuração), e escolha a pasta de dados do
 KonoAsset: a que tem `metadata`, `data` e `images` dentro (as configurações do KonoAsset dizem onde ela fica). O KonoAsset não precisa estar aberto, nem instalado. Antes de qualquer mudança, o Hoard diz o que vai acontecer; depois, **Trazer** ou **Cancelar**.
 
+![Onde a biblioteca do KonoAsset entra, em Configurações](https://hoard.furryup.link/img/docs/bring-in-konoasset-pt-BR.webp)
+
+1. **Trazer do KonoAsset...**
+
 - Um asset cujo item do BOOTH está na sua biblioteca do Hoard é ligado àquele produto. O resto vira produtos do Local, listados onde estão: os arquivos ficam na pasta `data` do KonoAsset, e a imagem do KonoAsset é a escolhida para cada um.
 - As tags dele viram suas tags, e também a categoria e os avatares em que uma peça serve. Um avatar é marcado como avatar, e um objeto de mundo como mundo, a não ser que você já tenha dito o que ele é.
 - O memo dele vira a nota do produto (veja [Sua biblioteca](Sua-biblioteca#os-detalhes-de-um-item)), com o que ele precisa listado depois ("Needs: ..."), e a página do BOOTH de um produto do Local. Uma nota que você já escreveu fica.
@@ -142,6 +155,10 @@ O Hoard só lê a pasta do KonoAsset: nada nela é escrito, movido ou apagado. E
 
 Está vindo do [BB's Library Manager](https://github.com/BunBnnuy/BBLM)? Escolha **Trazer do BB's Library Manager...** em Configurações, em Trazer de outra ferramenta, e escolha a pasta raiz dele: a que tem uma pasta para cada produto dentro, cada uma com o `meta.json`
 dela (as configurações dele dizem onde fica). Ele não precisa estar aberto, nem instalado. Antes de qualquer mudança, o Hoard diz o que vai acontecer; depois, **Trazer** ou **Cancelar**.
+
+![Onde a biblioteca do BB's Library Manager entra, em Configurações](https://hoard.furryup.link/img/docs/bring-in-bblm-pt-BR.webp)
+
+1. **Trazer do BB's Library Manager...**
 
 - Um produto cujo item do BOOTH está na sua biblioteca do Hoard é ligado àquele produto, e um cuja pasta já está no Local (adicionada com **Adicionar os seus**, por exemplo), a esse. O resto vira produtos do Local, listados onde estão: os arquivos ficam na pasta dele, o
   `thumbnail.png` é a imagem escolhida para cada um, e a página de que cada um veio é a página dele em uma loja (veja [Como mudar um item](#como-mudar-um-item)). O `meta.json` e a imagem do próprio BB's Library Manager não ficam entre os arquivos. Um com o nome de um produto do Local recebe
@@ -160,12 +177,30 @@ item listado onde está, **Usar uma das imagens dele**) volta a uma das dele. Um
 
 ## Como mudar um item
 
+![Os botões nos detalhes de um item do Local](https://hoard.furryup.link/img/docs/local-details-pt-BR.webp)
+
+1. **Editar...** o nome, a nota e a página.
+2. **Escolher uma imagem...** para o cartão.
+3. **Fazer um pacote do Unity** com ele.
+4. **Remover do Local**.
+
 **Editar...**, nos detalhes de um item, muda o nome, quem fez, a nota e a página dele em uma loja: a página de um produto no Booth, no Gumroad, no Jinxxy, no Payhip ou no itch.io, como um item gratuito do BOOTH que você mesmo baixou. Quando você o renomeia, as tags, a nota, as suas escolhas para ele
 (oculto, 18+) e os lugares dele nos seus conjuntos vão junto. Os arquivos e a pasta dele não são tocados. Os detalhes dele então abrem aquela página (**Abrir no Booth**, ou na loja dele). Cada item do Local tem um nome só dele: um que outro item já tem é recusado.
+
+![Editar algo no Local](https://hoard.furryup.link/img/docs/local-edit-pt-BR.webp)
+
+1. O nome.
+2. A nota, só para você.
+3. A página dele numa loja, se tiver.
 
 Com uma página, **Preencher pela página dele** a lê, como qualquer pessoa pode vê-la, e preenche o nome, quem fez, as tags que o criador deu (como sugestões) e a imagem. Um produto que a loja marca para adultos é marcado como 18+. O Hoard pergunta se deve fazer isso assim que você dá uma página a um item.
 
 ## Pastas
+
+![Pastas no Local](https://hoard.furryup.link/img/docs/local-folders-pt-BR.webp)
+
+1. Clique numa pasta para abrir.
+2. O que não está em pastas vem depois delas.
 
 Guarde as suas próprias coisas juntas em pastas, como Projetos guarda os projetos. Escolha alguns no Local (clique com Ctrl, ou **Selecionar**), clique com o botão direito em um e, em **Pasta**, escolha **Nova pasta...**, ou **Mover para** uma pasta que você tem. Você também pode arrastá-los para uma pasta. As pastas do Local
 aparecem no alto dos filtros dele, cada uma com quantos tem, com **Tudo no Local** e **Fora de pastas**. Escolha uma para ver só o que está nela. Enquanto o Local inteiro aparece, sem busca nem filtro, cada pasta também é um quadro no começo da lista, como em Projetos, com as imagens dos primeiros produtos encaixadas nela: o que está em uma

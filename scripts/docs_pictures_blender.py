@@ -34,7 +34,7 @@ from tests.blender import sample_library, sample_lighting, sample_prefabs  # noq
 from tests.blender.sample_prefabs import DESCRIPTOR, cube, does, fury, here, ref, rgba, stand_in, text, thing, used, ways  # noqa: E402
 
 SIZE = (1600, 1640)   # of Blender's window
-AVATAR, ROOM, PROJECT = "Hoard Mascot", "Cosy Room", "My Avatar"
+AVATAR, ROOM, TAIL, PROJECT = "Hoard Mascot", "Cosy Room", "Fluffy Tail", "My Avatar"
 COLOURS = {"Rim": (.13, .11, .094), "Limb": (.957, .93, .89), "Berry": (.8, .23, .47), "Mint": (.3, .94, .78), "Wire": (.16, .15, .17),
            "Wood": (.68, .52, .38), "Plaster": (.81, .77, .74), "Crate": (.87, .65, .27), "Teal": (.25, .67, .64), "Shade": (1, .92, .74)}
 WORN = {"Party hat": ("Clothes/Party hat", 1), "Glasses": ("Clothes/Glasses", 1), "Bow": ("Clothes/Bow", 0)}   # {a mesh: (its toggle, is it on at first)}
@@ -67,7 +67,7 @@ def effects(hand: int) -> list:
 def package(made: Path, face: Path, sparkle: Path) -> tuple[dict, dict]:
     """The mascot's Unity package, as sample_library.package() takes one: the avatar's prefab, the room's scene with its light, and what they're made of."""
     from hoard import fbxparts
-    names = [f"{n}.mat" for n in ("Gold", "Sparkle", *COLOURS)] + ["avatar.fbx", "room.fbx", "face.png", "star.png", f"{AVATAR}.prefab", f"{ROOM}.unity", "LightingData.asset", "Room light.hdr"]
+    names = [f"{n}.mat" for n in ("Gold", "Sparkle", *COLOURS)] + ["avatar.fbx", "room.fbx", "tail.fbx", "room.blend", f"{TAIL}.prefab", "face.png", "star.png", f"{AVATAR}.prefab", f"{ROOM}.unity", "LightingData.asset", "Room light.hdr"]
     sample_prefabs.GUID.update({n: f"{k:032x}" for k, n in enumerate(names, 0xD0C500)})
     guid = {n: sample_prefabs.GUID[n] for n in names}
     model, of = (made / "avatar.fbx").read_bytes(), {}
@@ -92,6 +92,8 @@ def package(made: Path, face: Path, sparkle: Path) -> tuple[dict, dict]:
     files = {
         f"{AVATAR}.prefab": (f"{at}/{AVATAR}.prefab", prefab), f"{ROOM}.unity": (f"{at}/{ROOM}.unity", scene),
         "avatar.fbx": (f"{at}/Models/{AVATAR}.fbx", model), "room.fbx": (f"{at}/Models/{ROOM}.fbx", (made / "room.fbx").read_bytes()),
+        "tail.fbx": (f"{at}/Models/{TAIL}.fbx", (made / "tail.fbx").read_bytes()), "room.blend": (f"{at}/Models/{ROOM}.blend", (made / "room.blend").read_bytes()),
+        f"{TAIL}.prefab": (f"{at}/{TAIL}.prefab", text(used(1 << 52, "tail.fbx"))),
         "face.png": (f"{at}/Textures/Mascot.png", face.read_bytes()), "star.png": (f"{at}/Textures/Sparkle.png", sparkle.read_bytes()),
         "LightingData.asset": (f"{at}/{ROOM}/LightingData.asset", sample_lighting.lighting([guid["Room light.hdr"]], [(n, 1 << 50, 0, (1.0, 1.0, 0.0, 0.0)) for n in lit])),
         "Room light.hdr": (f"{at}/{ROOM}/Lightmap-0_comp_light.hdr", (made / "room.hdr").read_bytes()),
@@ -99,7 +101,7 @@ def package(made: Path, face: Path, sparkle: Path) -> tuple[dict, dict]:
         "Sparkle.mat": (f"{at}/Materials/Sparkle.mat", sample_prefabs.material("Sparkle", "star.png", number=200, colours={"_TintColor": (.5, .46, .3, .5)})),
         **{f"{n}.mat": (f"{at}/Materials/{n}.mat", plain(n, None, paint(c))) for n, c in COLOURS.items()}}
     own = {n: f"{n}.mat" for n in ("Gold", *COLOURS)}
-    return {guid[n]: what for n, what in files.items()}, {guid[n]: sample_prefabs.meta(n, own) for n in ("avatar.fbx", "room.fbx")}
+    return {guid[n]: what for n, what in files.items()}, {guid[n]: sample_prefabs.meta(n, own) for n in ("avatar.fbx", "room.fbx", "tail.fbx")}
 
 
 def library(home: Path, pictures: Path, mascot: Path, files: dict, metas: dict) -> None:
@@ -225,7 +227,7 @@ def finish(shots: Path, said: dict, out: Path) -> list[str]:
             of, room = changed(plain, load(one["within"]), where), 24
             a, b, c, d = of if one["dialog"] else (one["tab"][0], of[1] - 3 * room, one["tab"][2], of[3] + room)
         room = 6
-        cut = (max(0, min(a, *(r[0] - room for r in drawn))), max(0, min(b, *(r[1] - room for r in drawn))), min(SIZE[0], max(c, *(r[2] + room for r in drawn))), min(SIZE[1], max(d, *(r[3] + room for r in drawn))))
+        cut = (max(0, min([a, *(r[0] - room for r in drawn)])), max(0, min([b, *(r[1] - room for r in drawn)])), min(SIZE[0], max([c, *(r[2] + room for r in drawn)])), min(SIZE[1], max([d, *(r[3] + room for r in drawn)])))
         shot.crop(tuple(map(int, cut))).save(out / f"blender-{name}.webp", quality=84, method=6)
     return lost
 

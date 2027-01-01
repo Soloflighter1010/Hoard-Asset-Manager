@@ -1,4 +1,4 @@
-<!-- Translated from Installing-Hoard (English 7a7c2e1ae36d). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Installing-Hoard (English 71d51ad8d2b2). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Installing-Hoard">English</a> · <a href="Hoardのインストール">日本語</a> · <b>한국어</b> · <a href="Como-instalar-o-Hoard">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 Hoard는 Windows, macOS, Linux(AppImage, .deb, Flatpak)용 앱이에요. 세 가지 모두에서 소스로 실행할 수도 있어요.
@@ -128,6 +128,11 @@ Hoard 5.1이나, beta 6보다 앞선 5.2.0 베타를 쓰는 분만을 위한 설
 2. 내 컴퓨터용 새 Hoard를 [최신 릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)에서 내려받아, 위의 방법으로 설치하세요.
 
 라이브러리, 설정, 로그인, 다운로드는 그대로 남아요. 제거하면 프로그램만 지워지고, 새 Hoard도 옛 Hoard처럼 그것들을 찾아요.
+
+![Hoard 위쪽에 나오는, 새 Hoard로 옮기라는 안내](https://hoard.furryup.link/img/docs/moving-note-ko.webp)
+
+1. **방법**을 누르면 이 페이지가 열려요.
+2. **알겠어요**를 누르면 안내가 사라져요.
 
 ## Hoard 1.x에서 옮겨 오기
 

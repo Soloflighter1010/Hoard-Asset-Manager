@@ -4,6 +4,8 @@ Jinxxy: your downloads from it stay, and you add new ones by hand (see [Jinxxy](
 
 ## Downloading
 
+![What Hoard says before a sync: which stores it reads, and that it then downloads anything new](https://hoard.furryup.link/img/docs/downloads-sync-en.webp)
+
 - **Sync** (top right in the Library) reads what you own from each store you use, then downloads anything new,
   as one job. It says what it does, and on which stores, and starts when you choose **Start**.
 - **The routine check** (in **Settings**: off unless you choose every 6 or 12 hours, once a day, once a week or
@@ -43,6 +45,11 @@ yours.
 
 ### Which files to save
 
+![Hoard asking which files of a product to save](https://hoard.furryup.link/img/docs/downloads-which-files-en.webp)
+
+1. Untick what you don't want.
+2. Download the ones that are ticked.
+
 Before one product downloads (**Download** in its details, **Update** in Downloads), Hoard asks **What files do
 you want to save?**. It says what the product contains, such as "2 Unity packages, 1 Substance Painter
 project, and 3 compressed files", then:
@@ -74,6 +81,12 @@ details list it under **Left out**, with the others you left out, each with **Do
 
 Hoard does one big job at a time, but you don't have to wait for it: start a sync, a download, a refresh or a sign-in
 while something is running, and it's **queued**, and starts when its turn comes. The same job isn't queued twice.
+
+![The Tasks window: one running, one waiting, and the ones that have finished](https://hoard.furryup.link/img/docs/downloads-tasks-en.webp)
+
+1. **Stop** the one that's running. What it has done so far is kept.
+2. Take one that's waiting off the queue.
+3. **Progress**: what it's doing, line by line.
 
 **Tasks** (next to Library and Downloads) shows what's running, with its progress, what's waiting, and what
 finished, newest first, each with how it went (**Done**, **Partly done** when a store couldn't be read or a file
@@ -131,6 +144,8 @@ turn, asks what to do:
   and Hoard closes as soon as it has.
 - **Minimize, and keep working** (in Hoard's own window): the window goes to the taskbar and Hoard carries on.
 - **Close now:** Hoard closes at once, ending any store browser it has open. Use it if stopping takes too long.
+
+![What Hoard asks when you close it while it's working](https://hoard.furryup.link/img/docs/downloads-closing-en.webp)
 
 ### While it works
 
@@ -204,6 +219,11 @@ one library: Downloads, Hoard for Unity, the routine checks and syncing cover ev
   Hoard's own folder or **Hoard Edits**.
 
 ## Updates from creators
+
+![Asset updates, in Downloads](https://hoard.furryup.link/img/docs/downloads-updates-en.webp)
+
+1. **Asset updates** shows only what has newer files on its store.
+2. **Check for updates** looks again.
 
 A file counts as **updated** when the store offers a new version of it: a different size or file link on
 Gumroad or Booth, or a new name or size shown for the same file on itch.io. Updated files are downloaded again and listed as updated in the summary. (When the new version has
@@ -315,6 +335,11 @@ To see it in 3D, [Hoard for Blender](Hoard-for-Blender-Guide#prefabs) imports it
 
 ### Code in it
 
+![A package with code in it, in Look inside](https://hoard.furryup.link/img/docs/look-inside-code-en.webp)
+
+1. **Only code** shows just those files.
+2. What a file is: **Editor** code runs in Unity itself.
+
 Unity compiles and loads a package's scripts (`.cs`, and old
 `.js`) and its DLLs and other plugins (`.dll`, `.so`, `.dylib`, `.bundle`) as soon as they're imported, so Look
 inside says what code a package holds, above its files: how many of each, how many run in the editor (in an
@@ -329,6 +354,11 @@ anywhere to be checked. Most code is what a product needs (lilToon's, Modular Av
 there before importing, from any creator.
 
 ### Taking files out
+
+![Two files ticked in Look inside, ready to be taken out](https://hoard.furryup.link/img/docs/look-inside-extract-en.webp)
+
+1. Tick the files or folders you want.
+2. Take out the ones you ticked.
 
 **Extract** (in **Look inside**) takes files out. Tick the files and folders you want (a folder brings
 everything in it, and searching lets you tick what it finds), then **Extract the N chosen files**, or **Extract
@@ -348,6 +378,8 @@ outside the folder are left out, and Hoard says which and why; the rest still co
 
 ## What it needs
 
+![What it needs, in a product's details: lilToon, Modular Avatar, the VRChat SDK and the avatar it's for, each with a way to get it](https://hoard.furryup.link/img/docs/what-it-needs-en.webp)
+
 **What it needs** (in a product's details) lists what its packages use that isn't in them: tools such
 as lilToon, Poiyomi Toon (with the version its materials were made with), Modular Avatar, VRCFury, NDMF, Avatar
 Optimizer and the VRChat SDK, each with **Get it** (its own website); and whether it also uses files from other
@@ -364,6 +396,12 @@ that your downloads are as it downloaded them: every file there, the size it was
 since. The first check reads each file in full and keeps its fingerprint (SHA-256) in Hoard's records; later checks read a file again only if its
 size or modified time changed, so they're quick. A file downloaded since the last check isn't read until the
 next one: it was checked as it came in. It also checks the seal on Hoard's own records.
+
+![What the check found: two files that changed, and one that's missing](https://hoard.furryup.link/img/docs/downloads-checking-en.webp)
+
+1. **Download again** gets the store's file back.
+2. **Keep it as it is**, if you changed it yourself.
+3. **Forget it**, if you don't want the missing file any more.
 
 The Downloads sidebar says when it last checked and what it found, with **Check now**. When it found files changed
 or missing, **See what it found** lists them by product, each with what you can do about it:
@@ -385,6 +423,8 @@ editing safely.
 **Disk space** (beside Downloads, Updates and the rest) lists every download biggest first, with how much
 it takes, and how much they take in all. You can sort it another way there too. That sort is Disk space's own: the
 sort you chose for the rest of Downloads stays as it was.
+
+![Disk space at a glance: what takes up the room, what's free on the drive, and what could be freed](https://hoard.furryup.link/img/docs/downloads-disk-space-en.webp)
 
 **At a glance**, above the downloads, counts the same downloads in four ways. Its totals are those of the
 downloads below it.
@@ -443,6 +483,8 @@ made there are lost. To change a texture or anything else, open the product and 
 Hoard copies its files into a folder of their own, in **Hoard Edits** beside your downloads folder (or the folder
 `edits_root` names in `config.json`). The copy is added to **Local**, listed where it is, as
 "<name> (editable copy)", and its details open there; before, Hoard opened the folder. A read-me there says what it is.
+
+![What Hoard says before it makes an editable copy](https://hoard.furryup.link/img/docs/downloads-editable-copy-en.webp)
 
 - Hoard never checks, updates or replaces the copy, and each copy is a new folder (`Rusk (2)` beside an earlier
   one), so your edits stay yours.

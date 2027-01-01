@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 8a57c6ad6d64). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English b320224db2ea). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -86,6 +86,8 @@ O Hoard for Blender lê a sua biblioteca onde o Hoard a guarda: a pasta de downl
 
 Se a sua biblioteca está em outro lugar (em outra unidade, por exemplo, de outro computador), abra as preferências do add-on e escolha **Pasta de downloads do Hoard**: a pasta que tem o `catalog.json`. Deixe vazio para voltar à pasta escolhida no Hoard. Quando o painel não consegue encontrar uma biblioteca, ele mostra **Escolher pasta...** para a mesma coisa.
 
+![Onde fica a sua biblioteca, no alto das preferências do add-on](https://hoard.furryup.link/img/docs/blender-preferences-pt-BR.webp)
+
 **Recarregar**, a seta redonda ao lado da pesquisa, lê a sua biblioteca de novo. Escolha-a depois que o Hoard baixou algo, ou depois de **Sincronizar**.
 
 ### O lacre do Hoard
@@ -153,6 +155,13 @@ Escolha um produto, pelo nome da imagem ou pela linha dele na lista, e **Produto
 
 O Hoard for Blender lê o que há em cada download sem descompactá-lo: um `.zip`, um `.unitypackage`, ou um `.unitypackage` dentro de um `.zip`. O que há em cada arquivo compactado é lembrado, então na próxima vez é na hora, e é lido de novo quando o arquivo muda.
 
+![As imagens de um download, como a aba do Hoard as mostra](https://hoard.furryup.link/img/docs/blender-files-pt-BR.webp)
+
+1. Pesquise pelo nome delas e das pastas.
+2. Mostra tudo nas pastas, ou tudo junto.
+3. Os tipos de arquivo que ele encontrou.
+4. Imagens ou lista, e o tamanho.
+
 Os botões acima dos arquivos são os tipos que ele encontrou, cada um com quantos:
 
 | Botão | O que ele lista |
@@ -215,11 +224,18 @@ As imagens são empacotadas no seu arquivo `.blend`, então ele as tem onde quer
 
 A mascote do Hoard mostra até onde uma importação foi, perto da parte de baixo de cada vista 3D. Ela começa vazia e cinza, ganha a armação osso por osso, e depois as cores, dos pés para cima. Quando tudo entrou, ela abre os olhos, dá um pulo e acena, e vai embora. Ao lado dela ficam o que está entrando, o que o Hoard está fazendo agora, e quanto de tudo já foi feito, da leitura à última textura. A mascote também fica no alto da aba do Hoard, com um **X** para parar a importação. **Esc** também para. Depois que o Blender começou a trazer algo, o **X** espera, e é **Esc** que para.
 
+![O mascote do Hoard sendo montado na parte de baixo da vista 3D, em 64%](https://hoard.furryup.link/img/docs/blender-importing-pt-BR.webp)
+
 Uma importação roda de cada vez: enquanto uma está em andamento, outra espera por ela. Uma importação é desfeita como qualquer outra coisa no Blender, em um passo só.
 
 ## Vários modelos de uma vez
 
 Quando um produto tem mais de um modelo, cada um tem uma caixa para marcar.
+
+![Dois dos três modelos de um download marcados](https://hoard.furryup.link/img/docs/blender-models-pt-BR.webp)
+
+1. Marque na lista os que você quer, ou todos por aqui.
+2. Importa os marcados.
 
 - Marque os que quiser, ou escolha **Marcar tudo** para todos os modelos à vista que o seu Blender pode abrir. **Desmarcar tudo** limpa.
 - Arraste pelas caixas para marcar muitos.
@@ -231,6 +247,10 @@ Cada um entra em uma coleção própria dentro da do produto, com o nome do mode
 ## Arquivos do Blender
 
 Escolha um arquivo `.blend` e **Escolher o que importar...**. Uma janela lista as coleções dele que têm algo, e os objetos que não estão em nenhuma, todos marcados. Desmarque o que não quiser, e **Importar**. Um arquivo com mais de 40 deles mostra os 40 primeiros, e traz também o resto.
+
+![A escolha do que trazer de um arquivo .blend](https://hoard.furryup.link/img/docs/blender-blend-pt-BR.webp)
+
+1. Desmarque o que você não quer.
 
 - **Só vincular** usa o que você escolheu a partir da sua biblioteca, sem copiá-lo para o seu arquivo. Ele não pode ser editado no seu arquivo, e se perde se o Hoard mover ou substituir o download. Só aparece para um arquivo `.blend` que não está dentro de um compactado, porque um arquivo tirado de um é apagado depois.
 - **Scripts não são rodados.** Quando o arquivo tem scripts ou texto, a janela diz quantos. O Hoard for Blender nunca liga **Executar scripts Python automaticamente** (Auto Run Python Scripts).
@@ -246,6 +266,11 @@ Escolha uma imagem:
 ## Materiais do Unity
 
 Escolha um material e **Importar** (as [configurações de importação](#configurações-de-importação) dele são **Com matcaps** e **Com brilho**) para fazer um material do Blender parecido com o do Unity, com as texturas. Ele vai para o objeto que você selecionou, no compartimento de material escolhido dele. Sem nada selecionado, é feito e guardado no seu arquivo.
+
+![Um material de um pacote do Unity, escolhido na aba do Hoard](https://hoard.furryup.link/img/docs/blender-materials-pt-BR.webp)
+
+1. Os materiais do Unity, em **Materiais**.
+2. **Importar** faz um material do Blender com o escolhido e o coloca no objeto selecionado.
 
 Ele lê materiais feitos para o shader Standard do próprio Unity, o Lit do URP, o lilToon e o Poiyomi. O material do Blender é um BSDF Pré-fundamentado (Principled BSDF) com:
 
@@ -279,6 +304,11 @@ Os prefabs de um pacote do Unity são os avatares e as roupas dele como quem os 
 ### O que há nele
 
 **O que há nele**, embaixo de **Importar**, lista as partes de um prefab sem importá-lo: o que está dentro do quê, os materiais de cada parte, e quais começam escondidas. Diz se é um avatar inteiro, quantas partes ele tem, e quantos arquivos ele usa que não estão no download. Com mais de 12 partes, dá para pesquisar nelas, pelo nome de uma parte ou do material dela. Mostra até 60 partes.
+
+![O que há no prefab do mascote, antes de importar](https://hoard.furryup.link/img/docs/blender-inside-pt-BR.webp)
+
+1. O prefab fica em **Avatares**.
+2. **O que há nele** abre a lista das partes, embaixo.
 
 ### As configurações de importação dele
 
@@ -346,12 +376,23 @@ Para ter menos o que carregar, desmarque **Com matcaps**, ou **Com os materiais 
 
 Uma roupa fica nos ossos do próprio avatar, então fazer uma pose com o avatar também mexe as roupas.
 
+![O mascote com uma cauda felpuda](https://hoard.furryup.link/img/docs/blender-outfit-pt-BR.webp)
+
+1. As roupas ficam em **Prefabs**.
+2. **Importar** coloca a escolhida no seu avatar.
+3. Aqui é uma cauda, no quadril do próprio avatar.
+
 - **Em um prefab só:** quando o prefab de um avatar tem as roupas dele dentro, elas vão para os ossos dele quando ele é montado. As configurações do VRCFury e do Modular Avatar dizem em qual osso cada uma fica. Para uma roupa sem nenhum dos dois, os nomes dos ossos dizem, mesmo quando quem a fez colocou algo antes ou depois de cada um ("Hips_Jacket").
 - **O prefab só de uma roupa** vai para o avatar que já está no seu arquivo: o que você selecionou (ou cuja malha você selecionou), ou o único que há. Não importa se você moveu, mudou o tamanho ou fez uma pose com o avatar depois, ou se o trouxe de outro jeito: a roupa é colocada sobre ele por onde estão os ossos que os dois têm. Desmarque **Colocar no avatar** para trazê-la sozinha.
 - **Os ossos que o avatar não tem** (os de uma saia, de uma cauda, dos cordões de uma jaqueta) são adicionados a ele.
 - **Algo sem ossos próprios,** um chapéu ou óculos, vai para o osso a que pertence, como a cabeça.
 - **Chaves de formato que seguem o corpo.** Onde as chaves de formato de uma roupa seguem as do corpo no Unity (o Blendshape Link do VRCFury), elas seguem no Blender: cada uma tem um controlador (driver), então mover a do corpo move a da roupa. Uma chave de formato que o prefab da própria roupa define de outro jeito fica como ele a define, e não segue.
 - **Um personagem inteiro não é colocado em outro.** Algo com olhos que se mexem ou uma boca que fala é alguém, não algo para vestir.
+
+![As configurações de importação de que uma roupa precisa](https://hoard.furryup.link/img/docs/blender-outfit-settings-pt-BR.webp)
+
+1. Os ossos dela viram os do avatar.
+2. Ela vai no avatar selecionado, ou no único do seu arquivo.
 
 Quando não há um avatar em que colocá-la, ou não dá para saber em qual, ela entra sozinha. A mensagem diz **Jacket colocado em Avatar** quando ela foi para um.
 
@@ -465,6 +506,14 @@ Um avatar pode ter centenas de ossos. Depois que ele ganha controles, só eles a
 | **Desligado** | Você gira cada osso do próprio avatar, como sem controles |
 | O controle deslizante | Qualquer ponto entre o IK e o outro, em que 1 é IK. Clique nele com o botão direito para inserir um keyframe |
 
+![O braço esquerdo do mascote em IK, e o direito em FK](https://hoard.furryup.link/img/docs/blender-arms-pt-BR.webp)
+
+1. Em **IK**, o braço segue este anel.
+2. O cotovelo aponta para esta bola.
+3. Em **FK**, você gira cada osso pelo círculo dele.
+4. O quanto um membro segue o anel dele.
+5. **IK** ou **FK**, para cada membro.
+
 - **Ele mantém a pose em que está** quando você passa de um para outro, e também o quanto está torcido.
 - Com a **Inserção de chaves automática** (Auto Keying) do Blender ligada, passar de um para outro também ganha um keyframe: muda naquele quadro, e todos os anteriores ficam como estavam.
 - Em **FK**, um membro gira com o corpo. Selecione o primeiro dos círculos dele e diminua **Girar com o corpo**, e ele continua apontando para onde estava.
@@ -509,6 +558,12 @@ Um avatar com dedos que o Hoard reconhece tem **Mãos** embaixo de **Controles d
 
 Cada pé tem um arco atrás do calcanhar. Selecione-o e aperte **R**, **X**, **X**, e o pé rola, enquanto o anel dele fica onde está:
 
+![O mascote levantando um pé pelo anel](https://hoard.furryup.link/img/docs/blender-feet-pt-BR.webp)
+
+1. O anel do pé, com o arco que rola o pé atrás dele.
+2. O que o pé acompanha.
+3. Quanto da torção do pé a canela leva.
+
 - **Para um lado,** o calcanhar sobe, e os dedos ficam retos no chão. Passando de 45°, o pé continua até ficar nas pontas dos dedos.
 - **Para o outro lado,** os dedos sobem, e o pé se apoia no calcanhar, como no fim de um passo.
 - **O arco na frente dos dedos** dobra todos eles. Quando há mais de um, cada um também tem um osso para girar.
@@ -518,6 +573,13 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 ### O corpo
 
 O quadril, a coluna, o peito, o pescoço e a cabeça do próprio avatar muitas vezes terminam antes um do outro, ou apontam para outro lado: o Unity não usa o lugar onde um osso termina. Os ossos amarelos vão exatamente de junta a junta, com uma linha até cada ombro, perna e cauda, e os do próprio avatar giram com eles.
+
+![O mascote agachado: o quadril desceu, e os pés ficaram onde estavam](https://hoard.furryup.link/img/docs/blender-body-pt-BR.webp)
+
+1. O quadrado no quadril move o corpo todo.
+2. O anel no peito curva as costas.
+3. Se o corpo segue os controles dele.
+4. Em volta do que o quadrado gira o corpo.
 
 - **Gire-os** para girar o corpo.
 - **Mova ou gire o quadrado no quadril**, e tudo vai junto: os pés ficam onde estão, e as mãos também, enquanto estão em IK. O círculo fino do quadril, girado sozinho, só gira o quadril e o que está nele.
@@ -565,6 +627,10 @@ Quando você gira a cabeça, o seu pescoço também gira. Aqui também. Selecion
 ### Caudas
 
 Cada cauda no quadril de um avatar ganha uma bola na ponta.
+
+![A cauda do mascote curvada até a bola na ponta](https://hoard.furryup.link/img/docs/blender-tails-pt-BR.webp)
+
+1. Mova a bola, e a cauda se curva até ela.
 
 - **IK:** mova a bola, e a cauda se curva até ela. A bola vai junto quando você move ou gira o quadril.
 - **FK:** você a gira osso por osso, com ossos que se ligam. **Desligado** deixa você girar os da própria cauda. Ela mantém a pose em que está quando você passa de um para outro, e em IK ela se curva a partir dessa forma: para enrolar uma cauda do seu jeito, gire os ossos dela em FK, escolha IK, e depois mova a bola.
@@ -698,6 +764,10 @@ Desmarque **Com as restrições** para deixar todas de fora.
 - **Como estão definidas.** As chaves de formato de um prefab ficam como o prefab as define, e como as opções dele começam.
 - **Manter as chaves de formato no limite** (ligado no começo). Um arquivo pode dizer que uma chave de formato só está completa em 1000, dez vezes o que o Blender supõe. Com isso ligado, nenhuma passa do que o Unity mostra, e a mensagem diz quantas foram mantidas ali. Desligado, elas vão até onde estão definidas.
 
+![Manter as chaves de formato no limite, entre as configurações de importação](https://hoard.furryup.link/img/docs/blender-shape-settings-pt-BR.webp)
+
+1. Desmarque para deixar que as chaves de formato passem do que o Unity mostra.
+
 Uma chave de formato que você define em um prefab no Unity entra como você a definiu, também nestes casos:
 
 - **Uma roupa ligada ao corpo.** Ela fica como o prefab da roupa a define, e as outras chaves de formato dela ainda seguem as do corpo.
@@ -709,6 +779,8 @@ A mensagem diz quando manteve uma chave de formato como o prefab a define, ou n�
 ## Cenas
 
 Uma cena do Unity (um arquivo `.unity`) é um lugar inteiro: um mundo, um showroom, um cenário de fotos. Escolha **Cenas** na lista de um produto, ou em um dos seus [projetos do Unity](#os-seus-projetos-do-unity), escolha uma, e **Importar**.
+
+![O mascote em uma sala trazida de uma cena do Unity](https://hoard.furryup.link/img/docs/blender-scene-pt-BR.webp)
 
 - **Tudo o que é modelo entra onde a cena o tem:** cada modelo e prefab, e os cubos, esferas e planos do próprio Unity, com os materiais do Unity e as chaves de formato. O que está desligado no Unity, ou é só para o editor, fica no seu arquivo, mas escondido.
 - **Em coleções.** A cena ganha uma coleção dentro da do produto. Cada objeto do nível mais alto dela que tem mais de uma parte ganha uma coleção própria dentro dessa, com o nome que tem no Unity. Um que é uma parte só entra direto na da cena.
@@ -860,6 +932,8 @@ Cada link é o da página pública do produto na loja, nunca uma página sua com
 
 O botão com livros, ao lado de cada produto em **Neste arquivo**, guarda uma cópia do que você importou no **Navegador de Recursos** (Asset Browser) do Blender, em uma biblioteca chamada **Hoard**. De lá, você pode arrastá-la para qualquer arquivo.
 
+![O mascote no navegador de ativos do Blender, na biblioteca chamada Hoard](https://hoard.furryup.link/img/docs/blender-assets-pt-BR.webp)
+
 - Ela tem a imagem e o criador do produto, e é organizada por loja e criador.
 - É uma cópia de como ele está no seu arquivo agora. Guarde de novo para substituí-la.
 - O Blender a adiciona como uma instância só. Para mexer nas partes, use **Objeto › Aplicar › Tornar as Instâncias Reais** (Object › Apply › Make Instances Real), ou escolha não instanciar na caixa que aparece quando você a solta.
@@ -870,6 +944,10 @@ O botão com livros, ao lado de cada produto em **Neste arquivo**, guarda uma c�
 ## Imagens dos seus próprios arquivos
 
 Algo no **Local** muitas vezes não tem imagem. Quando você o importa, o Hoard for Blender faz uma do que você importou: só aquilo, em um fundo liso, com os materiais. Você a vê aqui, no Hoard e no Hoard for Unity.
+
+![Fazer a imagem dele, em Produto escolhido](https://hoard.furryup.link/img/docs/blender-picture-pt-BR.webp)
+
+1. Faz uma imagem do que você importou, aqui e no Hoard.
 
 - Um segundo Blender a desenha em segundo plano, o que leva alguns segundos e não precisa de placa de vídeo. A sua cena, as configurações e o histórico de desfazer não são tocados.
 - **Fazer a imagem dele**, com o produto escolhido, desenha uma nova com o que está no seu arquivo: faça uma pose, ou esconda uma parte, antes. Importe algo dele antes, porque a imagem é feita a partir do seu arquivo.

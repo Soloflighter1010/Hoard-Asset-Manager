@@ -1,4 +1,4 @@
-<!-- Translated from Downloads (English 472acab6c250). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Downloads (English a8f209a5f852). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Downloads">English</a> · <a href="ダウンロード">日本語</a> · <a href="다운로드">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O Hoard guarda cópias locais do que você tem no Booth, no Gumroad e no itch.io, e as mantém atualizadas quando os criadores
@@ -6,6 +6,8 @@ atualizam os arquivos. O Payhip é listado, não baixado: veja [Payhip](#payhip)
 Jinxxy: seus downloads de lá ficam, e você adiciona os novos à mão (veja [Jinxxy](Lojas#jinxxy)).
 
 ## Como baixar
+
+![O que o Hoard diz antes de sincronizar: quais lojas ele lê, e que depois baixa o que houver de novo](https://hoard.furryup.link/img/docs/downloads-sync-pt-BR.webp)
 
 - **Sincronizar** (no alto à direita, na Biblioteca) lê o que você tem em cada loja que usa e depois baixa o que houver de novo, em
   uma tarefa só. Ele diz o que faz, e em quais lojas, e começa quando você escolhe **Começar**.
@@ -39,6 +41,11 @@ ser baixado, com o motivo. Um arquivo que falha é tentado de novo antes (duas v
 
 ### Quais arquivos salvar
 
+![O Hoard perguntando quais arquivos de um produto salvar](https://hoard.furryup.link/img/docs/downloads-which-files-pt-BR.webp)
+
+1. Desmarque o que você não quer.
+2. Baixe os que estão marcados.
+
 Antes de baixar um produto (**Baixar** nos detalhes dele, **Atualizar** em Downloads), o Hoard pergunta **Quais arquivos você quer salvar?**. Ele diz o que o produto contém, como "2 pacotes do Unity, 1 projeto do Substance Painter e 3 arquivos compactados", e depois:
 
 - Os arquivos dele, listados por tipo e todos marcados (abertos desde o começo, para você ver o que pode escolher), para
@@ -64,6 +71,12 @@ novo.
 
 O Hoard faz uma tarefa grande por vez, mas você não precisa esperar por ela: comece uma sincronização, um download, uma recarga ou um login enquanto algo está
 em andamento, e isso entra **na fila** e começa quando chega a vez. A mesma tarefa não entra na fila duas vezes.
+
+![A janela Tarefas: uma em andamento, uma esperando e as que terminaram](https://hoard.furryup.link/img/docs/downloads-tasks-pt-BR.webp)
+
+1. **Parar** a que está em andamento. O que já foi feito fica.
+2. Tire da fila uma que está esperando.
+3. **Progresso**: o que ela está fazendo, linha por linha.
 
 **Tarefas** (ao lado da Biblioteca e dos Downloads) mostra o que está em andamento, com o progresso, o que espera e o que terminou, do mais novo ao mais antigo,
 cada um com o resultado (**Pronto**, **Feito em parte** quando uma loja não pôde ser lida ou um arquivo não pôde ser baixado, **Falhou** ou **Parado**), quanto
@@ -110,6 +123,8 @@ Com isso desligado, fechar a janela do Hoard (ou **Encerrar o Hoard**, em Config
 - **Parar e depois fechar:** o que espera sai da fila, o que está em andamento é parado como em **Parar**, e o Hoard fecha assim que isso acontece.
 - **Minimizar e continuar trabalhando** (na janela do próprio Hoard): a janela vai para a barra de tarefas e o Hoard continua.
 - **Fechar agora:** o Hoard fecha na hora, encerrando qualquer navegador de loja que tenha aberto. Use se parar estiver demorando demais.
+
+![O que o Hoard pergunta quando você o fecha enquanto ele trabalha](https://hoard.furryup.link/img/docs/downloads-closing-pt-BR.webp)
 
 ### Enquanto ele trabalha
 
@@ -175,6 +190,11 @@ por loja, e o Hoard lê todas como uma biblioteca só: Downloads, o Hoard for Un
   Edits**.
 
 ## Atualizações dos criadores
+
+![Atualizações de assets, em Downloads](https://hoard.furryup.link/img/docs/downloads-updates-pt-BR.webp)
+
+1. **Atualizações de assets** mostra só o que tem arquivos mais novos na loja.
+2. **Procurar atualizações** olha de novo.
 
 Um arquivo conta como **atualizado** quando a loja oferece uma versão nova dele: um tamanho ou link de arquivo diferente no Gumroad ou no Booth, ou um nome ou tamanho novo para o
 mesmo arquivo no itch.io. Arquivos atualizados são baixados de novo e listados como atualizados no resumo. (Quando a versão nova tem outro nome, o arquivo antigo também fica na
@@ -273,6 +293,11 @@ do Modular Avatar. Ele também diz o que o prefab usa e que não está no downlo
 
 ### Código nele
 
+![Um pacote com código, em Ver o conteúdo](https://hoard.furryup.link/img/docs/look-inside-code-pt-BR.webp)
+
+1. **Só código** mostra apenas esses arquivos.
+2. O que o arquivo é: código de Editor roda dentro do próprio Unity.
+
 O Unity compila e carrega os scripts de um pacote (`.cs`, e `.js` antigos) e as DLLs e outros plugins (`.dll`, `.so`, `.dylib`, `.bundle`)
 assim que são importados, então Ver o conteúdo diz que código um pacote tem, acima dos arquivos: quantos de cada, quantos rodam no editor (em uma pasta `Editor`, em uma definição de assembly só
 do editor, ou um plugin cujas configurações de importação o carregam ali), quais são de uma ferramenta que o Hoard conhece pelos GUIDs (lilToon, Poiyomi Toon, Modular Avatar, VRCFury, NDMF,
@@ -283,6 +308,11 @@ pacote é seguro, e não envia nada a lugar nenhum para ser conferido. A maior p
 importar, de qualquer criador.
 
 ### Como tirar arquivos
+
+![Dois arquivos marcados em Ver o conteúdo, prontos para sair](https://hoard.furryup.link/img/docs/look-inside-extract-pt-BR.webp)
+
+1. Marque os arquivos ou pastas que você quer.
+2. Tire os que você marcou.
 
 **Extrair** (em **Ver o conteúdo**) tira arquivos de dentro. Marque os arquivos e as pastas que quiser (uma pasta traz tudo o que há nela, e buscar deixa você marcar o que
 encontra), depois **Extrair os N arquivos escolhidos**, ou **Extrair tudo**. O Hoard os escreve em uma pasta nova com o nome do produto e do pacote, em **Extracted**, na sua pasta de cópias
@@ -296,6 +326,8 @@ leva para fora da pasta ficam de fora, e o Hoard diz quais e por quê; o resto a
 
 ## Do que ele precisa
 
+![Do que precisa, nos detalhes de um produto: lilToon, Modular Avatar, o VRChat SDK e o avatar para o qual foi feito, cada um com um jeito de conseguir](https://hoard.furryup.link/img/docs/what-it-needs-pt-BR.webp)
+
 **Do que precisa** (nos detalhes de um produto) lista o que os pacotes dele usam e que não está neles: ferramentas como lilToon, Poiyomi Toon (com a versão em que os materiais foram
 feitos), Modular Avatar, VRCFury, NDMF, Avatar Optimizer e o SDK do VRChat, cada uma com **Pegar** (o próprio site dela); e se ele também usa arquivos de outros produtos (muitas vezes um avatar base ou
 um shader pago). O Hoard descobre isso lendo cada pacote uma vez, em segundo plano, quando nada mais está em andamento, e de novo só quando ele muda: o Unity dá um ID a tudo o que um asset usa, então
@@ -307,6 +339,12 @@ Quando você escolhe **Verificar agora**, e na verificação de rotina se você 
 que tinha ao ser baixado, e sem mudanças desde então. A primeira verificação lê cada arquivo inteiro e guarda a impressão digital dele (SHA-256) nos registros do Hoard; as seguintes só leem um arquivo
 de novo se o tamanho ou a data de modificação mudou, então são rápidas. Um arquivo baixado depois da última verificação só é lido na próxima: ele foi conferido ao chegar. Ela também confere o lacre dos
 registros do próprio Hoard.
+
+![O que a verificação encontrou: dois arquivos mudados e um faltando](https://hoard.furryup.link/img/docs/downloads-checking-pt-BR.webp)
+
+1. **Baixar de novo** traz de volta o arquivo da loja.
+2. **Manter como está**, se foi você que mudou.
+3. **Esquecer**, se você não quer mais o arquivo que falta.
 
 A barra lateral de Downloads diz quando foi a última verificação e o que ela encontrou, com **Verificar agora**. Quando encontra arquivos mudados ou faltando, **Ver o que encontrou** os lista por
 produto, cada um com o que você pode fazer:
@@ -324,6 +362,8 @@ tarefa como uma sincronização, então Tarefas também a lista, com o registro 
 
 **Espaço em disco** (ao lado de Downloads, Atualizações e o resto) lista cada download, do maior ao menor, com quanto ocupa, e quanto todos ocupam juntos. Você também pode ordenar de outro
 jeito ali. Essa ordem é só de Espaço em disco: a que você escolheu para o resto de Downloads fica como estava.
+
+![O espaço em disco num resumo: o que ocupa espaço, o que está livre na unidade e o que dá para liberar](https://hoard.furryup.link/img/docs/downloads-disk-space-pt-BR.webp)
 
 **Resumo**, acima dos downloads, conta os mesmos downloads de quatro jeitos. Os totais dele são os dos downloads abaixo.
 
@@ -366,6 +406,8 @@ Hoard liberá-las.
 O Hoard mantém a pasta de downloads como as lojas a enviaram: uma sincronização substitui um arquivo que foi mudado ali, então edições feitas nela se perdem. Para mudar uma textura ou qualquer outra coisa,
 abra o produto e escolha **Fazer uma cópia editável**. O Hoard copia os arquivos dele para uma pasta própria, em **Hoard Edits**, ao lado da pasta de downloads (ou na pasta que `edits_root` diz no
 `config.json`). A cópia é adicionada ao **Local**, listada onde está, como "<name> (editable copy)", e os detalhes dela se abrem ali; antes, o Hoard abria a pasta. Um leia-me ali diz o que ela é.
+
+![O que o Hoard diz antes de fazer uma cópia editável](https://hoard.furryup.link/img/docs/downloads-editable-copy-pt-BR.webp)
 
 - O Hoard nunca verifica, atualiza ou substitui a cópia, e cada cópia é uma pasta nova (`Rusk (2)` ao lado de uma anterior), então as suas edições continuam suas.
 - Só são copiados arquivos que ainda são iguais ao que o Hoard baixou. Um que foi mudado ou substituído depois fica de fora, e o leia-me o cita, para que um arquivo que outra pessoa mudou não seja passado

@@ -1,4 +1,4 @@
-<!-- Translated from Sets (English 18a38252b5dc). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Sets (English af80a9be51bd). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Sets">English</a> · <a href="セット">日本語</a> · <a href="세트">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Um conjunto junta produtos que você usa juntos: um avatar, as roupas e os cabelos dele, e os shaders e as ferramentas de que eles
@@ -65,6 +65,12 @@ traz, e comprar os que ainda não são seus.
 
 ## Como criar um conjunto
 
+![Adicionar produtos a um conjunto](https://hoard.furryup.link/img/docs/set-add-products-pt-BR.webp)
+
+1. Procure um produto pelo nome.
+2. Marque os que você quer.
+3. **Adicionar** coloca todos no conjunto.
+
 - **Novo conjunto**, na aba Conjuntos, e depois adicione produtos a ele.
 - **Adicionar produtos...**, em um conjunto aberto (6.0): tudo o que você tem e que ainda não está nele, com uma caixa para achar pelo nome ou pelo
   criador. Marque o que quiser e escolha **Adicionar**.
@@ -101,6 +107,12 @@ exportações em JSON. São só uma informação; listar um requisito não o ins
 
 **Escolher uma imagem...**, em um conjunto, usa uma imagem do seu computador no quadro dele: um PNG, JPEG, WebP ou GIF, com no máximo 640 pixels de largura. O Hoard a guarda em `set-pictures`, na pasta de dados dele; ela não é compartilhada com o conjunto (um
 link não leva imagens) nem guardada nos backups. **Tirar a imagem** volta às imagens dos produtos dele. Os seus próprios pacotes também podem ter uma imagem que você escolhe: veja [Seus próprios pacotes](Seus-próprios-pacotes#a-imagem-dele).
+
+![Um conjunto, com a nota e as fotos abertas](https://hoard.furryup.link/img/docs/set-note-photos-pt-BR.webp)
+
+1. **Escolher uma imagem...** para o cartão dele.
+2. **Adicionar o link de uma foto...** que você colocou na internet.
+3. **Salvar** a nota e as fotos.
 
 ## Fotos
 
@@ -194,6 +206,10 @@ seu fuso horário.
 
 ### Links curtos
 
+![Compartilhar um conjunto com um link curto](https://hoard.furryup.link/img/docs/set-share-pt-BR.webp)
+
+1. **Criar um link curto** e mande para quem quiser.
+
 - **O que é enviado:** uma cópia trancada do conjunto, guardada no servidor de compartilhamento do Hoard (`hoard-share.furryup.link`) por 14 dias. O Hoard a tranca antes no seu computador (AES-GCM, com uma chave
   aleatória nova), e a chave só está no link, depois do `#`, que um navegador nunca envia a lugar nenhum. Então o servidor de compartilhamento não consegue ler o conjunto, nem quem o mantém: só quem tem o link.
 - **É seu, para prolongar ou mudar:** o Hoard guarda um código particular para cada link curto, que só ele tem. **Atualizar o link** põe o conjunto como está agora atrás do mesmo link e o mantém por 14 dias a partir de
@@ -257,6 +273,12 @@ Um link `hoard://` abre o Hoard (ou o traz para a frente, se estiver aberto) no 
 A aba Conjuntos também tem as suas **Listas de desejos**, abaixo dos conjuntos: o que você quer de cada loja, com quanto custa cada produto. Uma lista de desejos é um conjunto (você pode compartilhá-la, dar a ela uma imagem, uma nota e fotos), e os produtos que já estão na sua
 biblioteca aparecem como seus.
 
+![Duas listas de desejos na aba Conjuntos](https://hoard.furryup.link/img/docs/wishlists-pt-BR.webp)
+
+1. **Ler minhas listas de desejos...** das lojas em que você entrou.
+2. Ou importe páginas de listas que você salvou.
+3. Uma delas. Clique para abrir.
+
 - **Ler minhas listas de desejos...** as lê das lojas que você escolher (só aparecem aquelas em que você entrou; entre nas outras primeiro, em **Lojas**), cada uma na janela em que você entrou, como uma recarga lê a sua biblioteca: os itens curtidos do Booth (todos em uma lista de desejos, e cada
   lista que você fez com eles em mais uma), cada uma das suas listas de desejos do Gumroad, e as de cada loja do Payhip que você adicionou. (O Hoard não lê mais as do Jinxxy: as que leu antes ficam, como estavam.) Isso roda como uma tarefa, em **Tarefas**. Uma loja do Payhip que
   mostra a página de login em vez da sua lista de desejos é avisada, e a lista dela fica como estava: entre no Payhip na linha dele em **Lojas**, ou salve a página da lista de desejos daquela loja no seu próprio navegador e a importe (abaixo).
@@ -277,6 +299,11 @@ biblioteca aparecem como seus.
 - **Nova lista de desejos** faz uma sua, à qual você adiciona produtos como faria com um conjunto, ou com **Adicionar produtos por link...**.
 
 ### Como adicionar a uma lista de desejos
+
+![Adicionar produtos a uma lista de desejos pelos links](https://hoard.furryup.link/img/docs/wishlist-add-links-pt-BR.webp)
+
+1. Cole os links, um por linha.
+2. **Adicionar**. O Hoard lê a página de cada um.
 
 - **Adicionar produtos por link...**, em uma lista de desejos aberta (só em listas de desejos, já que um conjunto é feito com o
   que está na sua biblioteca): cole links de produtos do Booth, do Gumroad, do Jinxxy, do Payhip ou do itch.io, um por linha, até 400 (6.0). Um cartão diz
@@ -301,6 +328,11 @@ biblioteca aparecem como seus.
 Uma lista de desejos aberta mostra os produtos em dois grupos: **Você ainda não tem**, com quanto cada um custa e o **Total** deles (um para cada moeda, ou uma estimativa com **Converter preços para**; **Total dos que aparecem** enquanto uma busca, um filtro ou uma faixa de preço os
 reduz), e **Já são seus**. Clique no título de um grupo para recolhê-lo; ele continua recolhido na próxima vez. Eles ficam na ordem que **Ordenar** diz: **Nome**, **Criador** (os sem criador por último) ou **Loja**; **Adicionados recentemente** mantém a ordem da própria lista, como a loja a
 mostra.
+
+![Uma lista de desejos aberta, com o que ainda não é seu e o que já é](https://hoard.furryup.link/img/docs/wishlist-pt-BR.webp)
+
+1. **Adicionar produtos por link...** para colocar mais.
+2. Um preço que caiu desde a última vez que o Hoard olhou.
 
 Os filtros à esquerda são os da própria lista de desejos (antes, as tags dela ficavam acima):
 

@@ -1,4 +1,4 @@
-<!-- Translated from Troubleshooting (English 71a2fa75a4ab). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Troubleshooting (English d0c7be80ed1d). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Troubleshooting">English</a> · <a href="トラブルシューティング">日本語</a> · <a href="문제-해결">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Procure a mensagem que você está vendo. Se ela não estiver aqui, veja [Como relatar um problema](#como-relatar-um-problema). As mensagens que aparecem no log das tarefas estão em inglês, então aqui elas estão em
@@ -209,6 +209,8 @@ Veja [Sua biblioteca](Sua-biblioteca#a-biblioteca-oculta).
 ## Como relatar um problema
 
 Quando algo dá errado, a caixa dourada ao lado do logo do Hoard fica vermelha com um "!". Escolha-a para ver o que deu errado desde que o Hoard abriu, do mais novo ao mais antigo, e **Criar um relatório de suporte** dali.
+
+![Criar um relatório de suporte: o que entra nele e o que fica de fora](https://hoard.furryup.link/img/docs/support-report-pt-BR.webp)
 
 Deixe o Hoard juntar o que precisamos para corrigir:
 

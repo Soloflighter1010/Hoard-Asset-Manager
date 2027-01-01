@@ -4,8 +4,10 @@ pictures of Hoard for Blender.
     blender -b --python promo/blender/avatar.py -- OUT_FOLDER
 
 avatar.fbx is the mascot (mascot.py's own parts) on bones, half the size, with what it can put on as meshes of their own: the
-party hat, glasses and bow of the drawing in hoard/web/mascot.js. room.fbx is a corner of a room with some boxes and a
-lamp, and room.hdr the light in it, baked here by Cycles as Unity would: one picture that every part of the room has a piece of."""
+party hat, glasses and bow of the drawing in hoard/web/mascot.js. tail.fbx is a fluffy tail for it to put on, as an outfit would be:
+on the same hips, with bones of its own. room.fbx is a corner of a room with
+some boxes and a lamp, room.blend the same for Blender, and room.hdr the light in it, baked here by Cycles as Unity would: one picture
+that every part of the room has a piece of."""
 import math
 import sys
 from pathlib import Path
@@ -199,6 +201,53 @@ def avatar(out: Path) -> None:
     bpy.ops.export_scene.fbx(filepath=str(out / "avatar.fbx"), path_mode="STRIP", add_leaf_bones=False, apply_scale_options="FBX_SCALE_ALL", object_types={"MESH", "ARMATURE"})
 
 
+def tail(out: Path) -> None:
+    """tail.fbx: a tail on a chain of bones, from the avatar's own hips."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.preferences.addon_enable(module="io_scene_fbx")
+    fur, tip = mascot.material("Berry", (.6, .05, .2)), mascot.material("Limb", (.9, .85, .77))
+    hips = places()["Hips"]
+    along = [up((x, y, z)) for x, y, z in ((.3, .5, -.62), (.62, .78, -.68), (1.02, .92, -.56), (1.34, .9, -.2), (1.46, .8, .24), (1.36, .7, .62))]   # (to one side, where the front shows it)
+    wide = (.07, .15, .22, .25, .2, .03)
+    bones = {"Hips": hips, **{f"Tail {n}": ("Hips" if n == 1 else f"Tail {n - 1}", along[n - 1], along[n]) for n in range(1, len(along))}}
+    rig, bm, rows, steps, across = skeleton(bones), bmesh.new(), [], 40, 24
+
+    def at_(t: float, values):
+        """What these come to this far along, smoothly."""
+        k = min(int(t), len(values) - 2)
+        before, a, b, after = (values[min(max(k + n, 0), len(values) - 1)] for n in (-1, 0, 1, 2))
+        f = t - k
+        return (a * 2 + (b - before) * f + (before * 2 - a * 5 + b * 4 - after) * f ** 2 + (a * 3 - before - b * 3 + after) * f ** 3) * .5
+    for n in range(steps + 1):
+        t = (len(along) - 1) * n / steps
+        where, way = at_(t, along), (at_(min(t + .05, len(along) - 1), along) - at_(max(t - .05, 0), along)).normalized()
+        turn = way.to_track_quat("Z", "Y")
+        rows.append([bm.verts.new(where + turn @ Vector((math.cos(s), math.sin(s), 0)) * max(at_(t, wide), .01)) for s in (math.tau * k / across for k in range(across))])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(across):
+            bm.faces.new((a[k], a[(k + 1) % across], b[(k + 1) % across], b[k]))
+    for end in (rows[0], rows[-1]):
+        bm.faces.new(end)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    ob = mascot.thing("Fluffy tail", bm, fur, None)
+    ob.data.materials.append(tip)
+    for face in ob.data.polygons:
+        face.material_index = int(face.index >= across * steps * .74)
+    ob.data.uv_layers.new(name="UVMap")
+
+    def share(p):
+        """How much of a point each of the tail's bones moves: the nearest two, by how near."""
+        far = sorted((max((p - (along[n - 1] + along[n]) / 2).length, .01), f"Tail {n}") for n in range(1, len(along)))[:2]
+        whole = sum(1 / d ** 3 for d, _ in far)
+        return {name: 1 / d ** 3 / whole for d, name in far}
+    moved_by(ob, share)
+    ob.data.transform(Matrix.Scale(SIZE, 4))
+    ob.parent = rig
+    ob.modifiers.new("Armature", "ARMATURE").object = rig
+    rig.data.transform(Matrix.Scale(SIZE, 4))
+    bpy.ops.export_scene.fbx(filepath=str(out / "tail.fbx"), path_mode="STRIP", add_leaf_bones=False, apply_scale_options="FBX_SCALE_ALL", object_types={"MESH", "ARMATURE"})
+
+
 # ----------------------------------------------------------------------------- the room
 
 def slab(name: str, where, size, mat, round_: float = 0):
@@ -217,7 +266,7 @@ def slab(name: str, where, size, mat, round_: float = 0):
 
 
 def room(out: Path) -> None:
-    """room.fbx, and room.hdr."""
+    """room.fbx, room.blend and room.hdr."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for name in ("io_scene_fbx", "cycles"):
         bpy.ops.preferences.addon_enable(module=name)
@@ -249,6 +298,14 @@ def room(out: Path) -> None:
     bpy.ops.uv.pack_islands(margin=.012)
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.export_scene.fbx(filepath=str(out / "room.fbx"), path_mode="STRIP", object_types={"MESH"})
+    kept = {name: bpy.data.collections.new(name) for name in ("Walls and floor", "Crates", "Shelf")}   # (for Blender, in collections)
+    for ob in things + [lamp]:
+        what = ob.name.split(".")[0].split()[-1].lower()
+        kept["Crates" if what == "crate" else "Walls and floor" if what in ("floor", "wall", "rug") else "Shelf"].objects.link(ob)
+        bpy.context.collection.objects.unlink(ob)
+    for one_ in kept.values():
+        bpy.context.scene.collection.children.link(one_)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / "room.blend"), check_existing=False, copy=True, compress=True)
     glow = bpy.data.lights.new("Glow", "POINT")
     glow.energy, glow.color, glow.shadow_soft_size = 55, (1, .72, .42), .16
     sky = bpy.data.lights.new("Window", "AREA")
@@ -278,4 +335,5 @@ def room(out: Path) -> None:
 if __name__ == "__main__":
     folder = Path(sys.argv[sys.argv.index("--") + 1])
     avatar(folder)
+    tail(folder)
     room(folder)

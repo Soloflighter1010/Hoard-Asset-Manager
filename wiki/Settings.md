@@ -20,6 +20,11 @@ job has finished. Everything else changes straight away.
 
 ## Folders
 
+![Folders, in Settings](https://hoard.furryup.link/img/docs/settings-folders-en.webp)
+
+1. Your downloads folder.
+2. **Add a folder…** on another drive.
+
 - **Downloads folder:** where downloaded files are saved. A `Hoard` folder in your Documents unless you choose
   another: **Browse…** opens your system's folder picker (in Hoard's own window), or type the path. **Default**
   puts it back. Changing it doesn't move files you've already downloaded, so move those
@@ -73,6 +78,8 @@ its places in sets) until you **Remove from Local**. See [Your own packages](You
 
 ## Stores
 
+![Which stores Hoard reads, in Settings](https://hoard.furryup.link/img/docs/settings-stores-en.webp)
+
 - **Stores:** which stores Hoard shows and reads, with a few options:
   - Booth: **Include gifts** and **Include free downloads**.
   - Gumroad: **Include archived purchases**.
@@ -97,6 +104,8 @@ its places in sets) until you **Remove from Local**. See [Your own packages](You
   it. The setup assistant offers the ones on your computer too.
 
 ## How Hoard downloads
+
+![How Hoard downloads, in Settings](https://hoard.furryup.link/img/docs/settings-downloading-en.webp)
 
 - **Offline:** **Save product images, so the library works offline**.
 - **Ask which files to save, before a product downloads** (on unless you turn it off): **Download** in an
@@ -124,6 +133,8 @@ its places in sets) until you **Remove from Local**. See [Your own packages](You
 ## Notifications
 
 ### On this device
+
+![Notifications on this device, in Settings](https://hoard.furryup.link/img/docs/settings-notifications-en.webp)
 
 **Notifications on this device:** while Hoard's app is open, your system can show the news itself, with no
 Apprise address at all: tick each kind you want (the same as Apprise's, below). New products and updates the
@@ -168,6 +179,8 @@ The [setup assistant](Getting-Started) has a step for this too.
 
 ### When the news comes
 
+![When the news comes, in Settings](https://hoard.furryup.link/img/docs/settings-news-en.webp)
+
 Each place Hoard sends the news to, this device and each Apprise address, has it
 **Right away**, **In the daily digest** (one message a day with everything since the last one, at the time you
 choose: 09:00 to begin with, on this computer's clock; a digest whose time went by while Hoard was closed comes soon
@@ -178,6 +191,8 @@ set**. Set a product's target price with **Target** on its tile in a wishlist (s
 reaches it, from above it, is always news, and its message says so.
 
 ## Look and feel
+
+![Appearance, in Settings: the language, light or dark, the theme and the style](https://hoard.furryup.link/img/docs/settings-look-en.webp)
 
 - **Language**: **Match my computer**, **English**, **日本語** (Japanese), **한국어** (Korean) or
   **Português (Brasil)** (from 6.0). Match my computer uses the first of these your system or browser asks for, and English if it asks for none of them.
@@ -260,6 +275,8 @@ change it and import it again. Hoard keeps up to 40 of your own.
 
 ## Accessibility
 
+![Accessibility, in Settings](https://hoard.furryup.link/img/docs/settings-accessibility-en.webp)
+
 - **Text size:** **Normal**, **Slightly larger**, **Large** or **Largest**. Everything on the page grows with the text.
 - **Font:** **Standard**, or **OpenDyslexic, for dyslexia**: a typeface whose letters are weighted at the
   bottom and shaped apart (b, d, p and q), which many people with dyslexia find easier to read. It's for Latin
@@ -286,6 +303,8 @@ These apply to both views straight away.
 
 ## Features
 
+![Features, in Settings, each with its switch](https://hoard.furryup.link/img/docs/settings-features-en.webp)
+
 **Features** turns off the parts of Hoard you don't use, so they're out of your way. A part turned
 off leaves the bar, the views' tabs, the Menu and the right-click menu, and what's its own leaves the lists. Nothing
 it keeps is deleted: turned on again, it's all as you left it. The choice is kept. A link, or a file dropped on the
@@ -309,6 +328,10 @@ window, that needs a part that's off says so, and turns it on if you say so.
   asks to turn it back on.
 
 ## Hoard itself
+
+![Hoard updates, in Settings](https://hoard.furryup.link/img/docs/settings-updates-en.webp)
+
+1. **Check now** for a newer Hoard.
 
 - **Closing the window minimizes Hoard to the taskbar** (in Hoard's own window; on unless you turn it off): the
   close button minimizes the window to the taskbar (the Dock on a Mac), and downloads, syncs and the routine check
@@ -353,6 +376,8 @@ window, that needs a part that's off says so, and turns it on if you say so.
   what you own is matched by its BOOTH item, and the rest come in as Local products, left where they are, with their
   tags and memos. Nothing in KonoAsset's folder is changed. **Bring in from BB's Library Manager...** does the same
   with its library. See [Hoard compared with other tools](Hoard-and-Other-Tools).
+
+![Backup, in Settings: Make a backup, and Restore a backup...](https://hoard.furryup.link/img/docs/settings-backup-en.webp)
 
 ## Help
 

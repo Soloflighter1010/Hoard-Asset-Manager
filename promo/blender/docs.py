@@ -22,9 +22,10 @@ from mathutils import Euler, Matrix, Vector
 OUT, LANGS, ONLY = (sys.argv[sys.argv.index("--") + 1:] + ["", ""])[:3]
 OUT, LANGS, ONLY = Path(OUT), LANGS.split(","), set(filter(None, ONLY.split(",")))
 NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswith("hoard_for_blender"))
-session, panel, preparing, posing, particles = (importlib.import_module(f"{NAME}.{m}") for m in ("session", "panel", "preparing", "posing", "particles"))
+session, panel, preparing, posing, particles, importing, progressing, keeping = (
+    importlib.import_module(f"{NAME}.{m}") for m in ("session", "panel", "preparing", "posing", "particles", "importing", "progressing", "keeping"))
 LANGUAGES = {"en": "en_US", "ja": "ja_JP", "ko": "ko_KR", "pt-BR": "pt_BR"}
-PRODUCT, AVATAR, ROOM, PROJECT = "Hoard mascot", "Hoard Mascot", "Cosy Room", "My Avatar"
+PRODUCT, AVATAR, ROOM, TAIL, PROJECT = "Hoard mascot", "Hoard Mascot", "Cosy Room", "Fluffy Tail", "My Avatar"
 TABS = [c for c in panel.classes if issubclass(c, bpy.types.Panel)]
 LATER, THROWN = 130, 22   # frames: when the confetti is gone, and while it's in the air
 HIGH = 1290   # of a picture of the whole 3D View, whose lower part has nothing in it
@@ -181,10 +182,10 @@ def settled(name: str):
         was = now
 
 
-def snap(name: str, marks: list, shows=None, dialog=None, frame: int = LATER, down: int = 0):
+def snap(name: str, marks: list, shows=None, dialog=None, frame: int = LATER, down: int = 0, high: int = 0):
     """Photograph this, in each language. marks: what has a number, in their order: a button (Layout.red's), or places in the scene (a dict: at, room).
     shows: what the picture is of: a panel's class, or nothing for the whole 3D View. dialog: opens the one it's of, again for each photograph. frame: when in
-    the scene. down: how far to scroll the tab."""
+    the scene. down: how far to scroll the tab. high: how much of the 3D View it shows, from its top, when that isn't HIGH."""
     if ONLY and name not in ONLY:
         return
     if bpy.context.scene.frame_current != frame:
@@ -230,10 +231,33 @@ def snap(name: str, marks: list, shows=None, dialog=None, frame: int = LATER, do
                 yield from photograph(within)
         Layout.red = None
         whole, tab = box_of(view()[2]), box_of(side())
-        said[f"{name}-{lang}"] = {"marks": notes, "within": within, "tab": tab, "shows": [whole[0], whole[1], tab[2], whole[1] + HIGH], "dialog": bool(dialog)}
+        said[f"{name}-{lang}"] = {"marks": notes, "within": within, "tab": tab, "shows": [whole[0], whole[1], tab[2], whole[1] + (high or HIGH)], "dialog": bool(dialog)}
     if down:
         with there(region_=side()):
             bpy.ops.view2d.pan(deltax=0, deltay=down)
+
+
+def another(name: str, kind: str, ready=None, tall: float = 1):
+    """Photograph another of Blender's editors, in each language, in the 3D View's place for a moment. ready(its space): makes it show what it's to.
+    tall: how much of it is shown, from its top."""
+    if ONLY and name not in ONLY:
+        return
+    area, _, _ = view()
+    area.ui_type = kind
+    yield 1.5
+    if ready:
+        ready(area.spaces.active)
+    yield 1.5
+    for lang in LANGS:
+        bpy.context.preferences.view.language = LANGUAGES[lang]
+        for region in area.regions:
+            region.tag_redraw()
+        yield 1.5
+        shoot(OUT / f"{name}-{lang}-0.png")
+        high = bpy.context.window_manager.windows[0].height
+        said[f"{name}-{lang}"] = {"marks": [], "within": None, "tab": [0, 0, 1, 1], "dialog": False, "shows": [area.x, high - area.y - area.height, area.x + area.width, high - area.y - area.height * (1 - tall)]}
+    area.ui_type = "VIEW_3D"
+    yield 2
 
 
 # ----------------------------------------------------------------------------- what's done
@@ -306,7 +330,8 @@ def bring_in(kind: str, name: str):
     yield from file(kind, name)
     ask = bpy.context.window_manager.hoard
     with there():
-        getattr(bpy.ops.hoard, {"AVATAR": "import_prefab", "SCENE": "import_scene"}[kind])("INVOKE_DEFAULT", at=ask.file, asked=True)
+        getattr(bpy.ops.hoard, {"AVATAR": "import_prefab", "PREFAB": "import_prefab", "SCENE": "import_scene"}[kind])("INVOKE_DEFAULT", at=ask.file, asked=True)
+    yield .6
     yield from until(lambda: not session.state.importing and len(bpy.data.objects) > 1)
     yield 1
 
@@ -393,6 +418,144 @@ def settings() -> None:
         bpy.ops.hoard.import_settings("INVOKE_DEFAULT", then="hoard.import_prefab", at=0)
 
 
+def choosing():
+    """The dialog that asks what to bring in from a .blend file, with what the room's has."""
+    bpy.context.window_manager.windows[0].event_simulate("MOUSEMOVE", "NOTHING", x=560, y=900)
+    lib, product, item, held = importing.chosen(bpy.context.window_manager.hoard.file)
+    importing.keep_for_asking(lib, product, item, held, "", {
+        "collections": ["Walls and floor", "Crates", "Shelf"], "objects": [], "scripts": 1}, None)
+    with there():
+        bpy.ops.hoard.choose("INVOKE_DEFAULT")
+
+
+def where(rig, *bones) -> list:
+    """Where these bones are in the scene: the middle of each."""
+    return [rig.matrix_world @ rig.pose.bones[b].matrix.translation for b in bones]
+
+
+def to_ours(space) -> None:
+    """The preferences, at Hoard for Blender's."""
+    bpy.context.preferences.active_section = "ADDONS"
+    bpy.context.window_manager.addon_search = "Hoard"
+    bpy.ops.preferences.addon_expand(module=NAME)
+    session.preferences().pictures = True   # (as it is at first)
+
+
+def kept_ones(space) -> None:
+    """The Asset Browser, at Hoard's library."""
+    space.params.asset_library_reference = keeping.NAME
+    space.params.display_size = 192
+
+
+def asset_browser():
+    """What's been kept, in Blender's Asset Browser."""
+    with there():
+        bpy.ops.hoard.keep_asset(folder=session.product().key)
+    yield from another("assets", "ASSETS", kept_ones, .36)
+
+
+def wanted(*names: str) -> bool:
+    """Is any of these to be photographed?"""
+    return not ONLY or not ONLY.isdisjoint(names)
+
+
+def looked_into():
+    """What the chosen product's list shows for each kind of file."""
+    beside("product")
+    only()
+    yield from file("AVATAR", f"{AVATAR}.prefab")
+    with there():
+        bpy.ops.hoard.whats_in_it(at=bpy.context.window_manager.hoard.file)
+    yield 1
+    yield from snap("inside", [("prop_enum", "kind"), ("operator", "hoard.whats_in_it")], panel.HOARD_PT_product, down=720)
+    with there():
+        bpy.ops.hoard.whats_in_it(at=bpy.context.window_manager.hoard.file)
+    yield from file("IMAGE", "Sparkle.png")
+    yield from snap("files", [("prop", "find"), ("prop", "folders"), ("prop_enum", "kind"), [("prop", "view_files"), ("operator", "hoard.resize")]], panel.HOARD_PT_product, down=720)
+    yield from snap("picture", [("operator", "hoard.make_picture")], panel.HOARD_PT_product, down=720)
+    yield from file("MODEL", f"{AVATAR}.fbx")
+    session.state.ticked = {one for one in session.state.files if one.name != f"{ROOM}.fbx"}
+    yield from snap("models", [("operator", "hoard.tick"), ("operator", "hoard.import_models")], panel.HOARD_PT_product, down=720)
+    yield from file("MATERIAL", "Mint.mat")
+    yield from snap("materials", [("prop_enum", "kind", "MATERIAL"), ("operator", "hoard.import_material", "Import")], panel.HOARD_PT_product, down=720)
+    yield from file("BLEND", f"{ROOM}.blend")
+    yield from snap("blend", [("prop", "ticked")], dialog=choosing)
+
+
+def dressed():
+    """A tail put on the avatar, as an outfit is, and posed; then its arms, its feet and its body."""
+    avatar, (_, space, _) = rig(), view()
+    only(avatar)
+    beside("product")
+    yield from bring_in("PREFAB", f"{TAIL}.prefab")
+    print("IN", [(o.name, o.type) for o in bpy.data.objects], [b.name for b in avatar.data.bones])
+    only(avatar)
+    yield from snap("outfit", [("prop_enum", "kind"), ("operator", "hoard.import_prefab", "Import"), {"at": [avatar.matrix_world @ avatar.pose.bones[f"Tail {n}"].tail for n in (1, 2, 3, 4, 5)], "room": 34}], down=420)
+    yield from snap("outfit-settings", [("prop", "merge"), ("prop", "on_avatar")], dialog=settings)
+    yield from snap("shape-settings", [("prop", "within")], dialog=settings)
+    beside("posing")
+    with there():
+        bpy.ops.hoard.add_controls()
+    yield 1
+    space.overlay.show_bones = True
+    limbs, body, tail = posing.kept(avatar), posing.body(avatar), posing.tails(avatar)["Tail"]
+    pose, was = avatar.pose.bones, {b.name: b.matrix_basis.copy() for b in avatar.pose.bones}
+
+    def moved(bone: str, by: tuple, turn: float = 0) -> None:
+        """A control moved, and turned, as you'd drag it."""
+        pose[bone].matrix = Matrix.Translation(by) @ pose[bone].matrix @ Matrix.Rotation(turn, 4, "X")
+        bpy.context.view_layer.update()
+
+    def back() -> None:
+        """All of them as they were."""
+        for bone in pose:
+            if bone.name in was:
+                bone.matrix_basis = was[bone.name]
+    left, right = limbs["Left arm"], limbs["Right arm"]
+    with there():
+        bpy.ops.hoard.turn_limb(limb="Right arm", ik=False, off=False)
+    moved(left["hold"], (.1, -.1, .42))
+    select_bone(avatar, left["hold"])
+    yield 1
+    yield from snap("arms", [{"at": where(avatar, left["hold"]), "room": 56}, {"at": where(avatar, left["aim"]), "room": 30}, {"at": where(avatar, *(turned for turned, _ in right["fk"][:2])), "room": 60},
+                             ("prop", f'["{posing.IK}"]', 2), ("operator", "hoard.turn_limb", "FK")], down=500)
+    with there():
+        bpy.ops.hoard.turn_limb(limb="Right arm", ik=True, off=False)
+    back()
+    moved(limbs["Left leg"]["hold"], (.06, -.22, .2), .3)
+    select_bone(avatar, limbs["Left leg"]["hold"])
+    yield 1
+    yield from snap("feet", [{"at": where(avatar, limbs["Left leg"]["hold"]), "room": 60}, ("operator", "hoard.go_with"), ("prop", f'["{posing.TWIST}"]')], down=500)
+    back()
+    moved(body["move"], (0, 0, -.1))
+    select_bone(avatar, body["move"])
+    yield 1
+    yield from snap("body", [{"at": where(avatar, body["move"]), "room": 44}, {"at": where(avatar, body["reach"]), "room": 44}, ("operator", "hoard.turn_body"), ("operator", "hoard.turn_round")], down=500)
+    back()
+    moved(tail["hold"], (.05, 0, .12))
+    select_bone(avatar, tail["hold"])
+    yield 1
+    yield from snap("tails", [{"at": where(avatar, tail["hold"]), "room": 50}], down=500)
+    back()
+    space.overlay.show_bones = False
+    with there():
+        bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.hoard.remove_controls()
+
+
+def coming_in():
+    """The card at the bottom of the 3D View while something's imported."""
+    bar = progressing.Bar(f"{AVATAR}.prefab")
+    beside()
+    for lang in LANGS:   # (it keeps its words, in the language they were said in)
+        bpy.context.preferences.view.language = LANGUAGES[lang]
+        bar.at(bpy.app.translations.pgettext("Putting it together"), .64)
+    yield 1
+    yield from snap("importing", [], high=1530)
+    bar.over()
+    yield .5
+
+
 def story():
     """All of it, in order."""
     yield from begin()
@@ -453,14 +616,25 @@ def story():
     beside("used")
     only()
     yield from snap("credits", [("operator", "hoard.select_product"), ("operator", "hoard.keep_asset"), ("prop", "style"), ("operator", "hoard.copy_credits")])
+    if wanted("inside", "files", "picture", "models", "materials", "blend"):
+        yield from looked_into()
+    if wanted("assets"):
+        yield from asset_browser()
+    if wanted("outfit", "outfit-settings", "shape-settings", "arms", "feet", "body", "tails"):
+        yield from dressed()
+    if wanted("importing"):
+        yield from coming_in()
+    yield from another("preferences", "PREFERENCES", to_ours, .55)
     empty()
     yield 1
     beside("product")
     yield from bring_in("SCENE", f"{ROOM}.unity")
     print("IN", [(o.name, o.type, o.hide_get()) for o in bpy.data.objects], [c.name for c in bpy.data.collections])
     only()
-    beside("lighting")
     look_at((.75, .2, .8), 6, (1.3, 0, .5))
+    beside()
+    yield from snap("scene", [])
+    beside("lighting")
     yield from snap("lighting", [("operator", "hoard.switch_lighting"), ("prop", "default_value")])
     bpy.context.window_manager.hoard.where = "PROJECTS"
     yield 1
@@ -497,6 +671,7 @@ for cls in TABS:
     if "poll" in vars(cls):
         can_hide(cls)
 watched(preparing.HOARD_OT_import_settings)
+watched(importing.HOARD_OT_choose)
 panel._wrapped = at_home()
 bpy.context.preferences.view.show_splash = False
 bpy.app.timers.register(run, first_interval=1.5, persistent=True)

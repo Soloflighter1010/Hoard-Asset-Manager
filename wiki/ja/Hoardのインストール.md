@@ -1,4 +1,4 @@
-<!-- Translated from Installing-Hoard (English 7a7c2e1ae36d). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Installing-Hoard (English 71d51ad8d2b2). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Installing-Hoard">English</a> · <b>日本語</b> · <a href="Hoard-설치">한국어</a> · <a href="Como-instalar-o-Hoard">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 HoardはWindows、macOS、Linux(AppImage、.deb、Flatpak)向けのアプリです。3つのどれでも、ソースから実行することもできます。
@@ -128,6 +128,11 @@ Hoard 5.1、または5.2.0のbeta 6より前のベータを使っている人だ
 2. お使いのコンピューター用の新しいHoardを[最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)からダウンロードして、上の手順でインストールします。
 
 ライブラリ、設定、サインイン、ダウンロードはそのまま残ります。アンインストールで消えるのはプログラムだけで、新しいHoardも古いHoardと同じように見つけます。
+
+![Hoardの上に出る、新しいHoardへの移行のお知らせ](https://hoard.furryup.link/img/docs/moving-note-ja.webp)
+
+1. **方法**を選ぶと、このページが開きます。
+2. **わかりました**で、お知らせを閉じます。
 
 ## Hoard 1.xから移行する
 

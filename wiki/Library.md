@@ -39,6 +39,8 @@ while Hoard opens. With **Reduce motion**, it stays still in each pose, and none
 
 ## Finding things
 
+![The search box, open, with the words that look for one kind of thing: creator, tag, store, type and others](https://hoard.furryup.link/img/docs/library-search-en.webp)
+
 - **Search** (at the top: after the logo and the pages, or in the middle of a wide window) matches names, creators, stores, variants, tags and your notes. A prefix
   searches one kind of thing: `creator:` (or `by:`), `tag:` (or `#`), `store:` (or `on:`) and `type:` (or
   `kind:`: a product type, such as avatar, or in Downloads a kind of file) narrow the products; `set:` (or `in:`)
@@ -73,6 +75,11 @@ back and forward buttons, or Alt+Left and Alt+Right, go through them, so Back cl
 page.
 
 ### Copies of the same product
+
+![Copies of the same product, stacked](https://hoard.furryup.link/img/docs/library-copies-en.webp)
+
+1. **Stack copies** puts them together, and apart again.
+2. How many copies are in the stack.
 
 **Stack copies:** copies of the same product show as one tile with a count on it (×3): bought more than once,
 in several versions, or on two stores. Hoard knows copies by:
@@ -143,6 +150,11 @@ In the details:
 
 ## Products for adults
 
+![A product marked 18+, on its tile and in its details](https://hoard.furryup.link/img/docs/library-adults-en.webp)
+
+1. The mark on its tile.
+2. Who says so. Here it was you, so you can take it back.
+
 A product that's for adults has an **18+** mark on its tile (and says so to a screen reader), and its
 picture is blurred, on its tile and in its details, where clicking the picture shows it (and clicking again blurs
 it). Hoard knows a product is for adults when:
@@ -165,6 +177,11 @@ Its details say which. To see the pictures unblurred everywhere, turn off **Blur
 see [Sets](Sets#sharing-a-set).
 
 ## Something wrong with a product
+
+![A product with a file missing, on its tile and in its details](https://hoard.furryup.link/img/docs/library-something-wrong-en.webp)
+
+1. The mark on its tile.
+2. What's wrong, and what to do about it.
 
 A product with something wrong has a mark on its tile, here and in Downloads, saying what on hover and to
 a screen reader. It's a red triangle for an error, and a blue circle with a pencil when all that's different is a file
@@ -202,6 +219,11 @@ in a Unity project, or start a new one with them: see [Projects](Projects#from-a
 for the same in one menu; right-clicking one you haven't chosen chooses just it.
 
 ## Archive, Removed and Hidden
+
+![The Archive, with its products](https://hoard.furryup.link/img/docs/library-archive-en.webp)
+
+1. **Archive**: still yours, out of the way.
+2. **Removed**: what you've taken out of your library.
 
 The views on the left keep things out of your way:
 

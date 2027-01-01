@@ -25,6 +25,13 @@ from what [Hoard for Unity](Hoard-for-Unity) reported of it).
 
 ### A project's details
 
+![A project's details](https://hoard.furryup.link/img/docs/project-details-en.webp)
+
+1. Its picture. Press it to choose your own.
+2. **Open in Unity**.
+3. How many packages have newer versions. Press it to see them.
+4. **Make it a favourite**, and it stays at the top.
+
 Choose a project to open its details beside the list, as a product's open beside the Library: its
 letters in its kind's colour, where it is, its size on disk, when it was last opened and made, how many packages and
 backups it has, and what's new (each leads to it: its packages in **Manage**, its products in what Hoard for Unity
@@ -194,6 +201,12 @@ keeps them, so neither downloads one twice.
 
 ### What you put in it
 
+![From your library, on a project's page](https://hoard.furryup.link/img/docs/project-products-en.webp)
+
+1. **Add assets** from your library.
+2. **Show the list in the project**, for Hoard for Unity.
+3. **Take out...** what a product put in it.
+
 - **Add Assets**, later: Downloads opens in **Select** mode for this project, with nothing to
   do there but **Add to project** or **Cancel**. What's chosen is shown before it goes in, with what it needs.
   Nothing already in the project is replaced: a file that's there (with the same asset ID, or at the same path) is
@@ -213,6 +226,13 @@ keeps them, so neither downloads one twice.
   list [Hoard for Unity](Hoard-for-Unity) keeps of what it imported, so it knows they're in the project.
 
 ### Open it, back it up or delete it
+
+![The buttons at the top of a project's page](https://hoard.furryup.link/img/docs/project-open-and-delete-en.webp)
+
+1. **Open in Unity**.
+2. **Back up** the whole project.
+3. **Take off the list**: the project itself stays.
+4. **Delete from this computer...**: Hoard asks first.
 
 - **Open in Unity**, with the version the project uses; when that one isn't installed, another you have (which
   may change the project to its own version).
@@ -250,6 +270,8 @@ Files removed from a package are retained. Keep project backups as well.
 VRChat is moving to Unity 6. Its SDK for Unity 6 is an **open beta**: things in it can still change, and what's
 uploaded with it may break when a later version comes out. The SDK for Unity 2022 is still the one to use for anything
 you care about.
+
+![Move to Unity 6..., on a project's page](https://hoard.furryup.link/img/docs/project-unity-6-en.webp)
 
 **Move to Unity 6...**, on the page of a Unity 2022 project with the VRChat SDK, gets the project ready for it. Hoard
 says first what it would do: the SDK's version now and the one it gets, and which of the project's other packages ask
@@ -343,6 +365,11 @@ Where packages come from: VRChat's own (Official and Curated) and any you add, t
 Companion use. **Add a repository**, at the top, takes its address; for a private one, **For a private repository** takes the
 headers it asks for, sent only to its own address. **Refresh them all** fetches the newest listing of each.
 
+![Repositories, in Projects](https://hoard.furryup.link/img/docs/project-repositories-en.webp)
+
+1. Paste a repository's address here, and **Add**.
+2. **Refresh them all**.
+
 ## Unity and folders
 
 The Unity versions Hoard found, the way ALCOM finds them (the ones Unity Hub installed or was told about), and the
@@ -356,6 +383,13 @@ and how much room the drive it's on has left. A backup is **old** when it's past
 unless you choose 1, 2, 5 or 10) and older than a month (or a week, 2 weeks, 3 or 6 months, or a year). **Delete the old
 ones**, or **Move the old ones...** to a folder on another drive with more room; or tick the ones you want, then **Delete
 Selected** or **Move Selected**.
+
+![Backups, newest first](https://hoard.furryup.link/img/docs/project-backups-en.webp)
+
+1. How many of each project's backups to keep.
+2. **Delete the old ones**.
+3. Or tick the ones you mean.
+4. **New project from this...**
 
 - When the drive your backups are on runs low on room (less than 10 GB, or a tenth of the drive, free) and there are
   old backups, the top of Projects says so, with **Delete or move them**.
@@ -378,6 +412,12 @@ ALCOM's Logs page and the Creator Companion's Logs tab show theirs: each entry's
 each ended; a project opened in Unity, put on the list or taken off it; a repository added or removed, or one that
 couldn't be read; **Unity and folders** saved; presets saved or deleted; backups deleted; and anything Projects
 couldn't do.
+
+![The log of what Hoard did to your projects](https://hoard.furryup.link/img/docs/project-logs-en.webp)
+
+1. **Find in the log**.
+2. Leave out the kinds you don't need.
+3. **Open logs folder**.
 
 - **Find in the log** finds entries by their words. Untick **Info**, **Warnings** or **Errors** to leave those out
   (which ones you show is kept, in this browser).
