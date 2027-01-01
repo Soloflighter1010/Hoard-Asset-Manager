@@ -46,6 +46,13 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 
+## What's new in 0.16.0
+
+- **The neck, the chest and the forearms go along.** Turn the head, and the neck takes half of it. Twist a hand, and its forearm twists too.
+  How much is up to you. See [How much goes along](#how-much-goes-along).
+- **A circle on the floor** moves and turns the whole avatar, its hands and feet too. See [The body](#the-body).
+- **Posing is smoother.** The rings stay under your mouse, and Blender keeps up with Hoard's tab open.
+
 ## What's new in 0.15.0
 
 - **A control for the head and one for the hips.** Move the ring round the head, and the neck follows. Move the square round the hips, and
@@ -570,6 +577,7 @@ these, and leaves you in Pose Mode:
 - **A square at its hips** (**new in 0.15.0**). Move or turn it, and the whole body goes along.
 - **A ring at its chest** (**new in 0.13.0**). Move it, and the back bends.
 - **A ring round its head** (**new in 0.15.0**). Turn it, and the head turns. Move it, and the neck follows.
+- **A circle on the floor** (**new in 0.16.0**). Move or turn it, and the avatar goes with its hands and feet.
 - **Bones that join up** from its hips to its head, and to its shoulders (**new in 0.12.0**). Turn them to turn the body.
 
 Only what can be moved shows. The thin lines show where a limb, the neck or a tail goes, and can't be selected.
@@ -611,17 +619,37 @@ avatar's own turn as they do.
 - **Turn them** to turn the body.
 - **Move or turn the square at the hips** (**new in 0.15.0**), and all of it goes along: the feet stay where they are, and so do the hands,
   while they're on IK. The bone at the hips, turned by itself, turns only them and what's on them.
+- **Move or turn the circle on the floor** (**new in 0.16.0**) to take the avatar somewhere else, its hands and feet too. The triangle on it
+  points the way the avatar faces.
 - **Move the ring at the chest** (**new in 0.13.0**), and the back bends from the hips up. The head and shoulders go with it, and the hips stay
   where they are. Both work together: turn the spine or the chest on top of it, whichever way it's bent. To straighten it, clear the ring's
   place (**Alt+G**).
-- **Move the ring round the head** (**new in 0.15.0**), and the neck follows. Turn it, and the head turns.
+- **Move the ring round the head** (**new in 0.15.0**), and the neck follows. Turn it, and the head turns. The neck and the chest
+  [go along](#how-much-goes-along) a little.
 - **Back** and **Head** have IK and FK too. On FK their ring is hidden, and you turn each bone. A head on IK shows its ring instead of the
   bones of the neck and head.
 - The avatar's own bones there are hidden meanwhile, as they'd be in the way. Its bones show in front of its meshes, as the controls are
   inside it.
 - **Body** has two buttons, **On** and **Off**. Off, the yellow bones are hidden and you turn the avatar's own. It keeps the pose it's in, and
-  is keyframed as a limb is. A head on IK keeps its ring.
+  is keyframed as a limb is. The head's ring is off with it (0.16.0).
 - A body that's already animated begins with it off.
+
+### How much goes along
+
+**New in 0.16.0.** Turn your head, and your neck turns too. So it does here. Select the ring of a hand, a foot or the head, and its sliders
+are in **Pose Controls**:
+
+| Slider | On the ring of | What it does |
+|---|---|---|
+| **Forearm Twist** | a hand | How much of the hand's twist its forearm takes: half at first, as in Unity |
+| **Shin Twist** | a foot | The same for its shin: a quarter at first, as more of it turns the knee outwards |
+| **Neck Share** | the head | How much of the head's turn the neck takes: half at first |
+| **Chest Lean** | the head | How far the chest leans to where you move the head: a quarter at first |
+| **Turn with the Body** | the head | At 1 the head turns with the body. At 0 it goes on facing where it did |
+
+- At 0, nothing goes along. Right-click a slider to keyframe it.
+- **Pose Controls** says so when the neck or the head is bent more than 40°, further than most necks go. Turn the chest as well for a more
+  natural look.
 
 ### Tails
 
@@ -642,7 +670,7 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
 1. Choose **FK** for the limb or the tail, or for **Head**. The back works either way.
 2. Tick **Auto IK**, at the bottom of **Pose Controls**. It's Blender's own switch, that's also in **Tool** in the sidebar.
 3. Select a bone and press **G**. An arm or a leg bends from its shoulder or hip to the bone you pull, and the head, the neck and the back bend
-   from the hips up. **Page Up** and **Page Down** say how many bones go along.
+   from the hips up. What's nearest the bone you pull bends the most (0.16.0). **Page Up** and **Page Down** say how many bones go along.
 
 - **The first bone** of an arm, a leg or a tail only turns: there's nothing before it to bend.
 - **The square and the bone at the hips** are moved, as without it.
@@ -653,8 +681,9 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
   collections **Pose Controls** and **Pose Controls (workings)**, which is hidden, and they aren't sent with [Send to Unity](#send-to-unity).
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
 - **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
-  (0.12.0), the ring at the chest (0.13.0), and the head's, the hips' and the FK bones of the limbs (0.15.0). It keeps its pose, and what's
-  animated goes on as it is.
+  (0.12.0), the ring at the chest (0.13.0), the head's, the hips' and the FK bones of the limbs (0.15.0), and the circle on the floor and what
+  goes along (0.16.0). It keeps its pose, and what's animated goes on as it is: nothing goes along with an animated ring until you move its
+  sliders.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
 - Fingers, ears and twist bones have none: turn their own bones.

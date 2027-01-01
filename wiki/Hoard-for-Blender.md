@@ -30,7 +30,7 @@ In the 3D View, open the sidebar (press **N**) and choose the **Hoard** tab.
   bones, so posing the avatar moves its clothes too. See [Prefabs](#prefabs).
 - **Pose it by its hands, feet and tail** (0.9.0). Give an avatar controls, move a hand, a foot or the tip of its tail, and the rest of it
   follows. Its body turns by bones that join up, from hips to head (0.12.0), its back bends by its chest (0.13.0), and there's a control for
-  its head and its hips (0.15.0). See
+  its head and its hips (0.15.0). Its neck, chest and forearms go along as yours do (0.16.0). See
   [Pose controls](#pose-controls).
 - **Fire, sparks, smoke and rain** (0.10.0). A prefab's or a scene's particle systems come in too, as Blender's own (0.12.0), and play with
   the timeline. Show and hide them in Hoard's tab. See [Particles](#particles).
@@ -248,6 +248,9 @@ move them.
 - **The body** (0.12.0) gets yellow bones that join up from the hips to the head, to turn. Move the square at its hips, and all of it goes
   along (0.15.0). Move the ring at its chest (0.13.0), and its back bends. Move or turn the ring round its head (0.15.0), and its neck and
   head follow. Turn **Body** off to use the avatar's own bones there.
+- **The circle on the floor** (0.16.0) moves and turns the whole avatar, its hands and feet too.
+- **What goes along** (0.16.0): the neck takes half of the head's turn, a forearm half of its hand's twist, and the chest leans a little.
+  Select the ring of a hand, a foot or the head, and the sliders for it are in **Pose Controls**.
 - **Auto IK** (0.15.0), Blender's own, works on what's on FK: pull a bone, and those before it bend.
 - **The avatar's own bones stay as they are:** their names, and what its meshes are on. The bones that are added aren't sent to Unity.
 - **Remove Controls** takes all of it away, and the avatar keeps its pose.

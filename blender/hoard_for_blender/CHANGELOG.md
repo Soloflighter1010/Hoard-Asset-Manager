@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0
+
+- **The neck goes along with the head.** Turn the ring round the head, and the neck takes half of it, so that a look to the side isn't all in
+  one joint. Move it, and the chest leans a little too. A head can also go on facing where it did while the body turns.
+- **Twist a hand, and its forearm twists too,** and a shin with its foot, where the wrist or the ankle took all of it.
+- **How much is up to you.** Select the ring of a hand, a foot or the head, and its sliders are in **Pose Controls**. Each can be keyframed.
+- **A circle on the floor** moves and turns the whole avatar, its hands and feet too.
+- **Posing is smoother.** The rings at the chest and round the head stay under your mouse, and Blender keeps up with Hoard's tab open.
+- **Auto IK bends what's nearest the bone you pull the most,** in place of the whole back.
+- **Pose Controls says so when the neck or the head is bent further than most go.**
+- With **Body** off, the head's ring is off too.
+- For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose, and what's animated goes on as it is.
+
 ## 0.15.1
 
 - **Fixed: the card that shows how far an import has got turned gold** as it faded away.
