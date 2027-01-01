@@ -1,18 +1,19 @@
 """What each control goes with: a hand with nothing, the circle on the floor, the hips, the chest or the head; a foot with the first three; an elbow or a
-knee with its hand or foot too; and the head with the chest or the circle.
+knee with its hand or foot too; the head with the chest or the circle; a tail's
+tip with the first three; and what the eyes look at with any of the first five.
 
 A bone that doesn't show is over each of them, in nothing itself, and a constraint has it go with one of those. Which is a number on the control, Goes
 With, so it can be keyframed; choosing another here leaves the control where it is. A hand on a hip stays there as the body walks, and one on a wall
 stays there as the body moves away.
-An arm or a leg that's turned joint by joint (FK) goes with the body all the way, or not at all, or anything between: that's a number on its first bone.
+An arm, a leg or a tail that's turned joint by joint (FK) goes with the body all the way, or not at all, or anything between: that's a number on its first bone.
 """
 from __future__ import annotations
 
 import bpy
 from mathutils import Matrix
 
-from . import posing
-from .animated import curves
+from . import gazing, posing
+from .animated import curves, held
 from .assembling import free_name, grow
 from .contents import LONGEST_NAME
 from .words import say
@@ -34,14 +35,19 @@ def _could(rig, seen: tuple, limbs: dict) -> dict[tuple[str, str], tuple[str, st
     parts = whole.get("parts", {})
     back, root = next((parts[part] for part in reversed(posing.BACK) if part in parts), None), whole.get("root")
     low = {NOTHING: None, **({FLOOR: root} if root else {}), **({HIPS: parts["Hips"][2]} if parts else {})}
-    chest, face = {CHEST: back[2]} if back else {}, {FACE: parts["Head"][2]} if "Head" in parts else {}
+    chest, its_head = {CHEST: back[2]} if back else {}, {FACE: parts["Head"][2]} if "Head" in parts else {}
     out = {}
     for limb, k in limbs.items():
         arm = limb.endswith("arm")
-        out[_whose(limb), "hold"] = k["hold"], k["hold"], {**low, **(chest | face if arm else {})}
+        out[_whose(limb), "hold"] = k["hold"], k["hold"], {**low, **(chest | its_head if arm else {})}
         out[_whose(limb), "aim"] = k["aim"], k["aim"], {**low, **(chest if arm else {}), END: k["hold"]}
     if top and top["goes"] and back and root:   # (by its control: its own bone leans to the head, that can't go with what goes with it)
         out[posing.HEAD, "space"] = top["hold"], top["goes"], {FLOOR: root, CHEST: back[0]}
+    ball, face = (seen[0].get(gazing.WHOSE, {}).get(part) for part in ("hold", "head"))
+    if ball and face:   # (by where the head is before it turns to this)
+        out[gazing.WHOSE, "space"] = ball, ball, {**low, **chest, FACE: face}
+    for tail, k in posing.tails(rig, seen).items():
+        out[_whose(tail), "hold"] = k["hold"], k["hold"], low
     return {which: one for which, one in out.items() if len(one[2]) > 1}
 
 
@@ -58,9 +64,9 @@ def _over(rig, control: str, bone: str, places: dict, over: str | None) -> bool:
 
 
 def _loose(rig, seen: tuple, limbs: dict) -> list[str]:
-    """The limbs whose joined bones could go on facing where they did, and can't."""
+    """The limbs and tails whose joined bones could go on facing where they did, and can't."""
     root, out = posing.body(rig, seen).get("root"), []
-    for limb, k in limbs.items():
+    for limb, k in {**limbs, **posing.tails(rig, seen)}.items():
         there = seen[0].get(limb, {})
         joint, still = there.get("fk joint"), there.get("fk still")
         if root and k["fk"] and joint and rig.data.bones[joint].parent and not (
@@ -94,7 +100,7 @@ def add(context, rig) -> None:
     if lack:
         _hold(context, rig, {which: could[which] for which in lack}, posing.body(rig, seen).get("root"))
     if loose:
-        _turn_free(context, rig, limbs, loose, posing.body(rig, seen)["root"])
+        _turn_free(context, rig, {**limbs, **posing.tails(rig)}, loose, posing.body(rig, seen)["root"])
     if _unseen(rig, posing.head(rig)):
         _see(context, rig, posing.head(rig))
 
@@ -104,7 +110,7 @@ def _hold(context, rig, those: dict, root: str | None) -> None:
     bones, went, stand = rig.data.bones, {}, {control: rig.pose.bones[control].matrix.copy() for control, *_ in those.values()}
     for which, (control, bone, places) in those.items():
         chosen, inside = rig.pose.bones[control].get(WITH), bones[bone].parent
-        went[which] = chosen if chosen in places else CHEST if which[0] == posing.HEAD else FLOOR if root and inside is not None and inside.name == root else NOTHING
+        went[which] = chosen if chosen in places else CHEST if which[0] == posing.HEAD else FACE if which[0] == gazing.WHOSE else HIPS if which[0].startswith(posing.TAIL) else FLOOR if root and inside is not None and inside.name == root else NOTHING
     posing._clear(context, rig, lambda whose, part: (whose, part) in those)
     bones, taken, new, under, marks, sets = rig.data.bones, {b.name for b in rig.data.bones}, [], {}, {}, {posing.WORKINGS: []}
     for (whose, part), (control, bone, _) in those.items():
@@ -149,18 +155,19 @@ def _put(context, bone, there: Matrix, keyed: bool = False) -> None:
 
 
 def _turn_free(context, rig, limbs: dict, those: list, root: str) -> None:
-    """Have the joined bones of these limbs go with the body as far as a number says: all the way at first."""
+    """Have the joined bones of these limbs and tails go with the body as far as a number says: all the way at first."""
     bones, there, taken = rig.data.bones, posing.added(rig)[0], {b.name for b in rig.data.bones}
     new, under, marks, sets = [], {}, {}, {posing.WORKINGS: []}
     for limb in those:
         if "fk still" in there[limb]:   # (it's there, but what it goes by was deleted)
             continue
-        joint = bones[there[limb]["fk joint"]]
+        joint = bones[there[limb].get("turn 0") or there[limb]["fk joint"]]   # (before what curls a tail)
         name = under[joint.name] = free_name(taken, f"{limbs[limb]['fk'][0][0]} (goes with)", LONGEST_NAME)
         taken.add(name)
         marks[name] = f"{limb}|fk still"
         sets[posing.WORKINGS].append(name)
-        new.append((name, joint.parent.name, Matrix.LocRotScale(joint.tail_local, bones[root].matrix_local.to_quaternion(), None), limbs[limb]["far"] * 0.1, False))   # (so that it can be turned as that is)
+        first = bones[limbs[limb]["fk"][0][0]]
+        new.append((name, joint.parent.name, Matrix.LocRotScale(first.head_local, bones[root].matrix_local.to_quaternion(), None), first.length * 0.3, False))   # (so that it can be turned as that is)
     if new:
         grow(context, rig, new, (), under)
         posing._marked(rig, sets, marks)
@@ -226,37 +233,43 @@ def forget(rig) -> None:
 def go(context, rig, those, to: int) -> int:
     """Have these controls go with something else from now on, and stay where they are. How many did. Keyframed when Blender does that by itself, and
     when a control is animated already: what comes before stays as it was, and on each keyframe after this one it's where it was too."""
+    pose = rig.pose.bones
+    there = [pose[control] for control, places in controls(rig).items() if control in those and to in places and pose[control][WITH] != to]
+    if there:
+        change(context, rig, there, WITH, to, lambda bone: bone.matrix.copy(), lambda bone, was, keyed: _put(context, bone, was, keyed))
+    return len(there)
+
+
+def change(context, rig, there: list, switch: str, to: int, stands, put) -> None:
+    """go()'s, for any number on controls that changes what moves them. stands(a control): what's to stay as it is, put(a control, that, whether it's
+    keyframed): what makes it so."""
     rig.data.pose_position = "POSE"
     context.view_layer.update()
-    pose, scene = rig.pose.bones, context.scene
-    there = [pose[control] for control, places in controls(rig).items() if control in those and to in places and pose[control][WITH] != to]
-    if not there:
-        return 0
-    (keys, same), frame = _keys(rig, there), scene.frame_current
+    scene = context.scene
+    (keys, same), frame = _keys(rig, there, switch), scene.frame_current
     keyed = scene.tool_settings.use_keyframe_insert_auto or any(keys.values())
-    stand, later = {frame: [(bone, bone.matrix.copy()) for bone in there]}, sorted({key for its in keys.values() for key in its if key > frame})
+    stand, later = {frame: [(bone, stands(bone)) for bone in there]}, sorted({key for its in keys.values() for key in its if key > frame})
     for key in later:
         scene.frame_set(int(key), subframe=key % 1)
-        stand[key] = [(bone, bone.matrix.copy()) for bone in there if key in keys[bone.name]]
+        stand[key] = [(bone, stands(bone)) for bone in there if key in keys[bone.name]]
     if later:
         scene.frame_set(frame)
     if keyed and (frame > scene.frame_start or any(key < frame for its in keys.values() for key in its)):
-        _break(rig, frame - 1, there)
+        _break(rig, frame - 1, there, switch)
     for bone in there:
-        bone[WITH] = to
+        bone[switch] = to
         for key in (frame, *same[bone.name]) if keyed else ():
-            bone.keyframe_insert(f'["{WITH}"]', frame=key)
+            bone.keyframe_insert(f'["{switch}"]', frame=key)
     rig.update_tag()
     context.view_layer.update()
-    posing._at_once(context, rig, [(bone, WITH) for bone in there], keyed)
+    posing._at_once(context, rig, [(bone, switch) for bone in there], keyed)
     for key, its in stand.items():
         if key != frame:
             scene.frame_set(int(key), subframe=key % 1)
         for bone, was in its:
-            _put(context, bone, was, keyed)
+            put(bone, was, keyed)
     if later:
         scene.frame_set(frame)
-    return len(there)
 
 
 def _moves(bone) -> tuple:
@@ -264,13 +277,13 @@ def _moves(bone) -> tuple:
     return ("location",) if all(bone.lock_rotation) else ("location", posing._way(bone))
 
 
-def _keys(rig, those: list) -> tuple[dict, dict]:
-    """{a control: the frames it has keyframes on}, up to where it goes with something else already; and {a control: those after this frame on which what it
-    goes with is keyframed as what it is now}, up to there."""
+def _keys(rig, those: list, switch: str) -> tuple[dict, dict]:
+    """{a control: the frames it has keyframes on}, up to where it goes with something else already (by switch, the number on it that says so); and {a
+    control: those after this frame on which that's keyframed as what it is now}, up to there."""
     paths = {posing._path(bone, what): bone.name for bone in those for what in _moves(bone)}
-    switches = {posing._path(bone, f'["{WITH}"]'): bone.name for bone in those}
+    switches = {posing._path(bone, f'["{switch}"]'): bone.name for bone in those}
     out: dict[str, set] = {bone.name: set() for bone in those}
-    now_with, ends, same = {bone.name: bone[WITH] for bone in those}, {}, {bone.name: [] for bone in those}
+    now_with, ends, same = {bone.name: bone[switch] for bone in those}, {}, {bone.name: [] for bone in those}
     now = bpy.context.scene.frame_current
     for curve in curves(rig):
         frames = [key.co.x for key in curve.keyframe_points]
@@ -283,28 +296,14 @@ def _keys(rig, those: list) -> tuple[dict, dict]:
     return {bone: sorted(frame for frame in its if frame < ends.get(bone, float("inf"))) for bone, its in out.items()}, same
 
 
-def _break(rig, frame: int, those: list) -> None:
+def _break(rig, frame: int, those: list, switch: str) -> None:
     """Keep controls as they are up to a frame, whatever they're given after it: their curves go through the same places, and stop there."""
     paths = {posing._path(bone, what) for bone in those for what in _moves(bone)}
     there = {curve.data_path for curve in curves(rig)}
     for bone in those:
-        for what in (*_moves(bone), f'["{WITH}"]'):
+        for what in (*_moves(bone), f'["{switch}"]'):
             if posing._path(bone, what) not in there:
                 bone.keyframe_insert(what, frame=frame)
     for curve in curves(rig):
-        if curve.data_path in paths or curve.data_path in {posing._path(bone, f'["{WITH}"]') for bone in those}:
-            points = curve.keyframe_points
-            around = [max((key for key in points if key.co.x < frame), key=lambda key: key.co.x, default=None), min((key for key in points if key.co.x > frame), key=lambda key: key.co.x, default=None)]
-            were = around[1].co.x if around[1] else None, around[1] and (around[1].handle_left_type, around[1].handle_right_type)
-            for key in around:   # (Blender keeps a curve's shape as a key goes into it only between handles it doesn't place itself)
-                if key is not None:
-                    key.handle_left_type = key.handle_right_type = "FREE"
-            if not any(key.co.x == frame for key in points):
-                points.insert(frame, curve.evaluate(frame), options={"FAST"})
-            for key in points:
-                if key.co.x == frame:
-                    key.handle_left_type = key.handle_right_type = "FREE"
-                    key.interpolation = "CONSTANT"
-                elif key.co.x == were[0]:
-                    key.handle_left_type, key.handle_right_type = were[1]
-            curve.update()
+        if curve.data_path in paths or curve.data_path in {posing._path(bone, f'["{switch}"]') for bone in those}:
+            held(curve, frame, True)

@@ -418,6 +418,10 @@ def story():
                              ("operator", "hoard.go_with"), [("prop", f'["{posing.TWIST}"]'), ("prop", f'["{posing.SHRUG}"]')], ("prop", "use_auto_ik"), ("operator", "hoard.remove_controls")], down=500)
     beside("posing", "picker")
     yield from snap("pick", [("prop", "is_visible"), ("operator", "hoard.pick")], panel.HOARD_PT_picker, down=1200)
+    beside("posing", "keyframes")
+    bpy.context.scene.use_preview_range, bpy.context.scene.frame_preview_start, bpy.context.scene.frame_preview_end = True, 20, 80
+    yield from snap("keys", [("operator", "hoard.key_controls"), ("operator", "hoard.snap_limb"), ("prop", "every_frame")], panel.HOARD_PT_keyframes, down=2000)
+    bpy.context.scene.use_preview_range = False
     space.overlay.show_bones = False
     with there():
         bpy.ops.object.mode_set(mode="OBJECT")

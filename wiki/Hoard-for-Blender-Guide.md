@@ -6,6 +6,11 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 
 ## On this page
 
+- [What's new in 0.19.0](#whats-new-in-0190)
+- [What's new in 0.18.0](#whats-new-in-0180)
+- [What's new in 0.17.0](#whats-new-in-0170)
+- [What's new in 0.16.0](#whats-new-in-0160)
+- [What's new in 0.15.0](#whats-new-in-0150)
 - [What's new in 0.14.0](#whats-new-in-0140)
 - [What's new in 0.13.0](#whats-new-in-0130)
 - [What's new in 0.12.0](#whats-new-in-0120)
@@ -45,6 +50,17 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - [What the import message means](#what-the-import-message-means)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
+
+## What's new in 0.19.0
+
+- **Hair, ears and clothes have controls.** One curls a whole strand, an ear or a side of a skirt. Hoard finds them by what makes them swing in
+  VRChat. See [Hair, ears and clothes](#hair-ears-and-clothes).
+- **Eyes that look at something.** Move a ball in front of the face, and both eyes follow it, the head too if you like. See [Eyes](#eyes).
+- **From IK to FK, or back, over a whole animation,** and a button that keyframes every control. See [Keyframes](#keyframes).
+- **One control curls a tail,** and a tail can stay where it is as the hips move. See [Tails](#tails).
+- **Turn the body round its middle,** for a flip or a fall, in place of its hips. See [The body](#the-body).
+- **The same pose on the other side,** as in a mirror, with Blender's own **Paste Pose Flipped**. See
+  [The same pose on the other side](#the-same-pose-on-the-other-side).
 
 ## What's new in 0.18.0
 
@@ -469,7 +485,8 @@ begins, from its own animator, from VRCFury and from Modular Avatar, with every 
 
 ### Not brought in
 
-PhysBones, contacts, lights, sounds and animations stay in Unity. The avatar's animator is read only to work out how it begins.
+PhysBones, contacts, lights, sounds and animations stay in Unity. The avatar's animator is read only to work out how it begins, and its PhysBones
+only to find which bones are [hair, ears and clothes](#hair-ears-and-clothes).
 
 ### When it uses files from elsewhere
 
@@ -598,6 +615,9 @@ these, and leaves you in Pose Mode:
   a line through it (0.18.0).
 - **A pin over each finger** (**new in 0.17.0**) that curls it, and a bone for each of its joints. See [Hands](#hands).
 - **An arc behind each heel** (**new in 0.17.0**) that rolls the foot, and one in front of its toes. See [Feet](#feet).
+- **A ball in front of its face** (**new in 0.19.0**) that its eyes look at. See [Eyes](#eyes).
+- Hair, ears, skirts and whatever else swings have theirs when you ask for them (**new in 0.19.0**). See
+  [Hair, ears and clothes](#hair-ears-and-clothes).
 
 Only what can be moved shows. The thin lines show where a limb, the neck or a tail goes, and can't be selected.
 
@@ -660,6 +680,8 @@ and choose **Hips** under **Goes With** in **Pose Controls**.
 | The ball at an elbow | As its hand's, but for **Head**; or **Hand** | **Floor Circle** |
 | The ball at a knee | As its foot's; or **Foot** | **Floor Circle** |
 | The ring round the head | **Floor Circle** or **Chest** | **Chest** |
+| The ball at the tip of a tail (**new in 0.19.0**) | **Nothing**, **Floor Circle** or **Hips** | **Hips** |
+| The ball the eyes look at (**new in 0.19.0**) | **Nothing**, **Floor Circle**, **Hips**, **Chest** or **Head** | **Head** |
 
 - **Nothing moves when you choose.** Several controls can be changed at once: select them all first.
 - **It can change partway through an animation:** the hand picks up a cup, and goes with the head from then on. If the control is animated, or
@@ -707,6 +729,9 @@ avatar's own turn as they do.
 - **Turn them** to turn the body.
 - **Move or turn the square at the hips** (**new in 0.15.0**), and all of it goes along: the feet stay where they are, and so do the hands,
   while they're on IK. The circle at the hips, turned by itself, turns only them and what's on them.
+- **The square can turn the body round its middle** (**new in 0.19.0**), for a flip, a fall or a lean. Select it, and under **Turns Round** choose
+  **Body's Middle** in place of **Hips**. Nothing moves as you choose, and it can change partway through an animation, as
+  [Goes With](#what-a-control-goes-with) does.
 - **Move or turn the circle on the floor** (**new in 0.16.0**) to take the avatar somewhere else, its hands and feet too. The triangle on it
   points the way the avatar faces.
 - **Move the ring at the chest** (**new in 0.13.0**), and the back bends from the hips up. The head and shoulders go with it, and the hips stay
@@ -723,6 +748,20 @@ avatar's own turn as they do.
 - **Body** has two buttons, **On** and **Off**. Off, the yellow bones are hidden and you turn the avatar's own. It keeps the pose it's in, and
   is keyframed as a limb is. The head's ring is off with it (0.16.0).
 - A body that's already animated begins with it off.
+
+### Eyes
+
+**New in 0.19.0.** An avatar whose eye bones Hoard knows has a ball in front of its face. Move it, and both eyes look at it.
+
+| Slider, with the ball selected | What it does |
+|---|---|
+| **Eyes Look Here** | How far the eyes follow the ball: all the way at first. At 0 you turn the avatar's own eye bones |
+| **Head Turns Here** | How far the head turns to it as well: not at all at first |
+
+- The eyes turn up to 25° to a side and 15° up or down, and the head up to 70° and 45°, so a ball behind the avatar doesn't turn its eyes inside out.
+- **It goes with the head** at first. Choose **Floor Circle** or **Nothing** under **Goes With**, and the eyes stay on one spot as the avatar moves.
+- Eyes that are already animated go on as they are, until you raise **Eyes Look Here**.
+- Many avatars' eyes are moved by shape keys as well, or only by those. [Shape keys](#shape-keys) has them.
 
 ### How much goes along
 
@@ -749,9 +788,60 @@ are in **Pose Controls**:
 - **IK:** move the ball, and the tail bends to it. The ball goes along when you move or turn the hips.
 - **FK:** you turn it bone by bone, with bones that join up. **Off** has you turn the tail's own. It keeps the pose it's in when you go from
   one to another, and in IK it bends from that shape: to curl a tail your way, turn its bones in FK, choose IK, then move the ball.
+- **The arc at its base** (**new in 0.19.0**) curls all of it on FK: select it and press **R**, **X**, **X**. Each bone takes an equal share, and its
+  tip turns twice as far as the arc. Turn the bones one by one on top of that.
+- **It can stay as the hips move** (**new in 0.19.0**). On IK, select the ball and choose **Floor Circle** or **Nothing** under
+  [Goes With](#what-a-control-goes-with). On FK, select its first circle and lower **Turn with the Body**.
 - An avatar with several tails has a ball and a row for each: **Tail 1**, **Tail 2** and so on.
 - A tail is found by its bones' names: **Tail**, **tail_01**, **しっぽ**, **꼬리** and the like. A ponytail isn't one, and nor are a coat's
   tails. It needs two bones or more.
+
+### Hair, ears and clothes
+
+**New in 0.19.0.** Open **Hair, Ears and Clothes** under **Pose Controls**, and choose **Add Controls**. The number on it is how many strands Hoard found:
+a strand is a lock of hair, an ear, one side of a skirt, a ribbon, or anything else of a few bones in a row. Hoard goes by the avatar's PhysBones,
+which make them swing in VRChat.
+
+- **The arc at the base of each** curls all of it: select it and press **R**, **X**, **X**. Each bone takes an equal share.
+- **The circles** turn one bone each, on top of that. They join up, so [Auto IK](#auto-ik) can pull a strand by its tip.
+- **Select them from the panel,** where there's a button for each, sorted by the bone they're on. The one with a number selects all of those, to curl a
+  whole skirt or head of hair at once. Hold **Shift** to keep what's selected.
+- **Move It by Its Tip** gives the selected strand a ball at its tip, that the rest bends to. Press it again to take the ball away.
+- **Show** hides them while you pose the rest.
+- **For a strand Hoard didn't find,** or an avatar that isn't from a prefab, select its bones in Pose Mode and choose **Add Controls to the Selected
+  Bones**.
+- Strands that are already animated are left as they are. **Remove These Controls** takes only these away, and the avatar keeps its pose.
+
+They don't swing by themselves in Blender: PhysBones stay in Unity. An avatar you imported before 0.19.0 doesn't say what swings, so import it again or
+select the bones.
+
+### Keyframes
+
+**New in 0.19.0.** Open **Keyframes and IK/FK** under **Pose Controls**:
+
+![Keyframes and IK/FK: a button for every control, and IK and FK for each part](https://hoard.furryup.link/img/docs/blender-keys-en.webp)
+
+1. Keyframe every control on this frame.
+2. Change a part to IK or FK on all of the frames shown.
+3. Keyframe each of those frames, or only the ones that have a keyframe.
+
+- **Keyframe All Controls** keyframes every control on the frame you're on: where it is, how it's turned, its sliders and what it goes with. To have the
+  **I** key and **Auto Keying** do so too, choose **Hoard Pose Controls** as the keying set in the Timeline.
+- **From IK to FK, or back, over many frames.** Press **IK** or **FK** beside an arm, a leg, the head, the back or a tail, and it changes on all of the frames
+  shown, with keyframes there in the same pose. Say a walk was made on IK, and you want to swing its arms on FK.
+- **Only the frames that have a keyframe** get one at first, which leaves you few to work with. It can move a little differently between them. Tick
+  **On Every Frame** to keyframe each frame, and it moves the same there as well.
+- **Fewer frames:** set a preview range in the Timeline (press **P** there, and drag). What comes before it and after it stays as it was.
+- It does up to 2,000 frames at once, and **Ctrl+Z** undoes it.
+
+### The same pose on the other side
+
+**New in 0.19.0.** Blender can turn a pose round, as in a mirror: what the left hand did, the right one does. Select every control with **A**, press
+**Ctrl+C**, then **Ctrl+Shift+V** (**Paste Pose Flipped** in Blender's **Pose** menu), here or on another frame. It works on IK and on FK, and for the
+fingers, the head, the tail and the eyes too. Only what you can see is pasted, so change each part to IK or FK first. Hair, ears and clothes go along
+when their bones are named for a side, such as `Ear_L` and `Ear_R`.
+
+If an older version of Hoard gave the avatar its controls, take them away with **Remove Controls** and add them again first.
 
 ### Auto IK
 
@@ -775,13 +865,13 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
 - **Remove Controls** takes all of it away. The avatar keeps the pose it's in.
 - **Controls from an earlier version** go on as they are. **Add the Rest of Its Controls** adds what's new since: the body's and the tail's
   (0.12.0), the ring at the chest (0.13.0), the head's, the hips' and the FK bones of the limbs (0.15.0), the circle on the floor and what
-  goes along (0.16.0), the fingers', the feet's and the shoulders' (0.17.0), and a chest ring that turns and what each control goes with
-  (0.18.0). It keeps its pose, and what's animated goes on as it is:
+  goes along (0.16.0), the fingers', the feet's and the shoulders' (0.17.0), a chest ring that turns and what each control goes with
+  (0.18.0), and the eyes' ball, a tail's arc and what the square at the hips turns round (0.19.0). It keeps its pose, and what's animated goes on as it is:
   nothing goes along with an animated ring until you move its sliders, and on an animated body, no shoulder goes along with its hand until
   then either. The same button puts back the controls of an arm, a leg or the body that you've deleted some of.
 - It works on any armature whose body, arms or legs Hoard knows, not only a prefab's: by Unity's own settings for the avatar, or by the
   bones' names (**UpperArm_L**, **Left elbow**, **thigh.L** and the like). A limb it doesn't know has no controls.
-- Ears and twist bones have none: turn their own bones.
+- Twist bones have none: turn their own bones.
 
 ## Particles
 
@@ -1312,8 +1402,8 @@ with the picture, colour, decals, normal map, metal, roughness, glow and matcaps
 
 ### Can I pose an avatar, or animate it?
 
-Yes. Its bones are Blender's like any other's, and [Pose controls](#pose-controls) let you move it by its hands and feet. Its
-animations stay in Unity.
+Yes. Its bones are Blender's like any other's, and [Pose controls](#pose-controls) let you move it by its hands and feet, curl its hair
+and tail, and keyframe all of it. Its animations stay in Unity.
 
 ### Can I import a VRChat avatar's whole menu?
 
