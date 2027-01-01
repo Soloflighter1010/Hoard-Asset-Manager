@@ -2451,7 +2451,7 @@ def a_back_that_bends():
     k, pose = posing.body(rig), rig.pose.bones
     parts, ring = k["parts"], pose[k["reach"]]
     chest, neck = pose[parts["Chest"][0]], pose["Neck"]
-    same((ring.name, ring.custom_shape_transform, posing._hidden(rig, ring.name)), ("Chest IK", None, False))   # (drawn where it is itself, so that it stays under your mouse)
+    same((ring.name, ring.custom_shape_transform.name, posing._hidden(rig, ring.name)), ("Chest IK", "Chest IK (shown)", False))   # (drawn round the chest, and on with your mouse past that)
     assert (ring.head - neck.head).length < 1e-4 * size, "it's where its chest ends"
 
     def to(way):
@@ -2926,8 +2926,8 @@ def a_circle_on_the_floor():
     facing = root.matrix.to_3x3()
     assert facing.col[1].angle(posing._forward(rig, posing.limbs_of(rig))) < 0.05 and abs(facing.col[2].normalized().z) > 0.99, "it lies flat, and points forward"
     assert root.matrix.translation.z <= min(sole.z for sole in soles) + 1e-4 * size, "under its feet"
-    for name in (k["move"], *(one[part] for one in posing.kept(rig).values() for part in ("hold", "aim"))):
-        same(rig.data.bones[name].parent.name, root.name)
+    riding, ends = importlib.import_module(f"{NAME}.riding"), [one[part] for one in posing.kept(rig).values() for part in ("hold", "aim")]
+    same((rig.data.bones[k["move"]].parent.name, [pose[name][riding.WITH] for name in ends]), (root.name, [riding.FLOOR] * 8))
     before, there = an_avatars_pose(rig, own), root.matrix.copy()
     root.location = Vector((0.3, 0.2, 0.1)) * size
     turned_about(root, facing.col[2], 70)
