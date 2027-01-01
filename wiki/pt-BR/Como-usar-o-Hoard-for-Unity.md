@@ -91,7 +91,7 @@ Desde a 0.13.0, o quadro do projeto em **Projetos**, no Hoard, mostra a cena del
 
 **Com o VRChat Creator Companion (VCC):**
 
-1. Abra o [site do Hoard](https://hoard.furryup.link/#unity) e escolha **Adicionar ao VCC**. Ou, no VCC, vá em **Settings › Packages › Add Repository** e cole
+1. Abra o [site do Hoard](https://hoard.furryup.link/pt-br/#unity) e escolha **Adicionar ao VCC**. Ou, no VCC, vá em **Settings › Packages › Add Repository** e cole
    `https://hoard.furryup.link/index.json`.
 2. Adicione o **Hoard** ao seu projeto, como qualquer outro pacote. O VCC oferece atualizações quando há uma versão nova.
 

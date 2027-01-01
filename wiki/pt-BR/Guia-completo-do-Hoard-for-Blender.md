@@ -136,14 +136,14 @@ Instale-o pelo repositório do Hoard, para o Blender oferecer a você cada vers�
 
 1. Em **Editar › Preferências › Get Extensions**, abra **Repositories**, escolha **+ › Add Remote Repository...** e cole
    `https://hoard.furryup.link/blender/index.json`. Ou arraste o próprio botão **Hoard for Blender** do
-   [site do Hoard](https://hoard.furryup.link/#blender) para a janela do Blender: escolha **Add Repository...**, depois arraste-o de novo e escolha **OK**.
+   [site do Hoard](https://hoard.furryup.link/pt-br/#blender) para a janela do Blender: escolha **Add Repository...**, depois arraste-o de novo e escolha **OK**.
 2. Instale o **Hoard** pela lista dali. Na primeira vez, o Blender pede para acessar a internet: escolha **Allow Online Access**.
 
 Dali em diante, o Blender oferece cada versão nova com as atualizações das suas outras extensões. Para procurar uma agora, escolha **Check for Updates** em **Get Extensions**.
 
 ### Blender 4.0 ou 4.1
 
-O Blender 4.0 e o 4.1 não têm repositórios de extensões. Baixe `hoard-for-blender-<version>.zip` com o botão **Hoard for Blender** no [site do Hoard](https://hoard.furryup.link/#blender), e não o descompacte. Escolha **Editar › Preferências › Complementos › Instalar...** (Edit › Preferences › Add-ons › Install...), escolha o `.zip`, e depois marque **Hoard**. Instale cada versão nova do mesmo jeito.
+O Blender 4.0 e o 4.1 não têm repositórios de extensões. Baixe `hoard-for-blender-<version>.zip` com o botão **Hoard for Blender** no [site do Hoard](https://hoard.furryup.link/pt-br/#blender), e não o descompacte. Escolha **Editar › Preferências › Complementos › Instalar...** (Edit › Preferences › Add-ons › Install...), escolha o `.zip`, e depois marque **Hoard**. Instale cada versão nova do mesmo jeito.
 
 ### Por que um `.zip` arrastado não se atualiza
 

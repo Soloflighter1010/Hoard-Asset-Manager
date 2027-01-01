@@ -3,7 +3,7 @@
 
 HoardはWindows、macOS、Linux(AppImage、.deb、Flatpak)向けのアプリです。3つのどれでも、ソースから実行することもできます。
 
-[GitHubのHoardのリリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)から、または[HoardのWebサイト](https://hoard.furryup.link/#download)のダウンロードボタンからダウンロードしてください。どちらも同じファイルにつながっています。Hoardを公開しているのはこの2か所だけです。
+[GitHubのHoardのリリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)から、または[HoardのWebサイト](https://hoard.furryup.link/ja/#download)のダウンロードボタンからダウンロードしてください。どちらも同じファイルにつながっています。Hoardを公開しているのはこの2か所だけです。
 
 ## Windows
 
@@ -43,7 +43,7 @@ Hoardのウィンドウは、Microsoft Edge WebView2(アプリの中にWebペー
 
 Hoardを使うのに、ここに書いたことは必要ありません。ファイルがHoardのメンテナーの公開したもので、手を加えられていないことを確かめたい人のための説明です。
 
-- **いちばん簡単な確かめ方:** [GitHubのHoardのリリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)か、[HoardのWebサイト](https://hoard.furryup.link/#download)のダウンロードボタンからだけダウンロードします。Windowsでは、インストーラーの発行元(上の警告の中、またはファイルの **プロパティ** の **デジタル署名** タブ)がHoardのメンテナーです。
+- **いちばん簡単な確かめ方:** [GitHubのHoardのリリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)か、[HoardのWebサイト](https://hoard.furryup.link/ja/#download)のダウンロードボタンからだけダウンロードします。Windowsでは、インストーラーの発行元(上の警告の中、またはファイルの **プロパティ** の **デジタル署名** タブ)がHoardのメンテナーです。
 - **ウイルススキャン:** どのファイルも、リリースを公開する前にVirusTotalでスキャンされ、リリースノートから各ファイルのレポートを開けます。Mac版のHoardはAppleの署名がなく、新しく署名したプログラムはまだ評判が少ないので、まれに1つか2つのエンジンが誤って検出することがあります。どのエンジンかはレポートでわかります。いずれにしても、各リリースは公開前に人の目で確認しています。
 - **ファイルの指紋:** 各リリースには、ファイルごとのSHA-256の指紋が載っています。英数字の長い文字列で、ファイルが1バイトでも変わると変わります。リリースのページの `SHA256SUMS-windows-x86_64.txt`(Windowsのインストーラー)、`SHA256SUMS-macos-apple-silicon.txt` と `SHA256SUMS-macos-intel.txt`(Mac用のファイル)、`SHA256SUMS-linux-x86_64.txt`(AppImageと.deb)、`SHA256SUMS-flatpak.txt`(Flatpak)、`SHA256SUMS.txt`(ソースのzip)にあります。自分のファイルの指紋を見るには、Windowsではスタートメニューから **PowerShell** を開いて `Get-FileHash `(後ろにスペース)と入力し、ダウンロードしたファイルをウィンドウにドラッグしてEnterを押します。Macでは **ターミナル** を開いて `shasum -a 256 ` と入力し、ファイルをドラッグします。Linuxでは `sha256sum` で同じようにします。表示された文字列が、そのファイルの欄にあるものと同じなら大丈夫です(大文字か小文字かは関係ありません)。
 - **どうビルドしたか:** どのリリースも、このリポジトリからGitHub Actionsで直接ビルドされ、どうビルドしたかの署名付きの記録があります。[GitHub CLI](https://cli.github.com/)で `gh attestation verify <file> -R Soloflighter1010/Hoard-Asset-Manager` を実行すると、ファイルをその記録と照らし合わせます。
@@ -66,7 +66,7 @@ Hoardのブラウザーが初めてストアにサインインするとき、mac
 
 **進み方:** **完了** を選びます(ゴミ箱に入れないでください)。**システム設定 › プライバシーとセキュリティ** を開いて、Hoardについてのメッセージまでスクロールし、**このまま開く** を選びます。macOSが確認してきたら、許可してください。このバージョンが止められることはもうありません。
 
-**本物のHoardか確かめるには:** [最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)か[HoardのWebサイト](https://hoard.furryup.link/#download)からだけダウンロードしてください。ほかの確かめ方は[ダウンロードしたファイルを確かめる](#ダウンロードしたファイルを確かめる)をご覧ください。
+**本物のHoardか確かめるには:** [最新リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest)か[HoardのWebサイト](https://hoard.furryup.link/ja/#download)からだけダウンロードしてください。ほかの確かめ方は[ダウンロードしたファイルを確かめる](#ダウンロードしたファイルを確かめる)をご覧ください。
 
 **アップデート:** **設定 › Hoardのアップデート** で新しいバージョンに **アップデート** します。Windowsと同じように、Hoardがダウンロードし、Hoardの署名があるときだけ残して、アプリケーションのアプリを置き換え、もう一度開きます。**アンインストール:** **Hoard** をアプリケーションからゴミ箱にドラッグします。設定、ライブラリ、サインイン、タグは `~/Library/Application Support/Hoard` にあり、削除しない限り残ります([Hoardの保存場所](Hoardの保存場所#すべてを削除する)をご覧ください)。
 

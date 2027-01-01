@@ -72,7 +72,7 @@ Hoard 앱이 프로젝트에 넣은 상품([프로젝트](프로젝트#프로젝
 
 **VRChat Creator Companion(VCC)으로:**
 
-1. [Hoard 웹사이트](https://hoard.furryup.link/#unity)를 열고 **Add to VCC**를 고르세요. 또는 VCC에서 **Settings › Packages › Add Repository**로 가서 `https://hoard.furryup.link/index.json`을 붙여 넣으세요.
+1. [Hoard 웹사이트](https://hoard.furryup.link/ko/#unity)를 열고 **VCC에 추가**를 고르세요. 또는 VCC에서 **Settings › Packages › Add Repository**로 가서 `https://hoard.furryup.link/index.json`을 붙여 넣으세요.
 2. 다른 패키지처럼 프로젝트에 **Hoard**를 추가하세요. 새 버전이 나오면 VCC가 업데이트를 알려 줘요.
 
 **VCC가 저장소를 추가하지 못하거나, Hoard를 더 이상 찾지 못하나요?** 2026년 10월에 목록 주소가 바뀌었어요. 예전 주소(`https://soloflighter1010.github.io/Hoard-Asset-Manager/index.json`)는 VCC가 따라가지 못하는 방식으로 웹사이트 자체 주소로 넘겨줘요. VCC의 **Settings › Packages**에서 예전 저장소를 지운 다음 `https://hoard.furryup.link/index.json`을 추가하세요.

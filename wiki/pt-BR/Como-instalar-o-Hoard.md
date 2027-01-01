@@ -5,7 +5,7 @@ O Hoard é um aplicativo para Windows, macOS e Linux (um AppImage, um .deb ou um
 código-fonte nos três.
 
 Baixe-o nas [versões do Hoard no GitHub](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest),
-ou com os botões de download do [site do Hoard](https://hoard.furryup.link/#download), que levam aos mesmos arquivos.
+ou com os botões de download do [site do Hoard](https://hoard.furryup.link/pt-br/#download), que levam aos mesmos arquivos.
 Esses são os únicos lugares em que o Hoard é publicado.
 
 ## Windows
@@ -75,7 +75,7 @@ Hoard publicou, sem alterações.
 
 - **O jeito mais simples:** baixe só das
   [versões do Hoard no GitHub](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest) ou com os botões de
-  download do [site do Hoard](https://hoard.furryup.link/#download). No Windows, o fornecedor do instalador (no aviso acima, ou nas
+  download do [site do Hoard](https://hoard.furryup.link/pt-br/#download). No Windows, o fornecedor do instalador (no aviso acima, ou nas
   **Propriedades** do arquivo, na aba **Assinaturas Digitais**) é quem mantém o Hoard.
 - **Uma verificação de vírus:** todo arquivo passa pelo VirusTotal antes de uma versão ser publicada, e as notas da versão têm o
   link do relatório de cada arquivo. O aplicativo do Hoard para Mac não é assinado pela Apple, e um programa recém-assinado ainda
@@ -124,7 +124,7 @@ mensagem sobre o Hoard e escolha **Abrir Mesmo Assim**; confirme se o macOS perg
 
 **Como conferir se é mesmo o Hoard:** baixe-o só da
 [versão mais recente](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/latest) ou do
-[site do Hoard](https://hoard.furryup.link/#download). Para saber mais, veja [Como conferir um download](#como-conferir-um-download).
+[site do Hoard](https://hoard.furryup.link/pt-br/#download). Para saber mais, veja [Como conferir um download](#como-conferir-um-download).
 
 **Como atualizar:** **Configurações › Atualizações do Hoard** e depois **Atualizar para** a versão mais nova, como no Windows: o
 Hoard a baixa, só a aceita se levar a assinatura do Hoard, troca o aplicativo em Aplicativos e o abre de novo.
