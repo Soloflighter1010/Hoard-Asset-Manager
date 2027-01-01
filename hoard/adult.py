@@ -8,7 +8,7 @@ A product is for adults when, in this order:
 - its store said so when Hoard read it: a library item's or a wishlist product's "adult" (Booth's is_adult, Jinxxy's
   content warnings Suggestive or Explicit, an R-18 or NSFW badge on a wishlist's card).
 - its creator's tags, your own tags or its name say so: R-18, NSFW, 18+ and the words creators commonly use for it,
-  in English, Japanese and Korean (TAGS, IN_A_NAME; issue #449), and the List of Dirty, Naughty, Obscene, and Otherwise
+  in English, Japanese, Korean and Portuguese (TAGS, IN_A_NAME; issue #449), and the List of Dirty, Naughty, Obscene, and Otherwise
   Bad Words' that say it (LISTED: hoard/adult_words.py), so a product named that way is marked as it's read.
   Words that only look adult are left out: "adult" or "mature" alone (an avatar that looks grown up), "sexy", nude
   (a colour), lingerie and swimwear, R-15, and "NSFW非対応", "no NSFW" and the like (NOT_ADULT).
@@ -40,11 +40,15 @@ TAGS = frozenset({
     "성인용", "19금", "후방주의",
     "성인전용", "성인 전용", "19세 이상", "19세이상", "19세 미만 금지", "청소년 이용불가", "청소년이용불가", "청불",
     "미성년자 구매불가", "nsfw 지원",
+    "conteúdo adulto", "conteudo adulto", "para adultos", "só para adultos", "para maiores", "para maiores de 18", "maiores de 18",
+    "proibido para menores", "sem censura", "erótico", "erotico", "erótica", "erotica", "pornô", "porno",
 })
 # ...and the same said in a product's name: "[R-18] Outfit", "Body (NSFW)", "18+ version".
 IN_A_NAME = re.compile(r"(?<![a-z0-9])(?:r[-\s]?18g?|nsfw|18\+|adults?[-\s]only|uncensored|18禁|成人向け|成年向け|成人指定"
                        r"|成人専用|18歳(?:未満|以上)|無修正|全裸|アダルト|19금|성인용|성인\s?전용|19세\s?(?:이상|미만)"
-                       r"|청소년\s?이용\s?불가|미성년자?\s?(?:구매|이용|관람)\s?불가)(?![a-z0-9])", re.I)
+                       r"|청소년\s?이용\s?불가|미성년자?\s?(?:구매|이용|관람)\s?불가"
+                       r"|conte[uú]do\s+adulto|(?:para\s+)?maiores\s+de\s+18|proibid[oa]\s+para\s+menores|sem\s+censura"
+                       r"|[\[(]\s?\+18\s?[\])])(?![a-z0-9])", re.I)
 # ...unless it's said the other way: "NSFW非対応" (no NSFW version), "No NSFW", "non-R18", "NSFW 미지원" and the like.
 NOT_ADULT = re.compile(r"(?<![a-z0-9])(?:non|no|not|without)[-\s]?(?:nsfw|r[-\s]?18)(?![a-z0-9])"
                        r"|(?:nsfw|r[-\s]?18)[-\s]?(?:free(?![a-z0-9])|非対応|なし|無し|不可|미지원|없음)|非(?:nsfw|r[-\s]?18)", re.I)

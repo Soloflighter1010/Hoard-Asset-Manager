@@ -12,6 +12,10 @@ const I18N = (() => {
   let catalog = {};
   try { catalog = data ? JSON.parse(data.textContent) : {}; } catch (e) { catalog = {}; }
   const exact = new Map(), patterns = [];
+  // A number of things in a translation: Japanese's and Korean's counters, and the things themselves in Portuguese
+  const COUNTED = new RegExp("\\{(\\d+)\\}\\s?(?:[件個つ枚回人本개건번장명]|(?:" +
+    "produtos|arquivos|item|itens|conjuntos|listas|pacotes|backups|downloads|lojas|atualizações|assets|pastas|cópias|projetos|" +
+    "tags|coisas|modelos|páginas|imagens|endereços|mudanças|notificações|notas|links|partes|materiais|prefabs|scripts)(?![a-zà-ÿ]))", "g");
   // Text as a regular expression that matches it literally.
   const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const [key, value] of Object.entries(catalog)) {
@@ -26,14 +30,22 @@ const I18N = (() => {
     }).join("") + "$", "s");
     // the longest fixed part, to skip a pattern quickly when the text doesn't have it
     const fixed = parts.filter(x => !/^\{\d+\}$/.test(x)).sort((a, b) => b.length - a.length)[0] || "";
-    patterns.push({ rx, order, value, fixed });
+    // what's counted ("{0}件", "{0}개", "{0} produtos") is a number: "Link from the email" isn't "{0} from {1}", so
+    // many of a store's, and "Folder Hats, 3 products" isn't so many products
+    const counted = new Set([...value.matchAll(COUNTED)].map(m => +m[1]));
+    patterns.push({ rx, order, value, fixed, counted, words: key.replace(/\{\d+\}/g, "").length, several: /[.!?] /.test(key) });
   }
-  patterns.sort((a, b) => b.fixed.length - a.fixed.length);   // the most specific first
+  patterns.sort((a, b) => b.fixed.length - a.fixed.length || b.words - a.words);   // the most specific first
+  const several = patterns.filter(p => p.several), single = patterns.filter(p => !p.several);   // more than one sentence, or one
   const on = exact.size + patterns.length > 0;
   // Text with its spaces collapsed, as the catalog's keys are.
   const norm = s => String(s).replace(/\s+/g, " ").trim();
+  // Portuguese writes a number's comma and point the other way round, and Japanese has no space between sentences
+  const commas = /^pt\b/i.test(document.documentElement.lang), spaced = !/^ja\b/i.test(document.documentElement.lang);
+  // A number or a size in one of Hoard's messages ("1,200", "12.3 MB") as your language writes it.
+  const figure = s => commas && /^(?:\d{1,3}(?:,\d{3})+|[\d,]*\d\.\d+ [KMGT]?B)$/.test(s) ? s.replace(/[.,]/g, c => c === "," ? "." : ",") : s;
   // What fills a pattern's {0} is a name, a number, a path or a message of its own, never a run of English words
-  // with no translation: "All 12 files of 3 downloads are as Hoard downloaded them." isn't "{0} of {1}", and a
+  // with no translation: "Some 12 files of 3 folders are not where anyone put them." isn't "{0} of {1}", and a
   // message Hoard has no translation for stays whole, in English, rather than half translated.
   const SENTENCE = /\b[a-z]{2,}(?:[\s,]+[a-z]{2,}){2,}\b/;
   // The translation of a piece of English text: exactly, or by a pattern ({0} of {1}) with its parts filled in. null
@@ -42,7 +54,20 @@ const I18N = (() => {
     if (!key || /^[\d\s.,:;%+\-–—/()×#·…]*$/.test(key)) return null;   // numbers and marks need nothing
     const hit = exact.get(key);
     if (hit !== undefined) return hit;
-    for (const p of patterns) {
+    if (figure(key) !== key) return figure(key);
+    return fill(several, key, depth) ?? sentences(key, depth) ?? fill(single, key, depth);
+  }
+  // Several sentences, each with a translation of its own ("Checked 90 files. 2 are missing."): all of them, or null.
+  // (The mark between them stands in for a lookbehind, which older Safari can't read.)
+  function sentences(key, depth) {
+    const each = depth ? [] : key.replace(/([.!?]) (?=[A-Z0-9])/g, "$1\u0001").split("\u0001");
+    if (each.length < 2) return null;
+    const said = each.map(one => lookup(one, 1));
+    return said.includes(null) ? null : said.join(spaced ? " " : "");
+  }
+  // The first of these patterns that fits the text, filled in, or null.
+  function fill(among, key, depth) {
+    for (const p of among) {
       if (p.fixed && !key.includes(p.fixed)) continue;
       const m = p.rx.exec(key);
       if (!m) continue;
@@ -51,8 +76,8 @@ const I18N = (() => {
       // a word that changes may be a message of its own ("Failed: {0}"): translated too, two levels down at most
       p.order.forEach((n, i) => {
         const part = m[i + 1], to = depth < 2 ? lookup(part, depth + 1) : null;
-        if (to === null && SENTENCE.test(part)) fits = false;
-        values[n] = to ?? part;
+        if (to === null && SENTENCE.test(part) || p.counted.has(n) && !/^[\d.,\s]+$/.test(part)) fits = false;
+        values[n] = to ?? figure(part);
       });
       if (!fits) continue;
       return p.value.replace(/\{(\d+)\}/g, (_, n) => values[n] ?? "");
@@ -111,12 +136,24 @@ const I18N = (() => {
   }
   // missing: when given (a Set), nothing is changed, and the English that has no translation is added to it
   // (tests/test_i18n.py, and scripts/i18n_strings.py to find what's still to translate)
-  let missing = null;
+  let missing = null, said = null;
+  // Whether text is in your language already, with a name or two in it: by its letters in Japanese and Korean, and in
+  // Portuguese, written in English's, by the words and letters only it has, or as one of the catalog's translations.
+  function already(key) {
+    if (/[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(key)) return true;
+    if (!commas) return false;
+    if (/[ãõçáéíóúâêôà]|(?:^|[^\w.-])(?:de|da|dos|das|os|um|uma|para|em|na|nas|nos|que|seu|sua|e|ou|mais|por|ao)(?![\w.-])/i.test(key)) return true;
+    said ||= Object.values(catalog).filter(v => typeof v === "string").map(v => {
+      let i = 0;   // (its elements numbered as they come, as sentenceKey() reads them)
+      const as = v.replace(/<(\d+)>([\s\S]*?)<\/\1>/g, (_, n, words) => `<${i}>${words}</${i++}>`);
+      return new RegExp("^" + as.split(/\{\d+\}/).map(escape).join("(.+?)") + "$", "s");
+    });
+    return said.some(rx => rx.test(key)) || /<\d+>/.test(key) && key.split(/<\/?\d+\/?>/).map(norm).every(part => !/[A-Za-z]{2}/.test(part) || already(part));   // (or each part of it is)
+  }
   // A translation, noting English that has none while untranslated() is listing them.
   const find = key => {
     const to = lookup(key);
-    // (words already translated, with a name or two in them, aren't missing)
-    if (to === null && missing && /[A-Za-z]{2}/.test(key) && !/[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(key)) missing.add(key);
+    if (to === null && missing && /[A-Za-z]{2}/.test(key) && !already(key)) missing.add(key);
     return missing ? null : to;
   };
   // Translate one piece of text, keeping the spaces around it.
@@ -136,9 +173,9 @@ const I18N = (() => {
   // Translate an element and everything in it, a sentence at a time where it's one.
   function walk(el) {
     if (el.nodeType === 3) { if (!kept(el.parentElement || document.body)) translateText(el); return; }
-    if (el.nodeType !== 1 || SKIP.has(el.tagName) || el.getAttribute("translate") === "no") return;
-    translateAttrs(el);
-    if (el.tagName === "INPUT") return;
+    if (el.nodeType !== 1 || SKIP.has(el.tagName) && el.tagName !== "TEXTAREA" || el.getAttribute("translate") === "no") return;
+    translateAttrs(el);   // (a box to write in, too: its label and its example, never what's in it)
+    if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") return;
     if (sentence(el)) {
       const key = sentenceKey(el), to = lookup(key);
       if (to !== null && !missing) { applySentence(el, to); for (const k of el.children) translateAttrs(k); return; }
@@ -194,6 +231,8 @@ const I18N = (() => {
 const tr = I18N.t;   // the script's own words: tr("Copied"), tr("{0} files", n)
 // tr() for HTML: the words escaped, and each value (already HTML: a link, a name in <strong>) put in as it is
 const trHTML = (s, ...html) => esc(tr(s, ...html.map((_, i) => `\u0001${i}\u0002`))).replace(/\u0001(\d+)\u0002/g, (_, n) => html[n]);
+// A view's name. Archive is a place there and a button elsewhere, which Portuguese has two words for (Arquivados, Arquivar).
+const viewName = name => (name === "Archive" && I18N.lookup("Archive (the view)")) || name;
 const listed = list => new Intl.ListFormat(document.documentElement.lang || "en", { type: "conjunction" }).format(list);   // "A, B and C"
 I18N.start();
 delete document.documentElement.dataset.i18n;   // shown now: translated (or English, if there's no catalog)
@@ -344,29 +383,30 @@ const storeUrl = (store, u) => {
 };
 // Text escaped for HTML.
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-// Text folded for searching: the same width, lower case.
-const norm = s => String(s || "").normalize("NFKC").toLowerCase();
+// Text folded for searching: the same width, lower case, and without accents ("configuracoes" finds Configurações).
+const norm = s => /^[\x00-\x7f]*$/.test(s = String(s || "")) ? s.toLowerCase()
+  : s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase();
 const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 /* The Seasonal sort (issues #261, #441): the season's products first, by words in their names and tags (in English,
-   Japanese and Korean), then the rest as Recently added. Spring's from March, summer's from June, autumn's in
+   Japanese, Korean and Portuguese), then the rest as Recently added. Spring's from March, summer's from June, autumn's in
    September, Halloween's in October, Christmas's and winter's from November until early January, then winter's. */
 const WINTER_WORDS = ["winter", "冬", "겨울", "snow", "雪", "눈사람", "knit", "ニット", "니트", "scarf", "マフラー", "머플러",
-  "mitten", "ミトン", "earmuff", "耳あて", "귀마개"];
+  "mitten", "ミトン", "earmuff", "耳あて", "귀마개", "inverno", "cachecol"];
 const SEASON_WORDS = {
   spring: ["spring", "春", "봄", "sakura", "cherry blossom", "桜", "さくら", "サクラ", "벚꽃", "blossom", "flower", "floral",
     "フラワー", "花柄", "花冠", "플라워", "꽃무늬", "꽃잎", "easter", "イースター", "부활절", "pastel", "パステル", "파스텔",
-    "tulip", "チューリップ", "튤립", "daisy", "デイジー", "데이지"],
+    "tulip", "チューリップ", "튤립", "daisy", "デイジー", "데이지", "primavera", "cerejeira", "páscoa"],
   summer: ["summer", "夏", "여름", "swimsuit", "swimwear", "bikini", "水着", "ビキニ", "수영복", "비키니", "beach", "ビーチ",
     "비치", "해변", "festival", "祭り", "축제", "yukata", "浴衣", "유카타", "tropical", "トロピカル", "트로피컬", "aloha", "アロハ",
     "알로하", "sunglasses", "サングラス", "선글라스", "firework", "花火", "불꽃놀이", "watermelon", "スイカ", "수박",
-    "rash guard", "ラッシュガード", "래시가드"],
+    "rash guard", "ラッシュガード", "래시가드", "verão", "praia", "biquíni", "óculos de sol", "fogos de artifício"],
   autumn: ["autumn", "秋", "가을", "maple", "紅葉", "もみじ", "단풍", "fallen leaves", "落ち葉", "낙엽", "harvest", "収穫",
-    "수확", "acorn", "どんぐり", "도토리", "chestnut", "栗", "cardigan", "カーディガン", "가디건"],
+    "수확", "acorn", "どんぐり", "도토리", "chestnut", "栗", "cardigan", "カーディガン", "가디건", "outono", "folhas secas"],
   halloween: ["halloween", "ハロウィン", "ハロウィーン", "할로윈", "핼러윈", "pumpkin", "かぼちゃ", "カボチャ", "호박", "witch", "魔女",
     "마녀", "vampire", "吸血鬼", "뱀파이어", "ghost", "おばけ", "お化け", "유령", "spooky", "skeleton", "骸骨", "zombie", "ゾンビ",
-    "좀비", "jack-o", "trick or treat"],
+    "좀비", "jack-o", "trick or treat", "dia das bruxas", "bruxa", "abóbora", "vampiro", "fantasma", "zumbi"],
   christmas: ["christmas", "xmas", "x'mas", "クリスマス", "크리스마스", "santa", "サンタ", "산타", "reindeer", "トナカイ", "순록",
-    "gingerbread", "mistletoe", "noel", ...WINTER_WORDS],
+    "gingerbread", "mistletoe", "noel", "de natal", "natalino", "natalina", ...WINTER_WORDS],
   winter: WINTER_WORDS,
 };
 // The season on a day (today's unless given), as SEASON_WORDS names them. Christmas runs until January 6.
@@ -3384,12 +3424,14 @@ function wireAutosave() {
   });
 }
 
+// A number with so many decimals, as your language writes it: 12.3, or 12,3 in Portuguese.
+const decimals = (n, places) => n.toLocaleString(document.documentElement.lang || "en", { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false });
 // A size in bytes, KB, MB or GB.
 function sizeText(n) {
   const units = ["bytes", "KB", "MB", "GB"];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  return i ? `${n.toFixed(1)} ${units[i]}` : tr("{0} bytes", Math.round(n));
+  return i ? `${decimals(n, 1)} ${units[i]}` : tr("{0} bytes", Math.round(n));
 }
 // A time in seconds, minutes or hours and minutes.
 function timeLeft(s) {
@@ -3482,7 +3524,7 @@ function whenDone(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.toLoc
 // How long it took from a to b, in seconds, minutes or hours.
 function tookTime(a, b) {
   const s = (Date.parse(b) - Date.parse(a)) / 1000;
-  return isNaN(s) ? "" : s < 60 ? `${Math.max(0, Math.round(s))} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+  return isNaN(s) ? "" : s < 60 ? `${Math.max(0, Math.round(s))} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${decimals(s / 3600, 1)} h`;
 }
 // Draw the tasks window: what's running in each lane, what's waiting, and what's done (only when it's changed).
 function renderTasks(t) {
@@ -5920,7 +5962,7 @@ function setsRoot() {
 // searches itself: Nexyy has no API for apps to use.
 const STORE_SEARCHES = [
   ["nexyy", "Nexyy", q => q ? `https://nexyy.com/browse?q=${q}` : "https://nexyy.com/browse"],
-  ["booth", "Booth", q => `https://booth.pm/${["ja", "ko"].includes(document.documentElement.lang) ? document.documentElement.lang : "en"}/` + (q ? `search/${q}` : "items")],
+  ["booth", "Booth", q => `https://booth.pm/${["ja", "ko"].includes(document.documentElement.lang) ? document.documentElement.lang : "en"}/` + (q ? `search/${q}` : "items")],   // (Booth's other languages are Chinese)
   ["gumroad", "Gumroad", q => q ? `https://gumroad.com/discover?query=${q}` : "https://gumroad.com/discover"],
   ["jinxxy", "Jinxxy", q => q ? `https://jinxxy.com/market/browse?search_query=${q}` : "https://jinxxy.com/market/browse"],
   ["itch", "itch.io", q => q ? `https://itch.io/search?q=${q}` : "https://itch.io/game-assets"]];

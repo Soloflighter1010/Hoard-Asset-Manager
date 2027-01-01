@@ -979,7 +979,7 @@ const PASSWORD_HELP = `<details><summary>Where are my saved passwords?</summary>
 
 // the first step, so someone who doesn't read English can set Hoard up in their own language. Each language is
 // named in its own words; "Match my computer" says which one that is here.
-const LANGUAGE_NAMES = { en: "English", ja: "日本語", ko: "한국어" };
+const LANGUAGE_NAMES = { en: "English", ja: "日本語", ko: "한국어", "pt-BR": "Português (Brasil)" };
 // The browsers on this computer Hoard can sign in with (Edge, Chrome, Brave, Vivaldi, Opera...), and its own: one to
 // choose in the setup assistant, saved at once. Settings can choose another by its program.
 function setupBrowserPick(st) {
@@ -998,13 +998,13 @@ const SETUP_VIEWS = {
     const choice = (v, label, own) => `<label><input type="radio" name="setupLang" value="${v}"${now === v ? " checked" : ""}>` +
       `<span>${own ? `<strong translate="no" lang="${v}">${label}</strong>` : `<strong>${label}</strong>`}</span></label>`;
     return `<h2 id="setupTitle">Choose your language</h2>
-    <p class="muted" translate="no"><span lang="en">Choose your language</span> · <span lang="ja">言語を選んでください</span> · <span lang="ko">언어를 선택하세요</span></p>
+    <p class="muted" translate="no"><span lang="en">Choose your language</span> · <span lang="ja">言語を選んでください</span> · <span lang="ko">언어를 선택하세요</span> · <span lang="pt-BR">Escolha o seu idioma</span></p>
     <div class="closepick langpick">
       <label><input type="radio" name="setupLang" value="system"${now === "system" ? " checked" : ""}><span><strong>Match my computer</strong>
         <span class="muted" translate="no">${esc(here)}</span></span></label>
-      ${choice("en", "English", true)}${choice("ja", "日本語", true)}${choice("ko", "한국어", true)}
+      ${choice("en", "English", true)}${choice("ja", "日本語", true)}${choice("ko", "한국어", true)}${choice("pt-BR", "Português (Brasil)", true)}
     </div>
-    <p class="muted">The Japanese and Korean translations were made with AI help, so some wording may be off. <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml" target="_blank" rel="noopener noreferrer">Tell us what reads wrong</a>.</p>
+    <p class="muted">The Japanese, Korean and Brazilian Portuguese translations were made with AI help, so some wording may be off. <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml" target="_blank" rel="noopener noreferrer">Tell us what reads wrong</a>.</p>
     <p class="muted">You can change it later in Settings, under Appearance.</p>`;
   },
   // easier to read and use, from the start: each choice shows at once, and is saved as it's made
@@ -1399,7 +1399,7 @@ function renderViews() {
   const n = v => (count[v] || new Set()).size;
   HoardUI.views.show($("#views"), Object.keys(VIEWS).filter(v => v === "library" || v === "archive" || state.view === v
       || (v === "removed" && n(v)) || (v === "hidden" && p.pin_set)).map(v =>
-    ({ key: v, label: VIEWS[v], icon: VIEW_ICONS[v], count: n(v), checked: state.view === v, locked: v === "hidden" && !p.unlocked })));
+    ({ key: v, label: viewName(VIEWS[v]), icon: VIEW_ICONS[v], count: n(v), checked: state.view === v, locked: v === "hidden" && !p.unlocked })));
   const bar = $("#viewBar");
   bar.hidden = state.view === "library";
   bar.innerHTML = state.view === "archive" ? `<p>Your archive: older products you've set aside. They're out of your main library but still yours. Purchases you archived on Gumroad start out here too.</p>`

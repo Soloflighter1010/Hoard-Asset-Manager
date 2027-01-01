@@ -418,7 +418,7 @@ class RoutineChecks(IsolatedTestCase):
         os.utime(png, ns=(png.stat().st_atime_ns, png.stat().st_mtime_ns + 5_000_000_000))
         again = downloader.check_integrity(self.root)
         self.assertEqual(again["changed"], ["Rusk (Booth): body.png"])
-        self.assertIn("1 changed since Hoard downloaded it, 1 missing", downloader.integrity_summary(again))
+        self.assertIn("1 changed since Hoard downloaded it. 1 is missing.", downloader.integrity_summary(again))
         self.assertEqual(downloader.last_integrity()["changed"], ["Rusk (Booth): body.png"])
 
     def test_a_removed_product_isnt_checked(self):
@@ -3383,6 +3383,8 @@ class ProductTypes(IsolatedTestCase):
         self.assertEqual(guess("Earrings"), "accessory")
         self.assertEqual(guess("Gearing Up"), None, "whole words: 'ring' isn't in 'gearing'")
         self.assertEqual(guess("ふわふわ衣装セット"), "clothing", "Japanese, anywhere in the name")
+        self.assertEqual(guess("Vestido de verão para Rusk"), "clothing", "Portuguese too")
+        self.assertEqual(guess("Óculos redondos"), "accessory")
         self.assertEqual(guess("Quick Lighting", ["shader", "vrchat"]), "shader", "from its store's tags")
         self.assertIsNone(guess("Mochi"))
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.3.6
+
+Hoard 5.3.6 adds Brazilian Portuguese.
+
+### New
+
+- **Hoard in Brazilian Portuguese.** Choose **Português (Brasil)** in the setup assistant's first step or in **Settings**,
+  under **Appearance**. **Match my computer** does it by itself on a computer in Portuguese. Hoard's pages, notifications
+  and right-click menus are all in it, and so is the installer. It was made with AI help, as the Japanese and Korean
+  were, so please tell us what reads wrong.
+
+### Better
+
+- **Searches don't mind accents.** "cafe" finds "Café", and "configuracoes" finds "Configurações", in your products,
+  projects and settings.
+- **More of Hoard in Japanese and Korean.** What a check of your files found, the notes at the top of Archive, Removed
+  and Hidden, some tasks' names and the examples in a few boxes were still in English.
+
 ## 5.3.5
 
 Hoard 5.3.5 fixes signing in for new users: a store you haven't signed in to no longer says it's signed in, and Stores
