@@ -11,6 +11,7 @@
 - **Auto IK bends what's nearest the bone you pull the most,** in place of the whole back.
 - **Pose Controls says so when the neck or the head is bent further than most go.**
 - With **Body** off, the head's ring is off too.
+- **Hoard for Blender in Brazilian Portuguese,** when Blender is. It was made with AI help, so please tell us what reads wrong.
 - For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose, and what's animated goes on as it is.
 
 ## 0.15.1

@@ -52,6 +52,7 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
   How much is up to you. See [How much goes along](#how-much-goes-along).
 - **A circle on the floor** moves and turns the whole avatar, its hands and feet too. See [The body](#the-body).
 - **Posing is smoother.** The rings stay under your mouse, and Blender keeps up with Hoard's tab open.
+- **Brazilian Portuguese,** when Blender is in it.
 
 ## What's new in 0.15.0
 

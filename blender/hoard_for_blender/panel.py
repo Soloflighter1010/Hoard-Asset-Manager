@@ -1101,12 +1101,11 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         col, body, tails = layout.column(align=True), posing.body(rig, seen), posing.tails(rig, seen)
         names.update({tail: say("Tail") if len(tails) < 2 else say("Tail {}").format(n) for n, tail in enumerate(tails, 1)})
         if body:
-            row, following = col.row(align=True), posing.follows(rig, body) > 0.5
+            row, following = col.split(factor=0.42, align=True), posing.follows(rig, body) > 0.5
             row.label(text=say("Body"), translate=False)
+            row = row.row(align=True)
             for way, on in ((say("On"), True), (say("Off"), False)):
-                part = row.row(align=True)
-                part.scale_x = 0.6
-                part.operator("hoard.turn_body", text=way, depress=following == on, translate=False).on = on
+                row.operator("hoard.turn_body", text=way, depress=following == on, translate=False).on = on
             if body["reach"] and posing.IK in rig.pose.bones[body["reach"]]:
                 self._ways(col, rig, posing.SPINE, say("Back"), body["reach"], "IK" if posing.bends(rig, body) > 0.5 else "FK", following)
             top = posing.head(rig, seen)
@@ -1142,12 +1141,13 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         row = col.split(factor=0.27, align=True)
         row.enabled = enabled
         row.label(text=name, translate=False)
-        row = row.split(factor=0.34, align=True)
+        wide = len(say("Off")) > 4   # (it needs more room in some languages)
+        row = row.split(factor=0.26 if wide else 0.34, align=True)
         row.prop(rig.pose.bones[hold], f'["{posing.IK}"]', text="", slider=True)
         row = row.row(align=True)
         for way in ("IK", "FK", "OFF"):
             part = row.row(align=True)
-            part.ui_units_x = 2   # (as wide each, so that every row's stand in line)
+            part.ui_units_x = 2 if not wide else 4 if way == "OFF" else 1.4   # (the same in every row, so that they stand in line)
             if way == "OFF" and not off:
                 part.label(text="")
                 continue

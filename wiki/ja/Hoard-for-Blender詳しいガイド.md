@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 8d0d8a1179f9). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 09052b898b2e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -52,6 +52,7 @@
 - **首、胸、前腕も一緒に動きます。** 頭を回すと、首がその半分を受け持ちます。手をひねると、前腕も一緒にひねられます。どれだけ動くかは調整できます。[どれだけ一緒に動くか](#どれだけ一緒に動くか)をご覧ください。
 - **床の円** で、手や足ごとアバター全体を動かしたり回したりできます。[体](#体)をご覧ください。
 - **ポーズ付けがなめらかになりました。** 輪はマウスの下から離れず、Hoardのタブを開いたままでもBlenderが遅れません。
+- **ブラジルポルトガル語。** Blenderがその言語なら、Hoardもその言語になります。
 
 ## 0.15.0の新機能
 

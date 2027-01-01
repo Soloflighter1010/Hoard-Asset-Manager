@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 8d0d8a1179f9). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 09052b898b2e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -52,6 +52,7 @@
 - **목, 가슴, 아래팔도 함께 움직여요.** 머리를 돌리면 목이 그 절반을 맡아요. 손을 비틀면 아래팔도 함께 비틀려요. 얼마나 움직일지는 정할 수 있어요. [얼마나 함께 움직이는지](#얼마나-함께-움직이는지)를 보세요.
 - **바닥의 원**으로 손과 발까지 아바타 전체를 움직이고 돌려요. [몸](#몸)을 보세요.
 - **포즈 잡기가 더 부드러워요.** 고리가 마우스 아래에 그대로 있고, Hoard 탭을 열어 둬도 Blender가 느려지지 않아요.
+- **브라질 포르투갈어.** Blender가 그 언어이면 Hoard도 그 언어로 나와요.
 
 ## 0.15.0에서 새로 생긴 것
 

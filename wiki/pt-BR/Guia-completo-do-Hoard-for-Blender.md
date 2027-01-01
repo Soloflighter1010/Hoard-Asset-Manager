@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 8d0d8a1179f9). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 09052b898b2e). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -52,6 +52,7 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 - **O pescoço, o peito e os antebraços vão junto.** Gire a cabeça, e o pescoço acompanha metade. Torça uma mão, e o antebraço dela também se torce. Você decide quanto. Veja [Quanto vai junto](#quanto-vai-junto).
 - **Um círculo no chão** move e gira o avatar inteiro, com as mãos e os pés. Veja [O corpo](#o-corpo).
 - **Fazer poses ficou mais suave.** Os anéis ficam embaixo do mouse, e o Blender não atrasa com a aba do Hoard aberta.
+- **Em português do Brasil,** quando o Blender está nele.
 
 ## Novidades da 0.15.0
 
