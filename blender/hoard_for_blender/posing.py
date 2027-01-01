@@ -625,7 +625,7 @@ def _behind(rig, bones: list, forward: Vector, fresh, new: list, joined: set) ->
                 (k["as"][n], k["bend"][n], _rigid(rests @ own.matrix), along.length * 0.3, False)]
         if n:
             joined.add(k["bend"][n])
-    new.append((hold, inside, _frame(at[-1], last, side), sum((b - a).length for a, b in zip(at, at[1:])) * 0.08, False))
+    new.append((hold, inside, _frame(at[-1], last, last.cross(side)), sum((b - a).length for a, b in zip(at, at[1:])) * 0.08, False))
     return k
 
 
@@ -1038,7 +1038,8 @@ def _ring(rig, k: dict, forward: Vector, fresh, new: list, joined: set) -> None:
     new += [(bone, inside, control.matrix_local.copy(), long or control.length, False) for bone, inside, control, long in zip(bend, (k["hold"], *bend), controls, [*met, 0.0])]
     joined |= {bone for bone, long in zip(bend[1:], met) if long}
     way = controls[-1].matrix_local.to_3x3() @ Vector((0, 1, 0))
-    place = _frame(controls[-1].tail_local.copy(), way, forward if forward.cross(way).length > 0.1 else way.orthogonal())
+    aside = way.cross(forward)   # (its X is to one side, for Blender's Paste Pose Flipped)
+    place = _frame(controls[-1].tail_local.copy(), way, aside if aside.length > 0.1 else way.orthogonal())
     new.append((fresh(REACH, f"{BODY}|reach", True), k["hold"], place, 0.1 * _tall(rig, k), False))
 
 
@@ -1173,6 +1174,8 @@ def _links(rig, whose: str, k: dict, fresh, new: list, joined: set) -> None:
         along, out = _onward(own[-1], places[-1].to_3x3().col[1]), places[-1].to_3x3().col[0]
         places.append(_frame(own[-1].matrix.translation, along, out if out.cross(along.normalized()).length > 0.1 else places[-1].to_3x3().col[2]))
         long.append((rests.to_3x3() @ along).length)
+    about = Matrix.Rotation(-pi / 2 if whose in JOINED else pi / 2, 4, "Y")   # (an elbow, a knee and a tail bend about their X: so Blender's Paste Pose Flipped works)
+    places = [place @ about for place in places]
     names, places = [JOINED[whose][n] if whose in JOINED else TAIL_FK.format(n + 1) for n in range(len(own))], [_rigid(rests @ place) for place in places]
     joint, little = fresh(f"{names[0]} (joint)", f"{whose}|fk joint"), _short(long[0])
     new.append((joint, inside, places[0] @ Matrix.Translation((0, -little, 0)), little, False))

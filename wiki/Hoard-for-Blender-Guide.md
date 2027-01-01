@@ -59,6 +59,8 @@ What's new is marked with the version it came in: **New in 0.14.0**, or **New in
 - **From IK to FK, or back, over a whole animation,** and a button that keyframes every control. See [Keyframes](#keyframes).
 - **One control curls a tail,** and a tail can stay where it is as the hips move. See [Tails](#tails).
 - **Turn the body round its middle,** for a flip or a fall, in place of its hips. See [The body](#the-body).
+- **The same pose on the other side,** as in a mirror, with Blender's own **Paste Pose Flipped**. See
+  [The same pose on the other side](#the-same-pose-on-the-other-side).
 
 ## What's new in 0.18.0
 
@@ -831,6 +833,15 @@ select the bones.
   **On Every Frame** to keyframe each frame, and it moves the same there as well.
 - **Fewer frames:** set a preview range in the Timeline (press **P** there, and drag). What comes before it and after it stays as it was.
 - It does up to 2,000 frames at once, and **Ctrl+Z** undoes it.
+
+### The same pose on the other side
+
+**New in 0.19.0.** Blender can turn a pose round, as in a mirror: what the left hand did, the right one does. Select every control with **A**, press
+**Ctrl+C**, then **Ctrl+Shift+V** (**Paste Pose Flipped** in Blender's **Pose** menu), here or on another frame. It works on IK and on FK, and for the
+fingers, the head, the tail and the eyes too. Only what you can see is pasted, so change each part to IK or FK first. Hair, ears and clothes go along
+when their bones are named for a side, such as `Ear_L` and `Ear_R`.
+
+If an older version of Hoard gave the avatar its controls, take them away with **Remove Controls** and add them again first.
 
 ### Auto IK
 

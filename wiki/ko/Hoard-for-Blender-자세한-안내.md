@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 5cc6365b4091). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English b22d34405be4). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -59,6 +59,7 @@
 - **애니메이션 전체를 IK에서 FK로, 또는 그 반대로** 바꿔요. 모든 컨트롤에 키프레임을 넣는 버튼도 있어요. [키프레임](#키프레임)을 보세요.
 - **컨트롤 하나로 꼬리를 통째로 말아요.** 골반이 움직여도 꼬리를 그 자리에 둘 수 있어요. [꼬리](#꼬리)를 보세요.
 - **몸을 골반 대신 한가운데를 중심으로 돌려요.** 공중제비나 넘어지는 동작에 좋아요. [몸](#몸)을 보세요.
+- **같은 포즈를 반대쪽에,** 거울에 비춘 것처럼 붙여요. Blender의 **뒤집힌 포즈를 붙여 넣기**를 써요. [같은 포즈를 반대쪽에](#같은-포즈를-반대쪽에)를 보세요.
 
 ## 0.18.0에서 새로 생긴 것
 
@@ -667,6 +668,12 @@ Blender 안에서 저절로 흔들리지는 않아요. PhysBones는 Unity에 남
 - **처음에는 원래 키프레임이 있는 프레임에만 넣어요.** 수가 적어서 다루기 쉽지만, 그 사이의 움직임이 조금 달라질 수 있어요. **모든 프레임에 넣기**를 켜면 프레임마다 넣어서 그 사이의 움직임도 똑같아요.
 - **프레임을 줄이려면** 타임라인에서 미리보기 범위를 정하세요(타임라인 위에서 **P**를 누르고 드래그). 그 앞뒤는 그대로예요.
 - 한 번에 2,000프레임까지 되고, **Ctrl+Z**로 되돌려요.
+
+### 같은 포즈를 반대쪽에
+
+**0.19.0에서 새로.** Blender는 포즈를 거울에 비춘 것처럼 뒤집을 수 있어요. 왼손이 하던 것을 오른손이 해요. **A**로 컨트롤을 모두 고르고 **Ctrl+C**, 이어서 **Ctrl+Shift+V**를 누르세요(Blender의 **포즈** 메뉴에 있는 **뒤집힌 포즈를 붙여 넣기**). 다른 프레임에 붙여 넣어도 돼요. IK에서도 FK에서도 되고, 손가락, 머리, 꼬리, 눈도 뒤집혀요. 보이는 것에만 붙으니, 먼저 부분마다 IK나 FK로 바꿔 두세요. 머리카락, 귀, 옷은 `Ear_L`과 `Ear_R`처럼 본 이름에 좌우가 있으면 함께 뒤집혀요.
+
+이전 버전의 Hoard가 컨트롤을 넣은 아바타라면, 먼저 **컨트롤 제거**를 누르고 다시 추가하세요.
 
 ### 자동 IK
 

@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 5cc6365b4091). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English b22d34405be4). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -59,6 +59,7 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 - **De IK para FK, ou o contrário, em uma animação inteira,** e um botão que cria keyframes em todos os controles. Veja [Keyframes](#keyframes).
 - **Um só controle enrola uma cauda,** e ela pode ficar onde está enquanto o quadril se move. Veja [Caudas](#caudas).
 - **Gire o corpo em volta do meio dele,** para um salto mortal ou uma queda, e não do quadril. Veja [O corpo](#o-corpo).
+- **A mesma pose do outro lado,** como num espelho, com o **Paste Pose Flipped** do próprio Blender. Veja [A mesma pose do outro lado](#a-mesma-pose-do-outro-lado).
 
 ## Novidades da 0.18.0
 
@@ -670,6 +671,12 @@ Elas não balançam sozinhas no Blender: os PhysBones ficam no Unity. Um avatar 
 - **No começo, só os quadros que já têm um keyframe** ganham um, e assim sobram poucos para mexer. O movimento entre eles pode mudar um pouco. Marque **Em todos os frames** para criar um em cada quadro, e ali o movimento também fica igual.
 - **Menos quadros:** defina um intervalo de pré-visualização na linha do tempo (aperte **P** ali, e arraste). O que vem antes e depois dele fica como estava.
 - Ele faz até 2.000 quadros de uma vez, e **Ctrl+Z** desfaz.
+
+### A mesma pose do outro lado
+
+**Novo na 0.19.0.** O Blender consegue inverter uma pose, como num espelho: o que a mão esquerda fazia, a direita faz. Selecione todos os controles com **A**, aperte **Ctrl+C** e depois **Ctrl+Shift+V** (**Paste Pose Flipped**, no menu **Pose** do Blender), aqui ou em outro quadro. Funciona em IK e em FK, e também com os dedos, a cabeça, a cauda e os olhos. Só o que está visível recebe a pose, então mude cada parte para IK ou FK antes. Cabelo, orelhas e roupas vão junto quando o nome dos ossos diz o lado, como `Ear_L` e `Ear_R`.
+
+Se foi uma versão mais antiga do Hoard que deu os controles ao avatar, remova-os com **Remover controles** e adicione de novo antes.
 
 ### Auto IK
 

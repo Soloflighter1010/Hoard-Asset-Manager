@@ -431,6 +431,15 @@ class WhatSwings(IsolatedTestCase):
         self.assertEqual(self.strands(("Left 1", [], {}), ("Left 1", [], {})), ["Left 1, Left 2"])
         self.assertEqual(self.strands(("Left end", [], {"past": 0.1})), ["Left end"], "one bone, that goes on")
 
+    def test_a_damaged_one(self):
+        """Bones that are in each other are gone through once, and what can't be a list isn't read as one."""
+        self.HAIR = {**self.HAIR, "One": "Two", "Two": "One", "Three": "One", "Four": "Two"}
+        number = {name: 10 + 10 * n for n, name in enumerate(self.HAIR)}
+        for several, past, out in ((0, 0, ["Two"]), (0, 0.1, ["Two, Four", "Three"]), (1, 0.1, ["One, Two, Four", "Three"]), (2, 0, ["One, Two"])):
+            self.assertEqual(self.strands(("Hat", [], {"rootTransform": here(number["One"] + 1), "several": several, "past": past})), out, (several, past))
+        for wrong in ("{}", 4, "no", "{y: no}", "[1, {x: 2}]"):
+            self.assertEqual(self.strands(("Left 1", [], {"ignoreTransforms": wrong, "rootTransform": wrong, "endpointPosition": wrong})), ["Left 1, Left 2"], wrong)
+
     def test_an_outfits(self):
         prefab, _ = opened("Swinging jacket.prefab")
         self.assertEqual([[node.name for node in way] for way in swinging.strands(prefab)], [["Ribbon", "Ribbon end"]], "the ones in its model")

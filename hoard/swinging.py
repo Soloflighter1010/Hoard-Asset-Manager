@@ -36,13 +36,15 @@ def _named(prefab: Prefab, value) -> Node | None:
 
 def _along(prefab: Prefab, top: Node, fields: dict, others: set, out: list) -> None:
     """Add the strands of one PhysBone. others: where the rest of them begin, which are left to those."""
-    left = {id(node) for value in (fields.get("ignoreTransforms") or [])[:MOST] for node in [_named(prefab, value)] if node is not None}
+    ignored = fields.get("ignoreTransforms")
+    left = {id(node) for value in (ignored[:MOST] if isinstance(ignored, list) else ()) for node in [_named(prefab, value)] if node is not None}
     stays, ends = whole(fields.get("multiChildType")) == STILL, _far(fields.get("endpointPosition"))
     begins = [top] if id(top) not in left else []
     while begins and len(out) < MOST:
         way, on = [], [begins.pop(0)]
         while on and len(way) < MOST:
             way.append(on[0])
+            left.add(id(on[0]))   # (never round in a circle, in a file that's damaged)
             inside = [child for child in way[-1].children if id(child) not in left]
             on = [child for child in inside if id(child) not in others]
             if len(inside) > 1:

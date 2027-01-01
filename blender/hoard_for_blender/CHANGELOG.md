@@ -11,6 +11,8 @@
 - **A keying set of Hoard's own,** for the **I** key and Auto Keying: **Hoard Pose Controls**.
 - **One control curls a tail.** A tail can also stay where it is as the hips move, as a hand does.
 - **Turn the body round its middle** in place of its hips, for a flip or a fall.
+- **A pose can be turned round, as in a mirror,** with Blender's own **Paste Pose Flipped**. It did that for hands and feet, but not for the chest, a
+  tail, or an arm or a leg on FK. For an avatar that has its controls already, take them away and add them again.
 - For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose, and what's animated goes on as it is.
 
 ## 0.18.0

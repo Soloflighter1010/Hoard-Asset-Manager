@@ -43,10 +43,12 @@ def add(context, rig) -> None:
         sets[posing.CONTROLS if shown else posing.WORKINGS].append(name)
         return name
     for whose in lack:
-        links, joint = [bones[control] for control, _ in posing.tails(rig, seen)[whose]["fk"]], bones[seen[0][whose]["fk joint"]]
+        k = posing.tails(rig, seen)[whose]
+        links, joint = [bones[control] for control, _ in k["fk"]], bones[seen[0][whose]["fk joint"]]
         first, inside = links[0], joint.parent.name if joint.parent else None
-        side, along, _ = (way.copy() for way in first.matrix_local.to_3x3().col)
-        place = posing._frame(first.head_local.copy(), along, along.cross(side))   # (turned about its X, the tail goes up)
+        along, up = first.matrix_local.to_3x3().col[1].copy(), bones[k["bend"][0]].matrix_local.to_3x3().col[0].copy()
+        aside = along.cross(up)   # (turned about its X, the tail goes up)
+        place = posing._frame(first.head_local.copy(), along, aside if aside.length > 0.1 else first.matrix_local.to_3x3().col[0].copy())
         curl = fresh(CALLED.format(whose), f"{whose}|curl", True)
         new += [(curl, inside, place, first.length, False), (fresh(f"{curl} (bend)", f"{whose}|bend"), inside, place, first.length * 0.5, False)]
         under[joint.name] = fresh(f"{first.name} (turn)", f"{whose}|turn 0")
