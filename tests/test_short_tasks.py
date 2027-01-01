@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from tests.isolation import IsolatedTestCase
+from tests.serving import not_come
 from hoard import config, downloader, local, safety
 
 try:
@@ -120,8 +121,11 @@ class ThePageSeesItEnd(IsolatedTestCase):
         # says it isn't running, not when its work returned (its log is written to disk between, which on a busy CI
         # runner took 100 ms, while two looks were told it still ran). Counted just before the lane says so, so any
         # answer that says it's done comes after it.
+        # And it lasts until the page has seen it running: an answer that took longer than the task (on a Windows runner,
+        # the first look was answered after its half second) said it was over, and the page never saw it run.
+        seen = threading.Event()
         for lane in (srv.jobs, srv.side_jobs):
-            lane._verify = lambda *a, **k: (time.sleep(0.5), "Checked.")[1]
+            lane._verify = lambda *a, **k: (time.sleep(0.5), seen.wait(15), "Checked.")[2]
             told = lane._set
 
             def said(*a, _told=told, **k):
@@ -137,6 +141,7 @@ class ThePageSeesItEnd(IsolatedTestCase):
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
+            missing = not_come(page)
             page.goto(srv.entry_url())
             page.wait_for_function("() => typeof taskCount === 'function' && typeof watchJobsSoon === 'function'")
             page.wait_for_timeout(1500)
@@ -166,11 +171,20 @@ class ThePageSeesItEnd(IsolatedTestCase):
                 by = after[min(1, len(after) - 1)][1]
                 return after[0][0] - max([since] + answers), math.inf if by is None else by
 
+            def counted(what, js):
+                """Wait until the page has counted it, or say what it counted, when it looked and what never came."""
+                try:
+                    page.wait_for_function("() => { const c = __counts, i = c.findIndex(x => x[1] > 0); return " + js + "; }", timeout=10000)
+                except Exception as e:
+                    raise AssertionError(f"never seen {what}: {page.evaluate('[__counts, __looks, __said]')}, {missing}, {errors}") from e
+
             for n in range(3):
                 page.wait_for_timeout(900 * n + 300)   # (at different moments in the page's rhythm)
+                seen.clear()
                 page.evaluate("() => { __counts.length = 0; __looks.length = 0; window.__said = null; apiPost('/api/verify', {}); }")
-                page.wait_for_function("() => { const c = __counts, i = c.findIndex(x => x[1] > 0); return i >= 0 && c.slice(i).some(x => x[1] === 0); }",
-                                       timeout=10000)
+                counted("running", "i >= 0")
+                seen.set()
+                counted("done", "c.slice(i).some(x => x[1] === 0)")
                 counts, looks, said, end = page.evaluate("__counts"), page.evaluate("__looks"), page.evaluate("__said"), ends[-1]
                 shown = next(t for t, c in counts if c > 0)
                 done = next(t for t, c in counts if c == 0 and t > shown)
