@@ -9,10 +9,11 @@ of the products the website credits (site/credits.html), with their pictures fro
 and none is shown that isn't credited. --products shows others, in a folder as screenshots.py takes.
 
 Each function below goes to a page and takes its pictures (d.snap: its name, what's marked, in the order of the numbers, and
-which part of the page is shown). When Hoard's pages change, run this again; a mark whose thing isn't on the page any more is said.
+which part of the page is shown; with nothing marked, a picture needs no list after it). When Hoard's pages change, run this again; a mark whose thing isn't on the page any more is said.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import io
 import json
@@ -250,6 +251,324 @@ def projects(d: Docs) -> None:
     d.snap("project-new", ["#pjName", "#pjTemplate", ["[data-pj=addpkg]", "[data-pj=addset]"], "[data-pj=make]"], [".pj-h"], room=14)
 
 
+def finding(d: Docs) -> None:
+    """Finding things in the Library: what the search box offers, copies as one tile, and what's out of the way."""
+    d.go(size=ROOMY)
+    d.click("#q", "#qMenu:not([hidden])")
+    d.snap("library-search", [], ["#q", "#qMenu"], room=12)
+    d.page.keyboard.press("Escape")
+    lib = d.srv.lib
+    had = list(lib.data["items"])
+    pick = [i for i in had if "Hoodie" in i["name"]][:3]
+    lib.data["items"] = had + [{**i, "id": f"{i['id']}{n}"} for i, more in zip(pick, (1, 2, 1)) for n in range(1, more + 1)]   # (bought again)
+    try:
+        d.go(size=SIZE)
+        if d.page.locator("#stackCopies").get_attribute("aria-pressed") != "true":
+            d.page.locator("#stackCopies").click()
+        d.page.evaluate("state.q = 'hoodie'; render()")
+        d.snap("library-copies", ["#stackCopies", ".slot.stacked .badge"], [".slot", "#stackCopies"], room=12)
+    finally:
+        lib.data["items"] = had
+    d.go(size=SIZE)
+    d.page.evaluate("DATA.items.slice(4, 15).forEach((a, n) => { a.mark = n < 6 ? 'archived' : n < 8 ? 'removed' : 'hidden'; }); state.view = 'archive'; render()")
+    d.snap("library-archive", ["#views [data-view=archive]", "#views [data-view=removed]"], ["#views", ".headrow", ".slot"], room=12)
+
+
+def marked(d: Docs) -> None:
+    """A product for adults (a made-up one of your own), and one with something wrong, in their details."""
+    d.go("downloads#store=Local")
+    d.page.evaluate("Object.assign(DATA.assets.find(a => a.name === 'My Texture Set'), { adult: true, adult_from: 'you' }); render()")
+    d.click(".slot", "#detail", text="My Texture Set")
+    d.snap("library-adults", [".slot .adult-mark", "#detail .d-adult"], [".slot", "#detail .d-adult", "#detail .d-art"], room=12)
+    d.go(size=ROOMY)
+    d.page.evaluate("""() => { const a = DATA.items.find(x => x.name.includes("Hoodie / まめひなた"));
+      a.problems = [{ kind: "missing", n: 1 }]; render(); }""")
+    d.click(".slot", "#detail", text="Hoodie / まめひなた")
+    d.snap("library-something-wrong", [".slot .problem-mark", "#detail .d-problems"], [".slot.has-problem", "#detail .d-name", "#detail .d-problems"], room=12)
+
+
+def working(d: Docs) -> None:
+    """Syncing, which files to save, what's running and waiting in Tasks, and closing Hoard while it works."""
+    d.go()
+    d.click("#syncBtn", "dialog[open]")
+    d.snap("downloads-sync", [], ["dialog[open]"], room=12)
+    d.page.keyboard.press("Escape")
+    d.page.evaluate("""() => askFiles({ key: "booth:1040", store: "booth", name: DATA.items.find(a => a.name.includes("Hoodie / まめひなた")).name, creator: "RAKOKO",
+      names: ["Hoodie_v1.2.unitypackage", "Hoodie_PSD.zip", "Hoodie_Textures_4K.zip", "Hoodie_README.pdf"] }, () => {})""")
+    d.page.locator("#filesList input").first.wait_for()
+    d.page.locator("#filesList input").nth(1).uncheck()
+    d.snap("downloads-which-files", ["#filesList", "#filesAll"], ["#filesDialog"], room=12)
+    d.page.keyboard.press("Escape")
+    busy = {"id": "now", "task": "download", "label": "Download: Booth, Gumroad", "message": "Downloading from Booth", "log": [], "running": True,
+            "transfer": {"file": "Hoodie_v1.2.unitypackage", "product": "Hoodie", "got": 101_000_000, "total": 164_000_000, "speed": 9_400_000, "eta": 7}}
+    jobs = json.loads(d.page.evaluate("async () => JSON.stringify(await (await api('/api/tasks')).json())"))
+    jobs.update(current=busy, queue=[{"id": "next", "label": "Check downloads"}])
+    d.page.route("**/api/tasks*", lambda r: r.fulfill(json=jobs))
+    d.click("#tasksTab", "#tasksBody", settle=900)
+    d.snap("downloads-tasks", ["#tasksBody [data-task=stop]", "#tasksBody [data-task=remove]", "#tasksBody details"], ["#tasksWin"], room=12)
+    d.page.keyboard.press("Escape")
+    d.page.unroute("**/api/tasks*")
+    d.page.route("**/api/status*", lambda r: r.fulfill(json={"job": {"running": True, "job_label": "Download: Booth, Gumroad", "task": "download", "queue": [{"id": "next", "label": "Check downloads"}]}}))
+    d.page.evaluate("DATA.can_background = true; askClose()")
+    d.page.locator("#closeDialog[open]").wait_for()
+    d.snap("downloads-closing", [], ["#closeDialog"], room=12)
+    d.page.unroute("**/api/status*")
+    d.page.keyboard.press("Escape")
+
+
+def looking_after(d: Docs) -> None:
+    """Looking after your downloads: updates, checks, room on disk, a copy to change, and what a product needs."""
+    d.go("downloads", size=ROOMY)
+    d.page.evaluate("""() => { const day = new Date(Date.now() - 36e5).toISOString(); DATA.updates_checked = { booth: day, gumroad: day };
+      DATA.assets.filter(a => a.store !== "Local").slice(2, 6).forEach(a => { a.update = [{ file: a.files[1].path, kind: "updated" }]; }); state.view = "updates"; render(); }""")
+    d.snap("downloads-updates", ["#views [data-view=updates]", "#viewBar button"], ["#views", ".headrow", "#viewBar", ".slot"], room=12)
+    d.page.evaluate("state.view = 'downloads'; render()")
+    d.click(".slot:has(.badge)", "#detail") if d.page.locator(".slot:has(.badge)").count() else None
+    found = {"checked": d.page.evaluate("new Date(Date.now() - 6e5).toISOString()"), "problems": [
+        {"kind": "changed", "store": "booth", "name": "【3Dモデル】Hoodie / まめひなた用 Mamehinata", "path": "Textures/Hoodie_Base.png"},
+        {"kind": "changed", "store": "booth", "name": "【3Dモデル】Hoodie / まめひなた用 Mamehinata", "path": "Textures/Hoodie_Mask.png"},
+        {"kind": "missing", "store": "gumroad", "name": "Basic Tee for Spiri'vali", "path": "Textures.zip"}]}
+    d.page.route("**/api/integrity", lambda r: r.fulfill(json=found))
+    d.go("downloads")
+    d.page.evaluate("openCheck()")
+    d.page.locator("#checkDialog[open]").wait_for()
+    d.snap("downloads-checking", ["#checkList [data-check=again]", "#checkList [data-check=keep]", "#checkList [data-check=forget]"], ["#checkDialog"], room=12)
+    d.page.unroute("**/api/integrity")
+    d.page.keyboard.press("Escape")
+    d.go("downloads", size=ROOMY)
+    d.click("#views [data-view=space]", settle=1500)
+    d.snap("downloads-disk-space", [], ["#spaceGlance"], room=12)
+    d.go("downloads", size=ROOMY)
+    d.page.evaluate("""() => { const a = DATA.assets.find(x => x.name.includes("Hoodie / まめひなた")), other = DATA.assets.find(x => x.name.includes("まめひなた Mamehinata"));
+      a.needs = { read: true, tools: [{ name: "lilToon", versions: ["1.8.5"], url: "https://lilxyzw.github.io/lilToon/" }, { name: "Modular Avatar", versions: [], url: "https://modular-avatar.nadena.dev/" },
+        { name: "VRChat SDK", versions: [], common: true }], products: other ? [{ name: other.name, creator: other.creator, id: other.id }] : [], unknown: false }; }""")
+    d.click(".slot", "#detail", text="Hoodie / まめひなた")
+    d.page.locator("#needsHead").scroll_into_view_if_needed()
+    d.snap("what-it-needs", [], ["#needsHead", "#detail ul.needs"], room=14)
+    d.click("#detail [data-act=edit-copy]", "dialog[open]")
+    d.snap("downloads-editable-copy", [], ["dialog[open]"], room=12)
+    d.page.keyboard.press("Escape")
+
+
+def code_inside(d: Docs) -> None:
+    """Look inside a package that has scripts in it, and taking some of its files out (in a made-up package)."""
+    import screenshots
+    kept = next(Path(d.work).glob("Hoard/Local/*/My Texture Set/My Texture Set.unitypackage"))
+    had = kept.read_bytes()
+    kept.write_bytes(screenshots.texture_package(("Scripts/TextureSwap.cs", "Editor/TextureSetWindow.cs")))
+    try:
+        d.go("downloads#store=Local")
+        d.click(".slot", "#detail", text="My Texture Set")
+        d.click('#detail [data-act="inside"]', "#insideWin:not([hidden])")
+        d.click("#insideWin [data-only-code]")
+        d.snap("look-inside-code", ["#insideWin [data-only-code]", "#insideWin li .codetag"], ["#insideWin"], room=10)
+        d.click("#insideWin [data-only-code]")
+        for folder in ("Assets", "My Texture Set", "Fabric"):
+            d.page.locator("#insideWin summary", has_text=folder).last.click()
+            d.page.wait_for_timeout(250)
+        for name in ("Denim.png", "Wool.png"):
+            d.page.locator("#insideWin li", has_text=name).last.locator("input[type=checkbox]").check()
+        d.page.wait_for_timeout(300)
+        d.snap("look-inside-extract", ["#insideWin li input:checked", "#insideWin .primary"], ["#insideWin"], room=10)
+    finally:
+        kept.write_bytes(had)
+
+
+def each_store(d: Docs) -> None:
+    """The Stores window a store at a time: one signed in to, signing out of it, an API key for itch.io, and saved pages."""
+    d.signed.add("booth")
+    was = d.srv.cfg["jinxxy"]
+    d.srv.cfg["jinxxy"] = {**was, "enabled": True}
+    try:
+        d.go(size=TALL)
+        d.click("#storesBtn", "#storeRows", settle=900)
+        d.snap("store-booth", ["[data-refresh=booth]", "[data-quick=booth]", "[data-download=booth]", "[data-logout=booth]"], [".store-row:has([data-refresh=booth])"], room=12)
+        d.snap("store-gumroad", ["[data-login=gumroad]", "[data-refresh=gumroad]", "[data-download=gumroad]"], [".store-row:has([data-refresh=gumroad])"], room=12)
+        d.snap("store-payhip", ["[data-login=payhip]", "[data-refresh=payhip]", "[data-import=payhip]"], [".store-row:has([data-refresh=payhip])"], room=12)
+        d.snap("store-jinxxy", [".store-row.retired a", "[data-bring-back=jinxxy]"], [".store-row.retired"], room=12)
+        d.snap("saved-pages", ["#importPages", "#importFolder", "#payhipSaver"], ["#importPages", "#stores .saver"], room=46)
+        d.click("[data-login=itch]", "#itchDialog[open]")
+        d.snap("store-itch", ["#itchDialog input", "#itchDialog .primary"], ["#itchDialog"], room=12)
+        d.page.keyboard.press("Escape")
+        d.click("[data-logout=booth]", "dialog[open]")
+        d.snap("signing-out", [], ["dialog[open]"], room=12)
+        d.page.keyboard.press("Escape")
+    finally:
+        d.srv.cfg["jinxxy"] = was
+        d.signed.discard("booth")
+
+
+def first_days(d: Docs) -> None:
+    """The tour, Hoard's own updates, and the note an old Hoard shows about the new one."""
+    d.go(size=ROOMY)
+    d.page.evaluate("tourStart(2)")
+    d.page.wait_for_timeout(1200)
+    d.snap("tour", [], ["#q", ".tour-card"], room=14)
+    d.page.evaluate("tourEnd(false)")
+    d.go(size=ROOMY)
+    d.page.evaluate("showUpdate({ moving_kind: 'windows', moving: false, releases_page: '' })")
+    d.page.wait_for_timeout(400)
+    d.snap("moving-note", ["#movingHow", "#movingOk"], ["#movingNote", "nav.apptabs", "#menuBtn"], room=12)
+
+
+def more_sets(d: Docs) -> None:
+    """Adding to a set, sharing it by a short link, and wishlists: all of them, one that's open, and adding to it."""
+    from hoard import sets as hoard_sets
+    d.go(size=ROOMY)
+    d.click('#storeSeg [data-store="Sets"]', "[data-setopen]", settle=1200)
+    d.click("[data-setopen]", "[data-setx=back]", settle=900)
+    d.click("[data-setx=addproducts]", "dialog[open]")
+    d.page.locator("dialog[open] input[type=checkbox]").nth(1).check()
+    d.page.locator("dialog[open] input[type=checkbox]").nth(3).check()
+    d.snap("set-add-products", ["dialog[open] input[type=search], dialog[open] input[type=text]", "dialog[open] input:checked", "dialog[open] .primary"], ["dialog[open]"], room=12)
+    d.page.keyboard.press("Escape")
+    d.click("[data-setx=share]", "dialog[open]")
+    d.snap("set-share", ["[data-short=make]"], ["dialog[open]"], room=12)
+    d.page.keyboard.press("Escape")
+    d.page.evaluate("setExtraOpen = true; render()")
+    d.page.wait_for_timeout(600)
+    d.snap("set-note-photos", ["[data-setx=picture]", "[data-setx=photo]", "[data-setx=save]"], [".sethead", "[data-setx=picture]", "[data-setx=photo]", "[data-setx=save]"], room=18)
+    # Two wishlists, of products the website credits: for these pictures they aren't in the library
+    lib, store = d.srv.lib, hoard_sets.SetStore()
+    had, kept = list(lib.data["items"]), store.path.with_suffix(".docs")
+    shutil.copy(store.path, kept)
+    wanted = {"booth": [i for i in had if i["store"] == "booth"][2:8], "gumroad": [i for i in had if i["store"] == "gumroad"][2:6]}
+    own = [i["id"] for s in wanted.values() for i in s[:-1]]   # (the last of each: yours already)
+    costs = {"booth": ("¥{:,}", 1, "JPY", (2500, 1800, 3200, 900, 2000, 1500)), "gumroad": ("${:.2f}", 100, "USD", (25, 12, 8, 30))}
+    for when in (1.25, 1):   # (read twice: the first of each is cheaper now)
+        store.put_wishlists([{"store": s, "list": name, "products": [
+            {"store": s, "id": i["id"], "name": i["name"], "creator": i["creator"], "url": i.get("url"), "thumbnail": wished(i),
+             "price": {"text": costs[s][0].format(c * (when if n == 0 else 1)), "amount": round(c * (when if n == 0 else 1) * costs[s][1]), "currency": costs[s][2]}}
+            for n, (i, c) in enumerate(zip(wanted[s], costs[s][3]))]} for s, name in (("booth", "Loved items"), ("gumroad", "Wishlist"))])
+    lib.data["items"] = [i for i in had if i["id"] not in own]
+    try:
+        d.go(size=(1280, 1200))
+        d.click('#storeSeg [data-store="Sets"]', "[data-setopen]", settle=1200)
+        d.snap("wishlists", ["[data-setx=readwish]", "[data-setx=importwish]", ".wish-h ~ .setgrid .settile"], [".wish-h", "[data-setx=readwish]", ".wish-h ~ .setgrid .settile"], room=18)
+        d.page.set_viewport_size({"width": 1280, "height": 1300})
+        d.page.locator("[data-setopen]", has_text="Booth").first.click()
+        d.page.locator("[data-setx=back]").first.wait_for()
+        d.page.wait_for_timeout(1200)
+        d.snap("wishlist", ["[data-setx=addlinks]", ".slot .price.down"], [".sethead", ".slot"], room=18)
+        d.click("[data-setx=addlinks]", "dialog[open]")
+        d.snap("wishlist-add-links", ["dialog[open] textarea", "dialog[open] .primary"], ["dialog[open]"], room=12)
+        d.page.keyboard.press("Escape")
+    finally:
+        lib.data["items"] = had
+        shutil.move(kept, store.path)
+
+
+def wished(item: dict) -> str:
+    """A product's picture on a wishlist: at its store's own address, and kept already, so it's never fetched."""
+    import screenshots
+    from hoard import library
+    url = f"{screenshots.PICTURE_HOST[item['store']]}{item['thumbnail'].rsplit('/', 1)[-1]}"
+    kept = library.saved_picture_file(hashlib.sha1(item["thumbnail"].encode()).hexdigest())[0]
+    shutil.copy(kept, kept.with_stem(hashlib.sha1(url.encode()).hexdigest()))
+    return url
+
+
+def your_own(d: Docs) -> None:
+    """Your own files: dropped on Hoard's window, what an item says, folders of them, and a Unity package of one."""
+    d.go("downloads#store=Local", size=ROOMY)
+    d.page.evaluate("""() => { HoardUI.localdrop.open({ files: [new File([new Uint8Array(4_800_000)], "Winter Scarf.zip"), new File([new Uint8Array(2_100_000)], "Scarf Textures.unitypackage")],
+      tr, post: apiPost, size: sizeText }); }""")
+    d.page.locator("dialog[open] input").first.wait_for()
+    d.snap("local-dropped", ["dialog[open] input", "dialog[open] .primary"], ["dialog[open]"], room=12)
+    d.page.keyboard.press("Escape")
+    d.click(".slot", "#detail", text="My Texture Set")
+    d.snap("local-details", ["#detail [data-act=local-edit]", "#detail [data-act=local-picture]", "#detail [data-act=local-package]", "#detail [data-act=local-remove]"],
+           ["#detail .d-name", "#detail [data-act=local-remove]", "#detail .actions .primary"], room=14)
+    d.snap("local-package", ["#detail [data-act=local-package]"], ["#detail .d-name", "#detail [data-act=local-remove]", "#detail .actions .primary"], room=14)
+    d.click("#detail [data-act=local-edit]", "#editName")
+    d.snap("local-edit", ["#editName", "#editNote", "#editLink"], ["dialog[open]"], room=12)
+    d.page.keyboard.press("Escape")
+
+
+def local_folders(d: Docs) -> None:
+    """Local with folders of your own listed in it, each of a kind in a folder there."""
+    import screenshots
+    screenshots.list_folders(d.srv.cfg, True)
+    try:
+        d.go("downloads#store=Local", size=(1280, 900))
+        d.snap("local-folders", [".lf-tile", "#grid .slot"], [".headrow", ".lf-tile", "#grid .slot"], room=14)
+    finally:
+        screenshots.list_folders(d.srv.cfg, False)
+
+
+def more_projects(d: Docs) -> None:
+    """Projects: one's details and what you put in it, its backups, the Creator Companion's repositories, and the log."""
+    d.go(size=(1280, 1200))
+    d.click("#projectsTab", ".pj-row")
+    d.page.locator("#pjSplash").wait_for(state="hidden")
+    d.click(".pj-row .pj-open", ".pj-detail", text="My Avatar", settle=1500)
+    d.snap("project-details", [".pj-d-art", ".pj-detail [data-pj=unity]", ".pj-detail [data-pj=manage]", ".pj-detail [data-pj=star]"], [".pj-detail .pj-d-art", ".pj-detail [data-pj=forget]"], room=16)
+    d.click(".pj-detail [data-pj=manage]", "[data-pj=back]", settle=900)
+    d.snap("project-open-and-delete", ["[data-pj=unity]", "[data-pj=backup]", "[data-pj=forget]", "[data-pj=delete]"], ["[data-pj=unity]", "[data-pj=delete]"], room=84)
+    d.snap("project-unity-6", [], [".pj-u6"], room=5)
+    d.click(".pj-subs [data-sub=library]", settle=900)
+    d.snap("project-products", ["[data-pj=addprod]", "[data-pj=importlist]", "[data-pj=takeout]"], [".pj-subs", "[data-pj=addprod]", "[data-pj=takeout]"], room=14)
+    d.click("[data-pj=back]", ".pj-row")
+    d.click(".pj-tab.t-backups", "#pjBkKeep", settle=900)
+    d.snap("project-backups", ["#pjBkKeep", "[data-pj=bkdelold]", ".pj-bkpick", "[data-pj=bkproject]"], ["#projectsBody > *:not(.pj-rows)", "#pjBkKeep"], room=14)
+    d.click(".pj-tab.t-repos", "#pjRepoUrl", settle=900)
+    d.snap("project-repositories", ["#pjRepoUrl", "[data-pj=refresh]"], [".pj-tab.t-list", "#pjRepoUrl", "[data-pj=addrepo]", "[data-pj=refresh]"], room=14)
+    lines = [("info", "Made a backup of My Avatar (1.3 GB)."), ("info", "VRChat SDK - Avatars is now 3.10.5 in My Avatar."), ("warning", "https://packages.vrchat.com/curated didn't answer. Trying again later."),
+             ("info", "Added 3D Toon Shaders 2.1.0 to Night World.")]
+    d.page.route("**/api/vpm/logs*", lambda r: r.fulfill(json={"run": "docs", "entries": [
+        {"n": n, "time": f"2027-01-01T09:{40 + n}:12", "level": lv, "message": words} for n, (lv, words) in enumerate(lines, 1)]}))
+    d.click(".pj-tab.t-logs", "#pjLogFind", settle=900)
+    d.snap("project-logs", ["#pjLogFind", ["[data-pjlevel=info]", "[data-pjlevel=error]"], "[data-pj=logfolder]"], ["#pjLogFind", "#pjLogBox", "[data-pj=logfolder]"], room=14)
+    d.page.unroute("**/api/vpm/logs*")
+
+
+def settings(d: Docs) -> None:
+    """Settings, a part of a card at a time, and the report to send when something's wrong."""
+    part = """([from, to]) => { document.querySelectorAll(".doc-part").forEach(e => e.classList.remove("doc-part"));
+      let e = document.getElementById(from); while (e.parentElement.children.length < 3) e = e.parentElement;
+      for (; e && e.id !== to && !e.querySelector("#" + to); e = e.nextElementSibling) e.classList.add("doc-part"); }"""
+    d.go(size=(1280, 1500))
+    d.page.route("**/api/update", lambda r: r.fulfill(json={"available": False, "busy": False, "releases_page": "", "version": ""}))
+    d.click("#settingsBtn", "#settingsPanel", settle=900)
+
+    def show(first: str, after: str) -> None:
+        """One part of Settings, from its heading to the next part's, in the middle of the page."""
+        d.page.evaluate(part, [first, after])
+        d.page.evaluate("() => { const e = document.querySelectorAll('.doc-part'); e[Math.floor(e.length / 2)].scrollIntoView({ block: 'center' }); }")
+        d.page.wait_for_timeout(300)
+    show("part-folders", "part-places")
+    d.snap("settings-folders", ["#setRoot", "#libPick"], [".doc-part"], room=16)
+    show("part-stores", "set-shops")
+    d.snap("settings-stores", [], [".doc-part"], room=16)
+    show("card-downloading", "card-notify")
+    d.snap("settings-downloading", [], [".doc-part"], room=16)
+    show("part-device", "part-apprise")
+    d.page.evaluate("DATA.can_notify = true; drawDeviceAlerts()")
+    d.snap("settings-notifications", [], [".doc-part"], room=16)
+    show("part-when", "card-look")
+    d.snap("settings-news", [], [".doc-part"], room=16)
+    show("part-look", "set-access")
+    d.snap("settings-look", [], [".doc-part"], room=16)
+    show("set-access", "card-features")
+    d.snap("settings-accessibility", [], [".doc-part"], room=16)
+    show("card-features", "card-hoard")
+    d.snap("settings-features", [], [".doc-part"], room=10)
+    show("part-updates", "part-counts")
+    d.page.evaluate("document.querySelector('#updStatus').style.display = 'none'")   # (which version this is: the pictures outlast it)
+    d.snap("settings-updates", ["#updCheck"], [".doc-part"], room=16)
+    show("part-backup", "set-import")
+    d.snap("settings-backup", [], [".doc-part"], room=16)
+    show("set-import", "card-help")
+    d.snap("bring-in-konoasset", ["[data-konoasset]"], [".doc-part"], room=16)
+    d.snap("bring-in-bblm", ["[data-bblm]"], [".doc-part"], room=16)
+    d.page.unroute("**/api/update")
+    d.page.keyboard.press("Escape")
+    d.page.evaluate("openSupportReport()")
+    d.page.locator("dialog[open]").first.wait_for()
+    d.snap("support-report", [], ["dialog[open]"], room=12)
+    d.page.keyboard.press("Escape")
+
+
 def website(d: Docs) -> None:
     """The website's own tools: a shared set in its viewer, making a set, and the theme builder, in the docs'
     language (scripts/site_translations.py)."""
@@ -300,7 +619,8 @@ def website(d: Docs) -> None:
     page.unroute_all()
 
 
-SCENES = [setup, library, panels, downloads, sets, projects, website]
+SCENES = [setup, library, panels, downloads, sets, projects, finding, marked, working, looking_after, code_inside, each_store, first_days, more_sets, your_own, local_folders,
+          more_projects, settings, website]
 
 
 def main(argv: list[str]) -> int:

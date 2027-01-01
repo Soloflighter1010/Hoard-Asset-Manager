@@ -114,9 +114,9 @@ def cache_picture(url: str, picture: Path) -> None:
     shutil.copy(picture, THUMB_DIR / f"{hashlib.sha1(url.encode()).hexdigest()}.{PICTURES[picture.suffix.lower()]}")
 
 
-def texture_package() -> bytes:
+def texture_package(more: tuple[str, ...] = ()) -> bytes:
     """Your own texture set, as a real .unitypackage (Look inside reads it): folders, textures and materials, by name
-    and size only (no pictures are made up for it: Hoard shows each file's kind)."""
+    and size only (no pictures are made up for it: Hoard shows each file's kind), and any more files named."""
     files = [("Assets/My Texture Set", None),
              ("Assets/My Texture Set/Fabric", None),
              ("Assets/My Texture Set/Fabric/Denim.png", 2_400_000),
@@ -127,7 +127,8 @@ def texture_package() -> bytes:
              ("Assets/My Texture Set/Metal/Gold Leaf.png", 2_300_000),
              ("Assets/My Texture Set/Materials", None),
              ("Assets/My Texture Set/Materials/Denim.mat", 4_200),
-             ("Assets/My Texture Set/Materials/Gold Leaf.mat", 4_100)]
+             ("Assets/My Texture Set/Materials/Gold Leaf.mat", 4_100),
+             *((f"Assets/My Texture Set/{name}", 2_600) for name in more)]
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         def add(name: str, data: bytes):
