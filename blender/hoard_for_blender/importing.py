@@ -974,6 +974,7 @@ def _assemble(context, u, item, kits: dict, own, avatar, merge: bool, within: bo
         posing.remember(rig.ob, u.dressed.human, rig.nodes)
     if worn:   # (an outfit's bones, on an avatar that has controls)
         clearing.again(avatar)
+        switching.still_unmasked(avatar)
     if not how.hide:
         shown_all(work, u.dressed)
     hidden = sum(1 for ob in objects if ob.hide_get())

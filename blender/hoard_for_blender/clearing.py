@@ -2,11 +2,11 @@
 
 Its own bone collections are hidden, and those that showed are marked, so that they show again when you ask for them or when its controls go. A bone in no
 collection always shows in Blender, so those are put in one that's hidden. And the avatar's own bones in a part whose controls are off are what you turn
-there: they're in a collection that shows.
+there: they're in a collection that shows, and so are those of its body that have no control.
 """
 from __future__ import annotations
 
-from . import posing
+from . import gripping, posing, stepping
 from .assembling import gather
 
 AWAY = "hoard_put_away"          # on an armature: are its other bones hidden? And on each of its collections that showed before
@@ -34,11 +34,20 @@ def put_away(rig) -> None:
     if loose:
         gather(rig, {OTHERS: loose})
         rig.data.collections[OTHERS].is_visible = False
-    bones = rig.data.bones
+    bones, its = rig.data.bones, _posed(rig)
     for bone in rig.pose.bones:
         by = [bones[c.subtarget] for c in posing._followed(bone) if c.subtarget in bones]
-        if by:   # (an eye's own shows too: it's what you turn when it isn't to look at the ball)
+        if by or bone.name in its:   # (an eye's own shows too: it's what you turn when it isn't to look at the ball)
             turned_by_itself(rig, bone.name, not any(posing.HID in control for control in by))
+
+
+def _posed(rig) -> set[str]:
+    """Those of its own that are for its pose: its body's, its limbs', its fingers', its toes' and its tails'. One can have no control, as toes that are
+    animated have none."""
+    limbs = posing.limbs_of(rig)
+    return {*posing.body_of(rig).values(), *(bone for those in limbs.values() for bone in those), *(bone for _, those in posing.tails_of(rig) for bone in those),
+            *(bone for hand in gripping.fingers_of(rig).values() for those in hand.values() for bone in those),
+            *(toe for limb, those in limbs.items() if limb.endswith("leg") for toe in stepping.toes_of(rig, limb, those[2]))}
 
 
 def bring_back(rig) -> None:

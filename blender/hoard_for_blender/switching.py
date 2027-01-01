@@ -98,8 +98,6 @@ def keep(work, dressed, holder, others=(), maker=None) -> int:
         if moves:
             moving.begun(moves, moved, mark)
         _more(holder, said, [(n, ob) for ob, n in which.items()], (_animated(holder, said) or ({}, {}, {}, {}))[2])
-    if holder.get(UNMASKED) == ALL:   # (an outfit's, on an avatar that has none)
-        unmask(holder)
     return len(said["toggles"])
 
 
@@ -536,8 +534,9 @@ def cuts(text: str) -> bool:
 
 
 def _cut_ones(holder) -> list:
-    """The meshes of an avatar that have a Mask, or have had one."""
-    return [ob for ob in bpy.data.objects if ob.type == "MESH" and ob.library is None and ob.override_library is None and holder_of(ob) == holder and masked(ob) is not None]
+    """The meshes of an avatar that have a Mask, or have had one; those you've taken off it too, as its toggles still go for them."""
+    apart = {ob for parts in _parts(holder, held(holder)) for _, ob in parts}
+    return [ob for ob in bpy.data.objects if ob.type == "MESH" and ob.library is None and ob.override_library is None and (holder_of(ob) == holder or ob in apart) and masked(ob) is not None]
 
 
 def unmask(holder) -> None:
@@ -548,6 +547,13 @@ def unmask(holder) -> None:
         if held is not None:
             ob.modifiers.remove(held)
         ob[CUT] = True
+
+
+def still_unmasked(avatar) -> None:
+    """An outfit it has just put on has no Masks either, when you've asked for none."""
+    holder = holder_of(avatar)
+    if holder is not None and holder.get(UNMASKED) == ALL:
+        unmask(holder)
 
 
 def mask_again(holder) -> None:

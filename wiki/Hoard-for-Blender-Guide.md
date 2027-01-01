@@ -673,7 +673,7 @@ that was bent slightly the wrong way goes to its usual side.
 others are hidden.
 
 - **Other Bones**, at the bottom of **Pose Controls**, shows them again, and hides them when you're done. They also show again once you take the controls away.
-- **Where a part's controls are off,** the avatar's own bones show there, for you to turn. Its eyes' always do.
+- **Where a part has no controls, or they're off,** the avatar's own bones show there, for you to turn. Its eyes' always do.
 - **To hide some of the controls,** open **Bone Collections** in the armature's properties: they're in **Pose Controls: Arms** and the like.
 - **To see plain bones in place of the circles,** untick **Shapes** in the armature's **Viewport Display**. A control you give a shape of your own keeps it.
 - **An avatar that had its controls before 0.20.0** still shows all its bones. Press **Other Bones** once to hide them.
@@ -825,8 +825,14 @@ are in **Selected Control**, below the rest of **Pose Controls**:
 
 Select the controls you've moved and press **I**, as for any bone.
 
-To keyframe all of them at once, choose **Whole Character** as the keying set, under **Keying** in the Timeline, then press **I** over the 3D View. It's Blender's own, and
-has where each control is, how it's turned, whether it follows on IK or FK, and what it goes with.
+To keyframe all of them, with whether each follows on IK or FK and what it goes with:
+
+1. Under **Keying** in the Timeline, choose **Whole Character (Selected Bones Only)** as the keying set. It's Blender's own.
+2. Press **A** over the 3D View to select every control that shows.
+3. Press **I**.
+
+Turn on Blender's **Auto Keying** before you go from IK to FK in an animation, or back. It then changes at that frame. Otherwise it changes little by little from
+one keyframe to the next, and the arm or leg drifts.
 
 ### The same pose on the other side
 

@@ -548,7 +548,9 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
     bl_order = 0
 
     def draw_header(self, context):
-        """Hoard's logo."""
+        """Hoard's logo. It's drawn while this is folded too, when the sections below it need your library as well, so it's read from here."""
+        if session.state.lib is None and session.state.busy is None:
+            session.load()
         icon = session.logo()
         if icon:
             self.layout.label(text="", icon_value=icon)
@@ -556,8 +558,6 @@ class HOARD_PT_library(_Tab, bpy.types.Panel):
     def draw(self, context):
         """Search, and the products found."""
         s, ask, layout = session.state, context.window_manager.hoard, self.layout
-        if s.lib is None and s.busy is None:
-            session.load()
         if s.lib is None:
             layout.label(text="Reading your library...")
             return

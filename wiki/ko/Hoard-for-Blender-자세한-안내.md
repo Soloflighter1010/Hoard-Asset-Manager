@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English c96853d072ea). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 58661e911d63). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <b>한국어</b> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 모든 것을 하나씩 설명하는 페이지예요. 모든 버튼과 설정, 가져오기가 파일에 무엇을 하는지, 메시지가 무슨 뜻인지 알 수 있어요. 무엇을 할 수 있는지 빠르게 보고 싶다면 [Hoard for Blender 사용법](Hoard-for-Blender-사용법)이 더 짧아요.
@@ -541,7 +541,7 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 **0.20.0에서 새로.** 아바타에는 본이 수백 개씩 있기도 해요. 컨트롤을 추가하면 컨트롤만 보여요. 머리카락과 옷의 본, 트위스트 본, 그 밖의 본은 모두 숨겨져요.
 
 - **포즈 컨트롤** 아래쪽의 **다른 본**으로 다시 보이게 하거나 숨겨요. 컨트롤을 제거해도 다시 보여요.
-- **컨트롤을 끈 부분**에서는 아바타의 원래 본이 보여서 바로 돌릴 수 있어요. 눈의 본은 언제나 보여요.
+- **컨트롤이 없거나 끈 부분**에서는 아바타의 원래 본이 보여서 바로 돌릴 수 있어요. 눈의 본은 언제나 보여요.
 - **컨트롤 일부를 숨기려면** 아마추어 속성의 **뼈대 컬렉션**을 여세요. **Pose Controls: Arms** 같은 이름으로 들어 있어요.
 - **원 대신 보통 본으로 보려면** 아마추어의 **뷰포트 표시**에서 **셰이프**를 끄세요. 직접 지정한 모양은 그대로 남아요.
 - **0.20.0 전에 컨트롤을 추가한 아바타**는 아직 모든 본이 보여요. **다른 본**을 한 번 누르면 숨겨져요.
@@ -667,7 +667,13 @@ PhysBones, 콘택트, 라이트, 사운드, 애니메이션은 Unity에 남아�
 
 움직인 컨트롤을 선택하고 **I**를 누르세요. 다른 본과 똑같아요.
 
-모든 컨트롤에 한꺼번에 넣으려면, 타임라인의 **키잉**에서 키잉 설정을 **전체 문자**(Whole Character)로 고르고 3D 뷰 위에서 **I**를 누르세요. Blender 자체의 것으로, 컨트롤의 위치와 방향, IK인지 FK인지, 무엇과 함께 움직일지까지 들어가요.
+IK인지 FK인지, 무엇과 함께 움직일지까지 모든 컨트롤에 넣으려면:
+
+1. 타임라인의 **키잉**에서 키잉 설정을 **캐릭터 전체(선택된 뼈대만)**으로 고르세요. Blender 자체의 것이에요.
+2. 3D 뷰 위에서 **A**를 눌러 보이는 컨트롤을 모두 선택하세요.
+3. **I**를 누르세요.
+
+애니메이션 중간에 IK와 FK를 바꿀 때는 먼저 Blender의 **자동 키잉**을 켜세요. 그러면 그 프레임에서 바뀌어요. 꺼져 있으면 다음 키프레임까지 조금씩 바뀌어서 팔이나 다리가 미끄러져요.
 
 ### 같은 포즈를 반대쪽에
 

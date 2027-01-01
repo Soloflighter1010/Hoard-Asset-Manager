@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English c96853d072ea). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 58661e911d63). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -544,7 +544,7 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 **Novo na 0.20.0.** Um avatar pode ter centenas de ossos. Depois que ele ganha controles, só eles aparecem: os ossos do cabelo e das roupas, os de torção e todos os outros ficam escondidos.
 
 - **Outros ossos**, embaixo em **Controles de pose**, mostra esses ossos de novo, e os esconde quando você termina. Eles também voltam quando você remove os controles.
-- **Onde os controles de uma parte estão desligados,** aparecem os ossos do próprio avatar, para você girar. Os dos olhos sempre aparecem.
+- **Onde uma parte não tem controles, ou eles estão desligados,** aparecem os ossos do próprio avatar, para você girar. Os dos olhos sempre aparecem.
 - **Para esconder alguns dos controles,** abra **Bone Collections** nas propriedades da armação: eles ficam em coleções com nomes como **Pose Controls: Arms**.
 - **Para ver ossos comuns no lugar dos círculos,** desmarque **Formatos** (Shapes) em **Viewport Display**, nas propriedades da armação. Um controle em que você coloca um formato seu fica com ele.
 - **Um avatar que ganhou os controles antes da 0.20.0** ainda mostra todos os ossos. Aperte **Outros ossos** uma vez para escondê-los.
@@ -670,7 +670,13 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 Selecione os controles que você moveu e aperte **I**, como com qualquer osso.
 
-Para criar keyframes em todos de uma vez, escolha **Personagem todo** (Whole Character) como conjunto de chaves, em **Inserção de chaves** (Keying), na Linha do tempo, e aperte **I** sobre a vista 3D. É do próprio Blender, e guarda onde cada controle está, como está girado, se segue em IK ou FK e o que acompanha.
+Para criar keyframes em todos eles, também de se seguem em IK ou FK e do que acompanham:
+
+1. Em **Inserção de chaves** (Keying), na Linha do tempo, escolha **Whole Character (Selected Bones Only)** como conjunto de chaves. É do próprio Blender.
+2. Aperte **A** sobre a vista 3D para selecionar todos os controles que aparecem.
+3. Aperte **I**.
+
+Ligue a **Inserção de chaves automática** (Auto Keying) do Blender antes de passar de IK para FK em uma animação, ou o contrário. Assim a mudança acontece naquele quadro. Sem ela, a mudança é aos poucos, de um keyframe ao outro, e o braço ou a perna escorrega.
 
 ### A mesma pose do outro lado
 
@@ -683,7 +689,7 @@ Se foi uma versão mais antiga do Hoard que deu os controles ao avatar, remova-o
 **Novo na 0.15.0.** O Blender tem um IK próprio, que não precisa de controles: com **Auto IK** (Cinemática inversa automática) ligado, puxe um osso, e os anteriores se curvam. Ele só passa por ossos que se ligam, o que os do próprio avatar raramente fazem. Os que você gira em **FK** se ligam, então funciona em todos eles.
 
 1. Escolha **FK** para o membro ou a cauda, ou para **Cabeça**. As costas funcionam dos dois jeitos.
-2. Aperte **Auto IK**, embaixo em **Controles de pose**. É o botão do próprio Blender, que também fica em **Ferramentas** (Tool), na barra lateral.
+2. Aperte **Cinemática inversa automática** (Auto IK), embaixo em **Controles de pose**. É o botão do próprio Blender, que também fica em **Ferramentas** (Tool), na barra lateral.
 3. Selecione um daqueles círculos e aperte **G**. Um braço ou uma perna se curva do ombro ou do quadril até o osso que você puxa, e a cabeça, o pescoço e as costas se curvam do quadril para cima. O que está mais perto do osso que você puxa se curva mais (0.16.0). **Page Up** e **Page Down** dizem quantos ossos vão junto.
 
 - **Um dedo** se curva até onde você puxa a ponta dele, com o braço em IK ou em FK (0.17.0).

@@ -10,8 +10,8 @@
 - **Work on a mesh without its Mask modifiers.** When you remove one, a toggle doesn't add it back any more. **Mask Modifiers**, in **Toggles**,
   removes them all at once, and brings them back when you're done. An avatar's toggles go on working without them.
 - **Taken out, as they made the tab hard to use:** **Pick a Control**, **Hair, Ears and Clothes**, and **Keyframes and IK/FK** with its keying set.
-  A file where hair has controls still opens and moves as before, and **Remove Controls** takes those away too. To keyframe everything at once, use
-  Blender's own keying set, **Whole Character**.
+  A file where hair has controls still opens and moves as before, and **Remove Controls** takes those away too. To keyframe all of them at once,
+  select them with **A** and use Blender's own keying set, **Whole Character (Selected Bones Only)**.
 
 ## 0.19.0
 
