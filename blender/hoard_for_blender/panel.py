@@ -9,7 +9,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, riding, seeing, sending, session, sketching, snapping, sorting, strands, switching
+from . import contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, pivoting, posing, preparing, progressing, riding, seeing, sending, session, sketching, snapping, sorting, strands, switching
 from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -1147,7 +1147,7 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
         if bone is None or bone.id_data != rig:
             return
         names, places = posing.shares_of(bone), riding.controls(rig, seen).get(bone.name, {})
-        if not names and not places:
+        if not names and not places and pivoting.ROUND not in bone:
             return
         called = {posing.TWIST: say("Forearm Twist") if "arm|" in bone.bone[posing.PART] else say("Shin Twist"),
                   posing.NECK: say("Neck Share"), posing.LEAN: say("Chest Lean"), posing.AHEAD: say("Turn with the Body"),
@@ -1162,6 +1162,12 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
                      riding.END: say("Hand") if "arm|" in bone.bone[posing.PART] else say("Foot")}
             for to in places:
                 grid.operator("hoard.go_with", text=kinds[to], depress=bone[riding.WITH] == to, translate=False).to = to
+        if pivoting.ROUND in bone:
+            col = box.column(align=True)
+            col.label(text=say("Turns Round"), translate=False)
+            row = col.row(align=True)
+            for to, name in ((pivoting.AT_HIPS, say("Hips")), (pivoting.AT_MIDDLE, say("Body's Middle"))):
+                row.operator("hoard.turn_round", text=name, depress=bone[pivoting.ROUND] == to, translate=False).to = to
         col = box.column(align=True)
         for name in names:
             col.prop(bone, f'["{name}"]', text=called[name], slider=True, translate=False)
@@ -1986,6 +1992,20 @@ class HOARD_OT_go_with(_Posing, bpy.types.Operator):
         return riding.go(context, rig, those, self.to) > 0
 
 
+class HOARD_OT_turn_round(_Posing, bpy.types.Operator):
+    """What the hips' control turns the body round."""
+    bl_idname = "hoard.turn_round"
+    bl_label = "Turns Round"
+    bl_description = ("Have this turn the body round its hips, or round its middle, as for a flip. The body stays where it is. "
+                      "If it's animated, or Blender's Auto Keying is on, it's keyframed here, and what comes before stays as it was")
+    modes = ("POSE",)
+    to: IntProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """One or the other."""
+        return self.to in (pivoting.AT_HIPS, pivoting.AT_MIDDLE) and pivoting.go(context, rig, self.to)
+
+
 class HOARD_OT_pick(_Posing, bpy.types.Operator):
     """Select a control, from where it is on the figure."""
     bl_idname = "hoard.pick"
@@ -2222,6 +2242,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_snap_limb, HOARD_OT_key_controls, HOARD_OT_turn_body, HOARD_OT_go_with, HOARD_OT_pick, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_add_strands, HOARD_OT_pick_strands, HOARD_OT_tip_strand, HOARD_OT_remove_strands, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_snap_limb, HOARD_OT_key_controls, HOARD_OT_turn_body, HOARD_OT_go_with, HOARD_OT_turn_round, HOARD_OT_pick, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_add_strands, HOARD_OT_pick_strands, HOARD_OT_tip_strand, HOARD_OT_remove_strands, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_picker, HOARD_PT_hands, HOARD_PT_strands, HOARD_PT_keyframes, HOARD_PT_send, HOARD_PT_used)

@@ -393,10 +393,11 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
 
 
 def _beside() -> tuple:
-    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's, what turns its chest, what its eyes look at, what curls its
-    tail, and what each goes with; and what sorts them all. Each has lacking(), add(), off(), steady(), show() and forget()."""
-    from . import gazing, gripping, riding, shrugging, sorting, stepping, turning, wagging   # (which have this one)
-    return shrugging, gripping, stepping, turning, gazing, wagging, riding, sorting
+    """What gives an avatar controls that go with these, and what those can do besides: what its hips turn round; its shoulders', its fingers' and its
+    feet's; what turns its chest, what its eyes look at, what curls its tail, and what each goes with; and what sorts them all. Each has lacking(),
+    add(), off(), steady(), show() and forget()."""
+    from . import gazing, gripping, pivoting, riding, shrugging, sorting, stepping, turning, wagging   # (which have this one)
+    return pivoting, shrugging, gripping, stepping, turning, gazing, wagging, riding, sorting
 
 
 def _on_the_body() -> tuple:

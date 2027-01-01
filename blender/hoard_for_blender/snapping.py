@@ -8,7 +8,7 @@ from __future__ import annotations
 import bpy
 from mathutils import Euler, Quaternion
 
-from . import posing, riding, sorting
+from . import pivoting, posing, riding, sorting
 from .animated import curves, held
 
 SWITCHES = (posing.IK, posing.FOLLOW)   # what goes from one to the other at once, not little by little
@@ -138,7 +138,7 @@ def keyable(rig) -> list[tuple[str, str]]:
             out.append((name, "location"))
         if not all(bone.lock_rotation):
             out.append((name, posing._way(bone)))
-        out += [(name, f'["{number}"]') for number in (*SWITCHES, riding.WITH, *posing.SHARES) if number in bone]
+        out += [(name, f'["{number}"]') for number in (*SWITCHES, riding.WITH, pivoting.ROUND, *posing.SHARES) if number in bone]
     return out
 
 

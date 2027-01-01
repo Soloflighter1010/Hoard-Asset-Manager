@@ -233,37 +233,43 @@ def forget(rig) -> None:
 def go(context, rig, those, to: int) -> int:
     """Have these controls go with something else from now on, and stay where they are. How many did. Keyframed when Blender does that by itself, and
     when a control is animated already: what comes before stays as it was, and on each keyframe after this one it's where it was too."""
+    pose = rig.pose.bones
+    there = [pose[control] for control, places in controls(rig).items() if control in those and to in places and pose[control][WITH] != to]
+    if there:
+        change(context, rig, there, WITH, to, lambda bone: bone.matrix.copy(), lambda bone, was, keyed: _put(context, bone, was, keyed))
+    return len(there)
+
+
+def change(context, rig, there: list, switch: str, to: int, stands, put) -> None:
+    """go()'s, for any number on controls that changes what moves them. stands(a control): what's to stay as it is, put(a control, that, whether it's
+    keyframed): what makes it so."""
     rig.data.pose_position = "POSE"
     context.view_layer.update()
-    pose, scene = rig.pose.bones, context.scene
-    there = [pose[control] for control, places in controls(rig).items() if control in those and to in places and pose[control][WITH] != to]
-    if not there:
-        return 0
-    (keys, same), frame = _keys(rig, there), scene.frame_current
+    scene = context.scene
+    (keys, same), frame = _keys(rig, there, switch), scene.frame_current
     keyed = scene.tool_settings.use_keyframe_insert_auto or any(keys.values())
-    stand, later = {frame: [(bone, bone.matrix.copy()) for bone in there]}, sorted({key for its in keys.values() for key in its if key > frame})
+    stand, later = {frame: [(bone, stands(bone)) for bone in there]}, sorted({key for its in keys.values() for key in its if key > frame})
     for key in later:
         scene.frame_set(int(key), subframe=key % 1)
-        stand[key] = [(bone, bone.matrix.copy()) for bone in there if key in keys[bone.name]]
+        stand[key] = [(bone, stands(bone)) for bone in there if key in keys[bone.name]]
     if later:
         scene.frame_set(frame)
     if keyed and (frame > scene.frame_start or any(key < frame for its in keys.values() for key in its)):
-        _break(rig, frame - 1, there)
+        _break(rig, frame - 1, there, switch)
     for bone in there:
-        bone[WITH] = to
+        bone[switch] = to
         for key in (frame, *same[bone.name]) if keyed else ():
-            bone.keyframe_insert(f'["{WITH}"]', frame=key)
+            bone.keyframe_insert(f'["{switch}"]', frame=key)
     rig.update_tag()
     context.view_layer.update()
-    posing._at_once(context, rig, [(bone, WITH) for bone in there], keyed)
+    posing._at_once(context, rig, [(bone, switch) for bone in there], keyed)
     for key, its in stand.items():
         if key != frame:
             scene.frame_set(int(key), subframe=key % 1)
         for bone, was in its:
-            _put(context, bone, was, keyed)
+            put(bone, was, keyed)
     if later:
         scene.frame_set(frame)
-    return len(there)
 
 
 def _moves(bone) -> tuple:
@@ -271,13 +277,13 @@ def _moves(bone) -> tuple:
     return ("location",) if all(bone.lock_rotation) else ("location", posing._way(bone))
 
 
-def _keys(rig, those: list) -> tuple[dict, dict]:
-    """{a control: the frames it has keyframes on}, up to where it goes with something else already; and {a control: those after this frame on which what it
-    goes with is keyframed as what it is now}, up to there."""
+def _keys(rig, those: list, switch: str) -> tuple[dict, dict]:
+    """{a control: the frames it has keyframes on}, up to where it goes with something else already (by switch, the number on it that says so); and {a
+    control: those after this frame on which that's keyframed as what it is now}, up to there."""
     paths = {posing._path(bone, what): bone.name for bone in those for what in _moves(bone)}
-    switches = {posing._path(bone, f'["{WITH}"]'): bone.name for bone in those}
+    switches = {posing._path(bone, f'["{switch}"]'): bone.name for bone in those}
     out: dict[str, set] = {bone.name: set() for bone in those}
-    now_with, ends, same = {bone.name: bone[WITH] for bone in those}, {}, {bone.name: [] for bone in those}
+    now_with, ends, same = {bone.name: bone[switch] for bone in those}, {}, {bone.name: [] for bone in those}
     now = bpy.context.scene.frame_current
     for curve in curves(rig):
         frames = [key.co.x for key in curve.keyframe_points]
@@ -290,14 +296,14 @@ def _keys(rig, those: list) -> tuple[dict, dict]:
     return {bone: sorted(frame for frame in its if frame < ends.get(bone, float("inf"))) for bone, its in out.items()}, same
 
 
-def _break(rig, frame: int, those: list) -> None:
+def _break(rig, frame: int, those: list, switch: str) -> None:
     """Keep controls as they are up to a frame, whatever they're given after it: their curves go through the same places, and stop there."""
     paths = {posing._path(bone, what) for bone in those for what in _moves(bone)}
     there = {curve.data_path for curve in curves(rig)}
     for bone in those:
-        for what in (*_moves(bone), f'["{WITH}"]'):
+        for what in (*_moves(bone), f'["{switch}"]'):
             if posing._path(bone, what) not in there:
                 bone.keyframe_insert(what, frame=frame)
     for curve in curves(rig):
-        if curve.data_path in paths or curve.data_path in {posing._path(bone, f'["{WITH}"]') for bone in those}:
+        if curve.data_path in paths or curve.data_path in {posing._path(bone, f'["{switch}"]') for bone in those}:
             held(curve, frame, True)
