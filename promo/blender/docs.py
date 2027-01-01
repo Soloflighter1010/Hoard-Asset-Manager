@@ -412,9 +412,12 @@ def story():
     body = {"at": [avatar.matrix_world @ trunk[0].head, avatar.matrix_world @ trunk[1].tail], "room": 26}
     root = avatar.pose.bones[posing.body(avatar)["root"]]
     floor = {"at": [avatar.matrix_world @ root.matrix @ Vector((0, 1.19 * root.custom_shape_scale_xyz.y, 0))], "room": 24}   # (where the triangle on it is)
-    avatar.data.bones.active = hand.bone   # (its own sliders show while it's selected)
+    with there():
+        bpy.ops.hoard.pick(bone=hand.name)   # (its own sliders show while it's selected)
     yield from snap("pose", [ring("Left arm", 62), ring("Left leg", 34), body, floor, ("operator", "hoard.turn_body"), ("prop", f'["{posing.IK}"]'), ("operator", "hoard.turn_limb"),
-                             [("prop", f'["{posing.TWIST}"]'), ("prop", f'["{posing.SHRUG}"]')], ("prop", "use_auto_ik"), ("operator", "hoard.remove_controls")], down=90)
+                             ("operator", "hoard.go_with"), [("prop", f'["{posing.TWIST}"]'), ("prop", f'["{posing.SHRUG}"]')], ("prop", "use_auto_ik"), ("operator", "hoard.remove_controls")], down=500)
+    beside("posing", "picker")
+    yield from snap("pick", [("prop", "is_visible"), ("operator", "hoard.pick")], panel.HOARD_PT_picker, down=1200)
     space.overlay.show_bones = False
     with there():
         bpy.ops.object.mode_set(mode="OBJECT")

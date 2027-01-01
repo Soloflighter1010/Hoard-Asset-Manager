@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0
+
+- **Choose what a hand or a foot goes with:** the hips, the chest, the head, the circle on the floor, or nothing. A hand on a hip stays there as the
+  body moves, and one on a wall stays on the wall. An elbow and a knee can go with their hand or foot too, and the head with the floor. Nothing moves
+  when you choose, and a control that's animated keeps what comes before, and is where it was on each of its keyframes after.
+- **The ring at the chest turns as well.** Turn it, and the chest turns with it, each part of the back an equal share. It stays round the chest as you
+  move it.
+- **Pick a control from a small figure** in Hoard's tab, where the avatar's body, arms, legs, fingers and tail can be hidden too.
+- **The bones you turn (FK) are circles** round the arm, the leg or the back they turn, so they're easy to tell from the rings you move (IK).
+- **An arm or a leg on FK can go on pointing where it did** as the body turns, all the way or in part.
+- For an avatar that has its controls already, choose **Add the Rest of Its Controls**. It keeps its pose, and what's animated goes on as it is.
+
 ## 0.17.0
 
 - **Fingers.** A slider closes a hand until its fingertips, or its claws, are at the palm and not in it. Another closes the thumb over them, and

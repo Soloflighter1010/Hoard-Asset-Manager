@@ -10,7 +10,7 @@ the hips to the head, with a line from it to each shoulder and leg. The avatar's
 foot's, the tip's or the hips', and they're hidden while they follow either. What can't be moved as things are doesn't show, so there's nothing to grab
 that does nothing.
 A ring at the chest bends as many bones that don't show, from the hips up, and the back takes that bend before how you've turned its controls: so
-both work at once, and how far it does is IK on the ring. The head has a ring too, that turns it, and that its neck points to; its neck takes a share
+both work at once, and how far it does is IK on the ring. It can be turned too (turning.py). The head has a ring too, that turns it, and that its neck points to; its neck takes a share
 of that turn, and the top of the back leans a little to the ring. The hips have a control that everything on the body goes with, but for hands and feet
 that are on IK, and a circle on the floor takes all of it along. A forearm and a shin take a share of how far the hand or the foot is twisted, as in
 Unity. Each share is a number on the control, so it can be changed and keyframed.
@@ -49,7 +49,8 @@ NECK = "Neck Share"              # on the head's: how much of its turn the neck 
 LEAN = "Chest Lean"              # and how far the top of the back leans to it
 AHEAD = "Head Follow"            # and how far it turns with the chest: at 0 it goes on facing where it did
 SHRUG = "Shoulder Share"         # and on a hand's: how far its shoulder goes with it
-SHARES = {TWIST: 0.5, NECK: 0.5, LEAN: 0.25, AHEAD: 1.0, SHRUG: 0.5}   # what each is at first
+ALONG = "Limb Follow"            # and on the first of a limb's joined bones: how far it turns with the body
+SHARES = {TWIST: 0.5, NECK: 0.5, LEAN: 0.25, AHEAD: 1.0, SHRUG: 0.5, ALONG: 1.0}   # what each is at first
 SHIN = 0.25                      # but a shin takes less than a forearm: half of it has a bent knee point sideways
 FOLLOW = "Follow"                # on the hips' control: 0 to 1, how far the body follows its controls; and on a limb's, as far as it isn't on IK
 HID = "hoard_hid"                # on what an avatar's own bone turns as: that bone was hidden for its control
@@ -291,7 +292,8 @@ def body(rig, seen: tuple | None = None) -> dict:
 
 def head(rig, seen: tuple | None = None) -> dict:
     """The head's ring, as tails() has a tail's: what's bent is its neck, if it has one, and what's turned instead (FK) are the body's two controls.
-    With them goes (what the ring is in), and lean (what leans to it, or None) with top: the top of the back, as body() has it (None without one)."""
+    With them goes (what the ring is in), and lean (what leans to it, or None) with top: the top of the back, as body() has it (None without one); and seen:
+    how the ring is turned from there, that the neck takes its share of."""
     seen = seen or added(rig)
     (found, own), parts = seen, body(rig, seen).get("parts", {})
     k = found.get(HEAD, {})
@@ -299,7 +301,7 @@ def head(rig, seen: tuple | None = None) -> dict:
         return {}
     those = [part for part in ("Neck", "Head") if part in parts and (part == "Head" or own.get(k.get("as 0")) == parts[part][2] and "bend 0" in k)]
     return {"hold": k["hold"], "bend": [k["bend 0"]] if len(those) > 1 else [], "as": [k["as 0"]] if len(those) > 1 else [],
-            "bones": [parts[part][2] for part in those], "fk": [parts[part][:2] for part in those], "goes": k.get("goes"), "lean": k.get("lean"),
+            "bones": [parts[part][2] for part in those], "fk": [parts[part][:2] for part in those], "goes": k.get("goes"), "lean": k.get("lean"), "seen": k.get("seen"),
             "top": next((parts[part] for part in reversed(BACK) if part in parts), None)}
 
 
@@ -318,8 +320,8 @@ def tails(rig, seen: tuple | None = None) -> dict[str, dict]:
 
 def lacking(rig, seen: tuple | None = None) -> bool:
     """Has it controls, but not all it could have? (It was given them by an older Hoard for Blender: those for its body and its tail came in 0.12,
-    its chest's in 0.13, its hips', its head's and a limb's joined bones in 0.15, the circle on the floor and what takes a share in 0.16, and its
-    fingers', its feet's and what its shoulders do in 0.17.) Or you've deleted some of a limb's."""
+    its chest's in 0.13, its hips', its head's and a limb's joined bones in 0.15, the circle on the floor and what takes a share in 0.16, its
+    fingers', its feet's and what its shoulders do in 0.17, and a ring that turns and what each goes with in 0.18.) Or you've deleted some of a limb's."""
     seen = seen or added(rig)
     had, there = _read(str(rig.get(KEPT) or "{}")), kept(rig, seen)
     return KEPT in rig and bool(any(limb in had and limb not in there for limb in limbs_of(rig)) or not body(rig, seen) and body_of(rig) or not tails(rig, seen) and tails_of(rig) or any(_incomplete(rig, seen).values()))
@@ -389,10 +391,16 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
 
 
 def _beside() -> tuple:
-    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's. Each has lacking(), add(), off(), steady(),
-    show() and forget()."""
-    from . import gripping, shrugging, stepping   # (which have this one)
-    return shrugging, gripping, stepping
+    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's, what turns its chest, and what each goes with; and what
+    sorts them all. Each has lacking(), add(), off(), steady(), show() and forget()."""
+    from . import gripping, riding, shrugging, sorting, stepping, turning   # (which have this one)
+    return shrugging, gripping, stepping, turning, riding, sorting
+
+
+def _on_the_body() -> tuple:
+    """Those of them that go by the body's controls, and not only by a limb's."""
+    from . import riding, shrugging
+    return shrugging, riding
 
 
 def _added(rig) -> tuple[dict, dict]:
@@ -575,9 +583,7 @@ def _tidy(context, rig, limbs: dict, whole: dict, behind: set) -> None:
     left = [bone.name for bone in rig.data.bones if PART in bone and bone.name not in gone and bone.parent and bone.parent.name in gone]   # (a ring on the circle)
     were = {name: pose[name].matrix.copy() for name in (*shoulders, *left)}
     for one in _beside():
-        one.off(context, rig, limbs)
-    if whole:
-        _beside()[0].off(context, rig, LIMBS)   # (every shoulder is on the body)
+        one.off(context, rig, LIMBS if whole and one in _on_the_body() else limbs)
     _clear(context, rig, lambda whose, part: whose in those)
     pose = rig.pose.bones   # (by their names: those from before may be gone)
     for bone in [pose[name] for name in {*behind, *whole.values(), *(name for its in limbs.values() for name in its)}]:
@@ -766,9 +772,11 @@ def _marked(rig, sets: dict, marks: dict) -> None:
 def _ground(context, rig) -> None:
     """Give a body that has none the circle on the floor, that its hips' control goes with, and those of its hands and feet. None of them moves. Hands
     and feet stay out of it where what the hips are in is animated: they never went along with that."""
-    k, pose, bones = body(rig), rig.pose.bones, rig.data.bones
+    k = body(rig)
     if not k or k["root"] or not k["move"]:
         return
+    _on_the_body()[1].off(context, rig, LIMBS)   # (its hands and feet may have gone with one you've deleted)
+    pose, bones = rig.pose.bones, rig.data.bones
     move, limbs = pose[k["move"]], kept(rig)
     above, hips = move.parent, move.bone.matrix_local.translation
     rests, over, free = _rests(above), above, True
@@ -864,9 +872,9 @@ def _shares(hold, shares: dict, none: bool = False) -> None:
     """The numbers on a control that say how much of it something takes: {which: what it is at first}, or 0 for now."""
     tips = {TWIST: say("How much of the twist of the hand or the foot goes up the arm or the leg"), NECK: say("How much of the head's turn the neck takes"),
             LEAN: say("How far the chest leans to where you move the head"), AHEAD: say("At 0 the head goes on facing where it did when the body turns"),
-            SHRUG: say("How far the shoulder goes with the hand")}
+            SHRUG: say("How far the shoulder goes with the hand"), ALONG: say("How far these bones turn with the body. At 0 they go on pointing where they did")}
     for name, much in shares.items():
-        hold[name] = 0.0 if none and name != AHEAD else much
+        hold[name] = 0.0 if none and name not in (AHEAD, ALONG) else much
         hold.id_properties_ui(name).update(min=0.0, max=1.0, soft_min=0.0, soft_max=1.0, default=much, description=tips[name])
 
 
@@ -923,11 +931,9 @@ def _set_head(context, rig, moved: bool, stand: dict) -> None:
 
 
 def _feel(rig) -> None:
-    """How what's moved answers: a ring is where it goes itself, so that it stays under your mouse; Blender's IK gives up sooner on a long chain, so
-    that it's quick; and with Auto IK, what's nearest what you pull bends the most."""
+    """How what's moved answers: Blender's IK gives up sooner on a long chain, so that it's quick; and with Auto IK, what's nearest what you pull bends
+    the most."""
     k, pose = body(rig), rig.pose.bones
-    if k.get("reach"):
-        pose[k["reach"]].custom_shape_transform, pose[k["reach"]].custom_shape_translation = None, (0, 0, 0)
     for c in [c for bone in pose if PART in bone.bone for c in bone.constraints if c.type == "IK"]:
         c.iterations = TRIES
     stiff = {control: STIFF.get(part, 0.0) for part, (control, *_) in k.get("parts", {}).items()}
@@ -974,7 +980,8 @@ def _fit_head(context, rig, stand: dict, keyed: bool = False) -> None:
     for _ in range(3 if k["lean"] else 1):   # (how far it leans changes how the ring is turned in what it's in, a little)
         put(hold, Matrix.LocRotScale(ring, face.to_quaternion(), None), "location")
         for bone in bend:   # (it points from where the neck begins to the ring, and takes its share of the ring's turn after that)
-            turn = rest(bone).inverted() @ rest(hold) @ hold.matrix_basis.to_quaternion() @ rest(hold).inverted() @ rest(bone)
+            turned = _plain(pose[k["seen"]]).to_quaternion().inverted() @ hold.matrix.to_quaternion() if k["seen"] else hold.matrix_basis.to_quaternion()
+            turn = rest(bone).inverted() @ rest(hold) @ turned @ rest(hold).inverted() @ rest(bone)
             way = _as_it_is(rig, neck, k["as"][0], bone.name).to_quaternion() @ Quaternion().slerp(turn, much).inverted()
             ring = neck.translation + way @ Vector((0, bone.bone.length * (bone.parent.matrix.to_scale().x if bone.parent else 1.0), 0))
         if k["lean"]:
@@ -1433,16 +1440,17 @@ _ARCH = [_arc(0, 1, 25, 155)]
 
 
 def _shape(which: str):
-    """What a control is drawn as: a ring, a square with round corners, a ball of three rings, a ring that points forward, a line as long as its bone, a
-    pin over a knuckle, or an arc behind a heel or in front of toes. One of each for the whole file, in none of its scenes."""
+    """What a control is drawn as: a ring, a square with round corners, a ball of three rings, a ring that points forward, a line as long as its bone (or
+    with a ring round its middle: a link), a pin over a knuckle, or an arc behind a heel or in front of toes. One of each for the whole file, in none of its
+    scenes."""
     there = next((ob for ob in bpy.data.objects if ob.get(SHAPE) == which and ob.library is None), None)
     if there is not None:
         return there
-    many, points, lines = 32, [(0, 0, 0), (0, 1, 0)] if which == "line" else [], [(0, 1)] if which == "line" else []
-    for a, b in {"ball": ((0, 1), (1, 2), (0, 2)), "ring": ((0, 1),), "square": ((0, 1),), "floor": ((0, 1),)}.get(which, ()):
+    many, points, lines = 32, [(0, 0, 0), (0, 1, 0)] if which in ("line", "link") else [], [(0, 1)] if which in ("line", "link") else []
+    for a, b in {"ball": ((0, 1), (1, 2), (0, 2)), "ring": ((0, 1),), "square": ((0, 1),), "floor": ((0, 1),), "link": ((0, 2),)}.get(which, ()):
         begins = len(points)
         for n in range(many):
-            p, turn = [0.0, 0.0, 0.0], 2 * pi * (n + 0.5) / many
+            p, turn = [0.0, 0.5 if which == "link" else 0.0, 0.0], 2 * pi * (n + 0.5) / many
             p[a], p[b] = cos(turn), sin(turn)
             if which == "square":   # (each corner is a quarter of a small circle)
                 p[a], p[b] = (0.25 * v + (0.75 if v > 0 else -0.75) for v in p[:2])
@@ -1485,10 +1493,9 @@ def remove(context, rig) -> None:
     if BODY in added and _read(str(rig.get(KEPT) or "{}")).get(FRONT) is False:
         rig.show_in_front = False
     _cut(context, rig, {b.name for b in rig.data.bones if PART in b})
-    for name in (CONTROLS, WORKINGS):
-        there = rig.data.collections.get(name)
-        if there is not None and not there.bones:
-            rig.data.collections.remove(there)
+    sorting = _beside()[-1]
+    for there in [c for c in getattr(rig.data, "collections_all", rig.data.collections) if c.name in (CONTROLS, WORKINGS, *map(sorting.called, sorting.PARTS)) and not c.bones]:
+        rig.data.collections.remove(there)
     del rig[KEPT]
     for ob in [ob for ob in bpy.data.objects if SHAPE in ob and ob.library is None and not ob.users]:
         mesh = ob.data
@@ -1503,6 +1510,8 @@ def _cut(context, rig, names: set) -> None:
     for bone in [rig.pose.bones[n] for n in names if n in rig.pose.bones]:
         for c in bone.constraints:
             c.driver_remove("influence")
+            for target in c.targets if c.type == "ARMATURE" else ():
+                target.driver_remove("weight")
         bone.driver_remove("location")
     view = context.view_layer
     was, hidden = view.objects.active, rig.hide_get()
@@ -1546,7 +1555,7 @@ def turn_body(context, rig, on: bool) -> None:
     moved = {bone.name for bone in (hold, own[0], *whole) if not own[0].bone.use_connect}
     top, bent = head(rig), _bent(rig)
     hidden = [pose[b] for b in (*bent, *((*top["bend"], *top["as"], top["hold"]) if top else ()))]
-    keyed = _keyed(context, rig, [(hold, FOLLOW)], [*((b, "location") for b in (*reach, *((pose[top["hold"]],) if top else ()))), *((b, _way(b)) for b in hidden),
+    keyed = _keyed(context, rig, [(hold, FOLLOW)], [*((b, "location") for b in (*reach, *((pose[top["hold"]],) if top else ()))), *((b, _way(b)) for b in (*reach, *hidden)),
                                                     *((b, what) for b in (*whole, *controls, *own) for what in ((_way(b), "location") if b.name in moved else (_way(b),)))])
     stand = [b.matrix.copy() for b in own]
     _loosen(rig)
@@ -1601,7 +1610,8 @@ def _fit_ring(rig, k: dict, stand: dict, keyed: bool = False) -> None:
     _begun(bend, [rest(b).inverted() @ there @ now.inverted() @ way for b, way, (now, there) in zip(bend, ways, befores)])
     last = stand[back[-1]]
     ring.matrix = Matrix.Translation(last.translation + ways[-1] @ Vector((0, bend[-1].bone.length * above.matrix.to_scale().x, 0))) @ ring.matrix.to_3x3().to_4x4()
-    for bone, what in ((ring, "location"), *((b, _way(b)) for b in bend)) if keyed else ():
+    ring.matrix_basis = Matrix.Translation(ring.location)   # (not turned)
+    for bone, what in ((ring, "location"), (ring, _way(ring)), *((b, _way(b)) for b in bend)) if keyed else ():
         bone.keyframe_insert(what)
 
 
@@ -1654,6 +1664,9 @@ def turn(context, rig, limb: str, ik: bool | None) -> None:
         out = _outward(joints, Vector(usual).normalized())
         rolled = undone(hold.matrix) @ pose[k["ankle"]].matrix if k["ankle"] else Matrix()   # (a foot that's rolled stays so)
         hold.matrix = Matrix.LocRotScale(joints[2], stand[2].to_quaternion(), None) @ undone(rolled)
+        for what in ("location", _way(hold)) if keyed else ():
+            hold.keyframe_insert(what)
+        context.view_layer.update()   # (its elbow or knee may go with it)
         pose[k["aim"]].matrix = Matrix.Translation(joints[1] + out * k["far"])
     elif ik:
         _bent_as(rig, k, stand)
@@ -1720,7 +1733,7 @@ def _turn_back(context, rig, ik: bool) -> None:
     """turn(), for the back: its controls take over what the chest's ring did, or the ring what they did."""
     k, pose = body(rig), rig.pose.bones
     ring, controls = pose[k["reach"]], {part: pose[k["parts"][part][0]] for part in BACK if part in k["parts"]}
-    keyed = _keyed(context, rig, [(ring, IK)], [(ring, "location"), *((c, _way(c)) for c in (*controls.values(), *(pose[b] for b in _bent(rig))))])
+    keyed = _keyed(context, rig, [(ring, IK)], [(ring, "location"), *((c, _way(c)) for c in (ring, *controls.values(), *(pose[b] for b in _bent(rig))))])
     stand = {part: c.matrix.copy() for part, c in controls.items()}
     _loosen(rig)
     if ik:

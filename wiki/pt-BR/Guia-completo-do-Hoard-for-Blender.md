@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English 5f6aa10bfa11). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English ab8604fd07a0). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -46,6 +46,13 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 - [O que a mensagem da importação quer dizer](#o-que-a-mensagem-da-importação-quer-dizer)
 - [Solução de problemas](#solução-de-problemas)
 - [Perguntas frequentes](#perguntas-frequentes)
+
+## Novidades da 0.18.0
+
+- **Uma mão que fica onde você a põe.** Escolha o que uma mão, um pé, um cotovelo, um joelho ou a cabeça acompanha: o quadril, o peito, o chão ou nada. Veja [O que um controle acompanha](#o-que-um-controle-acompanha).
+- **O anel no peito também gira.** Veja [O corpo](#o-corpo).
+- **Uma pequena figura para escolher controles,** com as partes de que você não precisa escondidas. Veja [Escolher um controle](#escolher-um-controle).
+- **Círculos no lugar de ossos** para o que você gira (FK), fáceis de distinguir dos anéis que você move (IK).
 
 ## Novidades da 0.17.0
 
@@ -466,10 +473,10 @@ Um avatar que entrou com uma versão anterior tem os menus e a pesquisa. Importe
 - **Uma bola pequena** atrás de cada cotovelo, e na frente de cada joelho. É para onde o cotovelo ou o joelho aponta.
 - **Uma bola** na ponta da cauda, se ele tem uma (**novo na 0.12.0**). Mova-a, e a cauda se curva até ela.
 - **Um quadrado no quadril** (**novo na 0.15.0**). Mova-o ou gire-o, e o corpo inteiro vai junto.
-- **Um anel no peito** (**novo na 0.13.0**). Mova-o, e as costas se curvam.
+- **Um anel no peito** (**novo na 0.13.0**). Mova-o, e as costas se curvam. Gire-o, e o peito gira (**novo na 0.18.0**).
 - **Um anel em volta da cabeça** (**novo na 0.15.0**). Gire-o, e a cabeça gira. Mova-o, e o pescoço acompanha.
 - **Um círculo no chão** (**novo na 0.16.0**). Mova-o ou gire-o, e o avatar vai junto, com as mãos e os pés.
-- **Ossos que se ligam** do quadril à cabeça, e aos ombros (**novo na 0.12.0**). Gire-os para girar o corpo.
+- **Ossos que se ligam** do quadril à cabeça, e aos ombros (**novo na 0.12.0**). Gire-os para girar o corpo. Cada um é um círculo fino com uma linha que passa por ele (0.18.0).
 - **Um pino sobre cada dedo** (**novo na 0.17.0**), que o dobra, e um osso para cada junta dele. Veja [Mãos](#mãos).
 - **Um arco atrás de cada calcanhar** (**novo na 0.17.0**), que rola o pé, e um na frente dos dedos. Veja [Pés](#pés).
 
@@ -481,14 +488,26 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 
 1. O anel em uma mão: mova-o, e o braço acompanha.
 2. O anel em um pé, para a perna. O arco atrás do calcanhar [rola o pé](#pés).
-3. O corpo: o quadrado no quadril move tudo, o anel no peito curva as costas, e o que fica em volta da cabeça a gira. Você também pode girar os ossos entre eles.
+3. O corpo: o quadrado no quadril move tudo, o anel no peito curva as costas, e o que fica em volta da cabeça a gira. Você também pode girar os círculos finos entre eles.
 4. O círculo no chão leva tudo junto.
 5. Se o corpo segue os controles dele.
 6. Quanto cada parte segue o controle dela. Um avatar com uma cauda também tem uma linha para ela.
 7. **IK** e **FK**, e **Desligado** para cada membro.
-8. [Quanto vai junto](#quanto-vai-junto) com o anel que está selecionado.
-9. O [Auto IK](#auto-ik) do próprio Blender.
-10. Tira os controles.
+8. [O que o anel selecionado acompanha](#o-que-um-controle-acompanha).
+9. [Quanto vai junto](#quanto-vai-junto) com ele.
+10. O [Auto IK](#auto-ik) do próprio Blender.
+11. Tira os controles.
+
+### Escolher um controle
+
+**Novo na 0.18.0.** Abra **Escolher um controle**, embaixo de **Controles de pose**. É uma pequena figura do avatar, de frente para você, com um botão para cada controle que aparece:
+
+![Escolher um controle: as partes que aparecem, e um botão para cada controle](https://hoard.furryup.link/img/docs/blender-pick-pt-BR.webp)
+
+1. Mostre ou esconda os controles do corpo, dos braços, das pernas, dos dedos ou da cauda.
+2. Aperte um botão para selecionar aquele controle. Segure **Shift** para somar à seleção. Um círculo é um anel que você move, e um osso é algo que você gira.
+
+As partes são coleções de ossos da armação, com nomes como **Pose Controls: Arms**, então você também pode escondê-las por lá. Para ver ossos comuns no lugar dos círculos, desmarque **Formatos** (Shapes) em **Viewport Display**, nas propriedades da armação. Um controle em que você coloca um formato seu fica com ele.
 
 ### Braços e pernas
 
@@ -501,7 +520,24 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 
 - **Ele mantém a pose em que está** quando você passa de um para outro, e também o quanto está torcido (0.15.0).
 - Com a **Inserção de chaves automática** (Auto Keying) do Blender ligada, passar de um para outro também ganha um keyframe: muda naquele quadro, e todos os anteriores ficam como estavam.
+- Em **FK**, um membro gira com o corpo. Selecione o primeiro dos círculos dele e diminua **Girar com o corpo**, e ele continua apontando para onde estava (**novo na 0.18.0**).
 - Um braço ou uma perna que já tem animação começa em **Desligado**, então a animação continua como está.
+
+### O que um controle acompanha
+
+**Novo na 0.18.0.** Mova o quadril, e uma mão em IK fica onde está: é assim que ela continua apoiada em uma parede. Para que fique apoiada no quadril, selecione o anel dela e escolha **Quadril** em **Acompanha**, em **Controles de pose**.
+
+| Controle | O que ele pode acompanhar | No começo |
+|---|---|---|
+| O anel em uma mão | **Nada**, **Círculo no chão**, **Quadril**, **Peito** ou **Cabeça** | **Círculo no chão** |
+| O anel em um pé | **Nada**, **Círculo no chão** ou **Quadril** | **Círculo no chão** |
+| A bola em um cotovelo | O mesmo que a mão, menos **Cabeça**; ou **Mão** | **Círculo no chão** |
+| A bola em um joelho | O mesmo que o pé; ou **Pé** | **Círculo no chão** |
+| O anel em volta da cabeça | **Círculo no chão** ou **Peito** | **Peito** |
+
+- **Nada se move quando você escolhe.** Dá para mudar vários controles de uma vez: selecione todos antes.
+- **Pode mudar no meio de uma animação:** a mão pega um copo, e dali em diante acompanha a cabeça. Se o controle tem animação, ou a **Inserção de chaves automática** (Auto Keying) do Blender está ligada, a mudança acontece no quadro em que você está. O que vem antes fica como estava, e em cada keyframe depois disso ele está onde estava.
+- **Goes With** também é um número na barra lateral do Blender, em **Item**, **Propriedades**. Se você mudar por lá, o controle pula: use os botões.
 
 ### Mãos
 
@@ -535,9 +571,11 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 **Novo na 0.12.0.** O quadril, a coluna, o peito, o pescoço e a cabeça do próprio avatar muitas vezes terminam antes um do outro, ou apontam para outro lado: o Unity não usa o lugar onde um osso termina. Os ossos amarelos vão exatamente de junta a junta, com uma linha até cada ombro, perna e cauda, e os do próprio avatar giram com eles.
 
 - **Gire-os** para girar o corpo.
-- **Mova ou gire o quadrado no quadril** (**novo na 0.15.0**), e tudo vai junto: os pés ficam onde estão, e as mãos também, enquanto estão em IK. O osso do quadril, girado sozinho, só gira o quadril e o que está nele.
+- **Mova ou gire o quadrado no quadril** (**novo na 0.15.0**), e tudo vai junto: os pés ficam onde estão, e as mãos também, enquanto estão em IK. O círculo fino do quadril, girado sozinho, só gira o quadril e o que está nele.
 - **Mova ou gire o círculo no chão** (**novo na 0.16.0**) para levar o avatar a outro lugar, com as mãos e os pés. O triângulo nele aponta para onde o avatar está virado.
-- **Mova o anel no peito** (**novo na 0.13.0**), e as costas se curvam do quadril para cima. A cabeça e os ombros vão junto, e o quadril fica onde está. Os dois funcionam juntos: gire a coluna ou o peito por cima, para qualquer lado que esteja curvado. Para endireitar, limpe o lugar do anel (**Alt+G**).
+- **Mova o anel no peito** (**novo na 0.13.0**), e as costas se curvam do quadril para cima. A cabeça e os ombros vão junto, e o quadril fica onde está. Para endireitar, limpe o lugar do anel (**Alt+G**).
+- **Gire o anel no peito** (**novo na 0.18.0**), e o peito gira o mesmo tanto, com cada parte das costas girando uma parte igual. O anel fica em volta do peito quando você o move, e continua com o mouse além de onde as costas alcançam. Limpe o giro com **Alt+R**.
+- **Os dois funcionam junto** com os círculos da coluna e do peito: gire-os por cima, para qualquer lado que as costas estejam curvadas.
 - **Mova o anel em volta da cabeça** (**novo na 0.15.0**), e o pescoço acompanha. Gire-o, e a cabeça gira. O pescoço e o peito [vão junto](#quanto-vai-junto) um pouco.
 - **Costas** e **Cabeça** também têm IK e FK. Em FK, o anel delas fica escondido, e você gira cada osso. Uma cabeça em IK mostra o anel dela no lugar dos ossos do pescoço e da cabeça.
 - Enquanto isso, os ossos do próprio avatar ali ficam escondidos, porque atrapalhariam. Os ossos aparecem na frente das malhas, porque os controles estão dentro delas.
@@ -575,7 +613,7 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 1. Escolha **FK** para o membro ou a cauda, ou para **Cabeça**. As costas funcionam dos dois jeitos.
 2. Marque **Auto IK**, embaixo em **Controles de pose**. É o botão do próprio Blender, que também fica em **Ferramentas** (Tool), na barra lateral.
-3. Selecione um osso e aperte **G**. Um braço ou uma perna se curva do ombro ou do quadril até o osso que você puxa, e a cabeça, o pescoço e as costas se curvam do quadril para cima. O que está mais perto do osso que você puxa se curva mais (0.16.0). **Page Up** e **Page Down** dizem quantos ossos vão junto.
+3. Selecione um daqueles círculos e aperte **G**. Um braço ou uma perna se curva do ombro ou do quadril até o osso que você puxa, e a cabeça, o pescoço e as costas se curvam do quadril para cima. O que está mais perto do osso que você puxa se curva mais (0.16.0). **Page Up** e **Page Down** dizem quantos ossos vão junto.
 
 - **Um dedo** se curva até onde você puxa a ponta dele, com o braço em IK ou em FK (0.17.0).
 - **O primeiro osso** de um braço, de uma perna ou de uma cauda só gira: não há nada antes dele para se curvar.
@@ -583,9 +621,9 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 ### Sobre todos eles
 
-- **Os ossos do próprio avatar ficam como estão:** os nomes deles, onde repousam, e aquilo em que as malhas se apoiam. Os adicionados ficam nas coleções de ossos **Pose Controls** e **Pose Controls (workings)**, que fica escondida, e não vão com [Enviar para o Unity](#enviar-para-o-unity).
+- **Os ossos do próprio avatar ficam como estão:** os nomes deles, onde repousam, e aquilo em que as malhas se apoiam. Os adicionados ficam em coleções de ossos só deles, como **Pose Controls: Body**, e em **Pose Controls (workings)**, que fica escondida. Eles não vão com [Enviar para o Unity](#enviar-para-o-unity).
 - **Remover controles** tira tudo isso. O avatar mantém a pose em que está.
-- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), e os dos dedos, dos pés e dos ombros (0.17.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele, e, em um corpo animado, nenhum ombro acompanha a mão antes disso. O mesmo botão devolve os controles de um braço, de uma perna ou do corpo quando você apagou alguns deles.
+- **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), os dos dedos, dos pés e dos ombros (0.17.0), e o anel no peito que gira e o que cada controle acompanha (0.18.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele, e, em um corpo animado, nenhum ombro acompanha a mão antes disso. O mesmo botão devolve os controles de um braço, de uma perna ou do corpo quando você apagou alguns deles.
 - Funciona em qualquer armação cujo corpo, braços ou pernas o Hoard reconhece, não só na de um prefab: pelas configurações do próprio Unity para o avatar, ou pelos nomes dos ossos (**UpperArm_L**, **Left elbow**, **thigh.L** e parecidos). Um membro que ele não reconhece não tem controles.
 - Orelhas e ossos de torção não têm nenhum: gire os ossos deles.
 
