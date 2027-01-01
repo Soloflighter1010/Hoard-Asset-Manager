@@ -184,7 +184,7 @@ def _palm(rig, limb: str, wrist: Vector, at: dict, four: list) -> tuple[Vector, 
     across = at[four[-1]][0] - at[four[0]][0] if len(four) > 1 else wrist + ahead * ahead.dot(at["Thumb"][0] - wrist) - at["Thumb"][0] if "Thumb" in at and four else Vector()
     across -= ahead * across.dot(ahead)
     if across.length < 1e-6 * max((firsts[0] - wrist).length, 1e-9):   # (one finger, and no thumb: it faces down, arms out)
-        down = -posing._up(rig, posing._forward(rig, posing.limbs_of(rig)))
+        down = -posing._up(rig, posing._facing(rig, {limb: rig.data.bones[its[0]].head_local for limb, its in posing.limbs_of(rig).items()}))
         return (down - ahead * down.dot(ahead)).normalized(), ahead
     palm = ahead.cross(across).normalized()
     return (-palm if limb.startswith("Left") else palm), ahead
@@ -369,42 +369,26 @@ def _set(rig, hold, grip: str, finger: str, one: Finger, parts: dict, colour: tu
     """What bends one finger, and how its controls look. What it all comes to is on a bone that doesn't show, so that it's never more than closed."""
     pose = rig.pose.bones
     curl, bend, links = pose[parts["curl"]], pose[parts["bend"]], [pose[parts[f"fk {n}"]] for n in range(len(one.bones))]
-    _bends(rig, bend, grip, "LOCATION", {"X": ("Z" if finger == "Thumb" else "X", (0.0, 1.0), (0.0, FULL))})
+    posing._bends(rig, bend, grip, "LOCATION", {"X": ("Z" if finger == "Thumb" else "X", (0.0, 1.0), (0.0, FULL))})
     if finger != "Thumb":
         for least, most, to in ((0.0, 1.0, (0.0, one.fans[0])), (-1.0, 0.0, (-one.fans[1], 0.0))):
-            _bends(rig, bend, grip, "LOCATION", {"Z": ("Y", (least, most), to)})
-    _bends(rig, bend, curl.name, "ROTATION", {"X": ("X", (-FULL, FULL), (-FULL, FULL)), "Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))})
+            posing._bends(rig, bend, grip, "LOCATION", {"Z": ("Y", (least, most), to)})
+    posing._bends(rig, bend, curl.name, "ROTATION", {"X": ("X", (-FULL, FULL), (-FULL, FULL)), "Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))})
     ends = bend.constraints.new("LIMIT_ROTATION")
     ends.name, ends.owner_space, ends.use_limit_x, ends.use_limit_z = posing.TAKES, "LOCAL", True, True
     ends.min_x, ends.max_x, ends.min_z, ends.max_z = -BACK, FULL, -ASIDE, ASIDE
     for n, (link, full) in enumerate(zip(links, one.closed)):
-        _bends(rig, link, bend.name, "ROTATION", {"X": ("X", (-FULL, FULL), (-full, full)), **({"Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))} if not n else {})}, "BEFORE")
+        posing._bends(rig, link, bend.name, "ROTATION", {"X": ("X", (-FULL, FULL), (-full, full)), **({"Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))} if not n else {})}, "BEFORE")
     if one.to:
-        _bends(rig, links[0], bend.name, "ROTATION", {"Z": ("X", (-FULL, FULL), (-one.to, one.to))}, "BEFORE")
+        posing._bends(rig, links[0], bend.name, "ROTATION", {"Z": ("X", (-FULL, FULL), (-one.to, one.to))}, "BEFORE")
     for bone, n in ((curl, 0), *((link, n) for n, link in enumerate(links))):
         bone.rotation_mode, bone.lock_location, bone.lock_scale = "XYZ", (True, True, True), (True, True, True)
         bone.lock_rotation = False, True, n > 0
         bone.lock_ik_y, bone.lock_ik_z = True, n > 0   # (a finger's middle and its tip bend one way)
         posing._colour(bone, colour)
-    posing._round(curl, "curl", one.whole() * 0.5, None, colour)
+    posing._round(curl, "curl", one.whole() * 0.6, None, colour)
     for own, (n, link) in zip(one.bones, enumerate(links)):
         posing._follow(rig, pose[own], parts[f"fk as {n}"], "COPY_ROTATION", hold, HELD)
-
-
-def _bends(rig, bone, by: str, how: str, ways: dict, mix: str = "ADD") -> None:
-    """One bone turns as another is moved or turned: {which way it's turned: (which of the other's ways, from there to there, by this much to that much)}."""
-    takes = bone.constraints.new("TRANSFORM")
-    takes.name, takes.target, takes.subtarget, takes.owner_space, takes.target_space = posing.TAKES, rig, by, "LOCAL", "LOCAL"
-    takes.map_from, takes.map_to, takes.use_motion_extrapolate = how, "ROTATION", False
-    takes.mix_mode_rot = mix
-    ends = "" if how == "LOCATION" else "_rot"
-    for to, (way, (least, most), (first, last)) in ways.items():
-        to = to.lower()
-        setattr(takes, f"map_to_{to}_from", way)
-        setattr(takes, f"from_min_{way.lower()}{ends}", least)
-        setattr(takes, f"from_max_{way.lower()}{ends}", most)
-        setattr(takes, f"to_min_{to}_rot", first)
-        setattr(takes, f"to_max_{to}_rot", last)
 
 
 def _stood(context, rig, those: list, stand: dict, keyed: bool = False) -> None:
@@ -421,6 +405,15 @@ def _stood(context, rig, those: list, stand: dict, keyed: bool = False) -> None:
             if keyed:
                 bone.keyframe_insert("rotation_euler")
         context.view_layer.update()
+
+
+def show(rig, limb: str) -> None:
+    """Nothing of a hand changes as its arm goes from one to the other."""
+
+
+def steady(rig, limb: str, ik: bool | None) -> tuple[list, list]:
+    """Nor has anything of it to be turned for that."""
+    return [], []
 
 
 def _show(rig, k: dict) -> None:
