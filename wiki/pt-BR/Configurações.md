@@ -1,4 +1,4 @@
-<!-- Translated from Settings (English 0370f25e89fc). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Settings (English bb3af87fd3a8). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Settings">English</a> · <a href="設定">日本語</a> · <a href="설정">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 As escolhas do dia a dia estão em **Configurações** (no **Menu**, no alto à direita; ou busque uma com `settings:`). Algumas mais raras só existem no `config.json`.
@@ -19,6 +19,11 @@ quando você sai do campo. A barra do título diz **Salvo**.
 Enquanto o Hoard está recarregando ou baixando, a pasta de downloads, o navegador, as lojas e as lojas do Payhip não podem mudar (a tarefa está usando tudo isso): uma mudança em um deles é desfeita, e você pode fazê-la de novo quando a tarefa terminar. Todo o resto muda na hora.
 
 ## Pastas
+
+![Pastas, em Configurações](https://hoard.furryup.link/img/docs/settings-folders-pt-BR.webp)
+
+1. A sua pasta de downloads.
+2. **Adicionar uma pasta…** em outra unidade.
 
 - **Pasta de downloads:** onde os arquivos baixados são salvos. Uma pasta `Hoard` nos seus Documentos, a não ser que você escolha outra: **Procurar…**
   abre o seletor de pastas do seu sistema (na janela do próprio Hoard), ou digite o caminho. **Padrão** volta à original. Mudar a pasta não move os arquivos
@@ -61,6 +66,8 @@ Algo tirado dela é marcado **Não está mais na pasta de sincronização**, e c
 
 ## Lojas
 
+![Quais lojas o Hoard lê, em Configurações](https://hoard.furryup.link/img/docs/settings-stores-pt-BR.webp)
+
 - **Lojas:** quais lojas o Hoard mostra e lê, com algumas opções:
   - Booth: **Incluir presentes** e **Incluir downloads gratuitos**.
   - Gumroad: **Incluir compras arquivadas**.
@@ -75,6 +82,8 @@ Algo tirado dela é marcado **Não está mais na pasta de sincronização**, e c
   `--disable-vivaldi`), porque a interface dele não abre quando o Hoard o controla; para entrar, ele é o Vivaldi que você conhece. O assistente de configuração também oferece os do seu computador.
 
 ## Como o Hoard baixa
+
+![Como o Hoard baixa, em Configurações](https://hoard.furryup.link/img/docs/settings-downloading-pt-BR.webp)
 
 - **Sem internet:** **Salvar as imagens dos produtos, para a biblioteca funcionar sem internet**.
 - **Perguntar quais arquivos salvar antes de baixar um produto** (ligado a não ser que você desligue): **Baixar**, nos detalhes de um item, **Atualizar** e **Baixar mais dele...** perguntam antes **Quais arquivos
@@ -96,6 +105,8 @@ Algo tirado dela é marcado **Não está mais na pasta de sincronização**, e c
 ## Notificações
 
 ### Neste dispositivo
+
+![Notificações neste dispositivo, em Configurações](https://hoard.furryup.link/img/docs/settings-notifications-pt-BR.webp)
 
 **Notificações neste dispositivo:** enquanto o aplicativo do Hoard está aberto, o próprio sistema pode mostrar as notícias, sem nenhum endereço do Apprise: marque cada tipo que quiser (os mesmos do Apprise, abaixo). Produtos novos e atualizações que a
 verificação de rotina encontra já vêm marcados, como era **Tell me when it finds something to download**. Cada uma diz no título o que aconteceu: "Galaxy Fit dropped to $20.13", com "Was $20.15 USD. Down $0.02 (0.10%)." embaixo, ou "Download
@@ -121,12 +132,16 @@ O [assistente de configuração](Primeiros-passos) também tem um passo para iss
 
 ### Quando as notícias chegam
 
+![Quando as notícias chegam, em Configurações](https://hoard.furryup.link/img/docs/settings-news-pt-BR.webp)
+
 Cada lugar para onde o Hoard envia as notícias, este dispositivo e cada endereço do Apprise, as recebe **Na hora**, **No resumo diário** (uma mensagem por dia com tudo desde a última, na hora que você escolher: 09:00 no começo, pelo relógio deste computador; um resumo cuja
 hora passou com o Hoard fechado chega logo depois que ele abre), ou fica **Desligado**. Enquanto um usa o resumo, Configurações diz quantas notificações estão esperando por ele, e **Enviar agora** o envia. Embaixo, escolha quais quedas de preço das suas listas de desejos são notícia: **Qualquer queda**, **Quedas
 de pelo menos** uma porcentagem que você escolhe (10% no começo), ou **Só produtos que chegam ao preço-alvo que defini**. Defina o preço-alvo de um produto com **Alvo**, no quadro dele em uma lista de desejos (veja [Conjuntos](Conjuntos)): um produto que chega a ele, vindo de um preço maior, é sempre notícia, e a
 mensagem diz isso.
 
 ## Visual e uso
+
+![Aparência, em Configurações: o idioma, claro ou escuro, o tema e o estilo](https://hoard.furryup.link/img/docs/settings-look-pt-BR.webp)
 
 - **Idioma**: **Igual ao do meu computador**, **English** (inglês), **日本語** (japonês), **한국어** (coreano) ou **Português (Brasil)** (desde a 6.0). Igual ao do meu computador usa o primeiro destes que o seu sistema ou navegador pede, e inglês se não pedir nenhum. A página é recarregada no idioma que
   você escolhe. Os nomes dos seus produtos, criadores, tags e arquivos nunca são traduzidos. O log das tarefas e o Hoard for Unity estão em inglês. O site está nos quatro idiomas, na lista que o botão da barra dele abre. O japonês, o coreano e o português foram feitos com ajuda de IA, então alguma frase pode soar estranha:
@@ -181,6 +196,8 @@ mesmo nome de um dos seus o atualiza, então você pode voltar ao criador, mudá
 
 ## Acessibilidade
 
+![Acessibilidade, em Configurações](https://hoard.furryup.link/img/docs/settings-accessibility-pt-BR.webp)
+
 - **Tamanho do texto:** **Normal**, **Um pouco maior**, **Grande** ou **Muito grande**. Tudo na página cresce com o texto.
 - **Fonte:** **Padrão**, ou **OpenDyslexic, para dislexia**: uma letra mais pesada embaixo e com formas bem diferentes entre si (b, d, p e q), que muitas pessoas com dislexia acham mais fácil de ler. Vale para letras latinas; o japonês e o coreano mantêm as fontes do próprio Hoard.
 - **Mais espaço entre letras, palavras e linhas**: também facilita a leitura para muita gente, com ou sem a OpenDyslexic.
@@ -195,6 +212,8 @@ Isso vale nas duas visões na hora.
 
 ## Recursos
 
+![Recursos, em Configurações, cada um com a sua chave](https://hoard.furryup.link/img/docs/settings-features-pt-BR.webp)
+
 **Recursos** desliga as partes do Hoard que você não usa, para elas saírem do seu caminho. Uma parte desligada sai da barra, das abas das visões, do Menu e do menu do botão direito, e o que é só dela sai das listas. Nada do que ela guarda é apagado: ligada de novo, está tudo como você deixou. A escolha é lembrada. Um link, ou um arquivo solto na janela, que precisa de uma parte desligada diz isso, e a
 liga se você quiser.
 
@@ -208,6 +227,10 @@ liga se você quiser.
 - **Produtos para adultos:** produtos marcados como 18+, na Biblioteca, nos Downloads e nos conjuntos, e no que você busca, um conjunto que tem um, e um que ficou mais barato nas suas notificações; **Marcar como 18+** e a opção de desfoque. Um link para um pergunta se deve ligar isso de novo.
 
 ## O próprio Hoard
+
+![Atualizações do Hoard, em Configurações](https://hoard.furryup.link/img/docs/settings-updates-pt-BR.webp)
+
+1. **Verificar agora** se há um Hoard mais novo.
 
 - **Fechar a janela minimiza o Hoard para a barra de tarefas** (na janela do próprio Hoard; ligado a não ser que você desligue): o botão de fechar minimiza a janela para a barra de tarefas (o Dock, no Mac), e os downloads, as sincronizações e a verificação de rotina continuam. Clique nele ali, ou abra o Hoard de novo, para trazer a janela de volta. Em uma área de trabalho Linux com Wayland, onde um
   programa não pode trazer de volta uma janela que minimizou, a janela é escondida: abra o Hoard de novo para trazê-la de volta. Desligue e o botão de fechar encerra (perguntando antes se algo está em andamento). Em um Mac, **Command-Q** sempre encerra, como **Encerrar o Hoard**.
@@ -226,6 +249,8 @@ liga se você quiser.
   deixa as tags, os conjuntos e as escolhas dos seus produtos ocultos como estão.
 - **Trazer de outra ferramenta**: **Trazer do KonoAsset...** traz a biblioteca do KonoAsset: o que você tem é reconhecido pelo item do BOOTH, e o resto entra como produtos do Local, deixados onde estão, com as tags e os memos. Nada na pasta do KonoAsset é mudado. **Trazer do BB's Library Manager...** faz o mesmo com a biblioteca dele. Veja
   [O Hoard e outras ferramentas](O-Hoard-e-outras-ferramentas).
+
+![Backup, em Configurações: Fazer um backup e Restaurar um backup...](https://hoard.furryup.link/img/docs/settings-backup-pt-BR.webp)
 
 ## Ajuda
 

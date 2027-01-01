@@ -1,4 +1,4 @@
-<!-- Translated from Projects (English fad94aa3d3a7). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Projects (English 5b89b26c83c9). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Projects">English</a> · <a href="プロジェクト">日本語</a> · <a href="프로젝트">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 **Projetos** (no alto de qualquer página) são os seus projetos do Unity: crie um pronto para usar, com os pacotes e os produtos da sua
@@ -25,6 +25,13 @@ ponteiro ali para ver a data); o que você abriu por último é marcado **Aberto
 da sua biblioteca nele têm atualizações (preenchido, pelo que o [Hoard for Unity](Como-usar-o-Hoard-for-Unity) informou dele).
 
 ### Os detalhes de um projeto
+
+![Os detalhes de um projeto](https://hoard.furryup.link/img/docs/project-details-pt-BR.webp)
+
+1. A imagem. Clique para escolher a sua.
+2. **Abrir no Unity**.
+3. Quantos pacotes têm versões mais novas. Clique para ver quais.
+4. **Tornar favorito**, e ele fica no topo.
 
 Escolha um projeto para abrir os detalhes ao lado da lista, como os de um produto se abrem ao lado da Biblioteca: as letras dele na cor do tipo,
 onde ele está, o tamanho no disco, quando foi aberto pela última vez e criado, quantos pacotes e backups tem, e o que há de novo (cada um leva até lá: os
@@ -154,6 +161,12 @@ O download de cada pacote é conferido com o SHA-256 que o repositório lista pa
 
 ### O que você colocou nele
 
+![O que veio da sua biblioteca, na página de um projeto](https://hoard.furryup.link/img/docs/project-products-pt-BR.webp)
+
+1. **Adicionar assets** da sua biblioteca.
+2. **Mostrar a lista no projeto**, para o Hoard para Unity.
+3. **Tirar...** o que um produto colocou nele.
+
 - **Adicionar assets**, depois: Downloads se abre no modo **Selecionar** para este projeto, sem nada para fazer ali além de **Adicionar ao projeto** ou **Cancelar**. O que você escolheu aparece antes de entrar, com o que ele precisa. Nada que já está no projeto é
   substituído: um arquivo que já está lá (com o mesmo ID de asset, ou no mesmo caminho) fica como está. **Da sua biblioteca** mostra o que o Hoard colocou no projeto, cada produto como o quadro dele na biblioteca, com os arquivos que entraram e quando (pare o ponteiro em um
   arquivo para ver as pastas que ele adicionou); escolha um quadro para ver o produto na sua biblioteca.
@@ -164,6 +177,13 @@ O download de cada pacote é conferido com o SHA-256 que o repositório lista pa
   ficou como estava porque o projeto já tinha. O Unity não usa esse arquivo, e apagá-lo não muda nada. O Hoard também os acrescenta a `ProjectSettings/Hoard/imports.json`, a lista que o [Hoard for Unity](Como-usar-o-Hoard-for-Unity) guarda do que importou, então ele sabe que estão no projeto.
 
 ### Abrir, fazer backup ou apagar
+
+![Os botões no alto da página de um projeto](https://hoard.furryup.link/img/docs/project-open-and-delete-pt-BR.webp)
+
+1. **Abrir no Unity**.
+2. **Fazer backup** do projeto inteiro.
+3. **Tirar da lista**: o projeto em si fica.
+4. **Apagar deste computador...**: o Hoard pergunta antes.
 
 - **Abrir no Unity**, com a versão que o projeto usa; quando essa não está instalada, com outra que você tem (o que pode mudar o projeto para a versão dela).
 - **Abrir pasta**, e **Fazer backup**: tudo no projeto, menos o que o Unity refaz sozinho (`Library`, `Temp`, `Logs`, `obj`), em um zip, na sua pasta de backups. Pacotes de repositórios podem ficar de fora, porque são baixados de novo.
@@ -183,6 +203,8 @@ Arquivos removidos de um pacote são mantidos. Guarde também backups dos projet
 ### Unity 6
 
 O VRChat está passando para o Unity 6. O SDK dele para o Unity 6 é um **beta aberto**: coisas nele ainda podem mudar, e o que for enviado com ele pode quebrar quando sair uma versão posterior. O SDK para o Unity 2022 ainda é o que se deve usar para tudo o que importa para você.
+
+![Passar para o Unity 6..., na página de um projeto](https://hoard.furryup.link/img/docs/project-unity-6-pt-BR.webp)
 
 **Passar para o Unity 6...**, na página de um projeto do Unity 2022 com o SDK do VRChat, prepara o projeto para ele. O Hoard diz antes o que faria: a versão do SDK agora e a que ele recebe, e quais dos outros pacotes do projeto pedem outra versão do SDK (eles podem precisar de uma atualização de quem os
 faz). Depois você escolhe:
@@ -245,6 +267,11 @@ que Projetos está fazendo aparece no alto dele, com **Parar**, e em **Tarefas**
 De onde vêm os pacotes: os do próprio VRChat (Official e Curated) e os que você adicionar, a mesma lista que o ALCOM e o Creator Companion usam. **Adicionar um repositório**, no alto, recebe o endereço dele; para um privado, **Para um repositório privado** recebe os cabeçalhos que ele pede, enviados só ao endereço dele. **Recarregar todos** busca a
 lista mais nova de cada um.
 
+![Repositórios, em Projetos](https://hoard.furryup.link/img/docs/project-repositories-pt-BR.webp)
+
+1. Cole aqui o endereço de um repositório e clique em **Adicionar**.
+2. **Recarregar todos**.
+
 ## Unity e pastas
 
 As versões do Unity que o Hoard encontrou, do jeito que o ALCOM as encontra (as que o Unity Hub instalou ou conhece), e as pastas para onde vão os projetos novos e os backups. **Oferecer versões de pré-lançamento dos pacotes** lista também as de pré-lançamento. Isso fica guardado nas configurações do Creator Companion, então o ALCOM e o Creator Companion
@@ -254,6 +281,13 @@ também usam.
 
 **Backups** (ao lado de **Repositórios**) lista todos os backups de projetos da sua pasta de backups, do mais novo ao mais antigo, com o tamanho, e quanto espaço ainda há na unidade em que ela está. Um backup é **antigo** quando passa dos mais novos do projeto dele (3, a não ser que você escolha 1, 2, 5 ou 10) e tem mais de um mês (ou uma semana, 2 semanas, 3
 ou 6 meses, ou um ano). **Apagar os antigos**, ou **Mover os antigos...** para uma pasta em outra unidade com mais espaço; ou marque os que quiser, e depois **Apagar selecionados** ou **Mover selecionados**.
+
+![Os backups, do mais novo ao mais antigo](https://hoard.furryup.link/img/docs/project-backups-pt-BR.webp)
+
+1. Quantos backups de cada projeto guardar.
+2. **Apagar os antigos**.
+3. Ou marque os que você quer.
+4. **Novo projeto a partir deste...**
 
 - Quando a unidade dos seus backups está com pouco espaço (menos de 10 GB livres, ou um décimo da unidade) e há backups antigos, o alto de Projetos diz isso, com **Apagar ou mover**.
 - Mover copia cada backup, confere se a cópia está inteira, e só então o apaga de onde estava, como uma tarefa. Os que você moveu aparecem em **Movidos para**, para apagar depois também.
@@ -265,6 +299,12 @@ ou 6 meses, ou um ano). **Apagar os antigos**, ou **Mover os antigos...** para u
 
 **Logs** mostra o que o Hoard fez com os seus projetos, pacotes e repositórios desde que abriu, e o que deu errado, como a página Logs do ALCOM e a aba Logs do Creator Companion mostram os deles: a hora de cada registro, o nível (**Informações**, **Aviso** ou **Erro**) e o que aconteceu, com o mais novo embaixo. São todos os passos das tarefas dos Projetos e como cada
 uma terminou; um projeto aberto no Unity, posto na lista ou tirado dela; um repositório adicionado ou removido, ou um que não pôde ser lido; **Unity e pastas** salvo; predefinições salvas ou apagadas; backups apagados; e qualquer coisa que Projetos não conseguiu fazer.
+
+![O log do que o Hoard fez nos seus projetos](https://hoard.furryup.link/img/docs/project-logs-pt-BR.webp)
+
+1. **Encontrar no log**.
+2. Deixe de fora os tipos de que você não precisa.
+3. **Abrir pasta de logs**.
 
 - **Encontrar no log** acha registros pelas palavras. Desmarque **Informações**, **Avisos** ou **Erros** para deixá-los de fora (os que você mostra ficam lembrados, neste navegador).
 - Registros novos chegam enquanto acontecem. **Acompanhar novos registros** mantém o mais novo à vista; desligue para ler os de trás sem ser levado de volta.

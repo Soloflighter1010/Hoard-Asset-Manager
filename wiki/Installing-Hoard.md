@@ -217,6 +217,11 @@ updates itself.
 Your library, settings, sign-ins and downloads stay where they are: uninstalling removes only the program, and the
 new Hoard finds them as the old one did.
 
+![The note at the top of Hoard about moving to the new Hoard](https://hoard.furryup.link/img/docs/moving-note-en.webp)
+
+1. **How** opens this page.
+2. **Got it** puts the note away.
+
 ## Coming from Hoard 1.x
 
 Your sign-ins and tags carry over by themselves. The setup assistant's **Used Hoard before?** step brings over

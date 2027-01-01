@@ -27,7 +27,7 @@ from hoard import config  # noqa: E402
 WIKI = REPO / "wiki"
 BLOB = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/"
 LINK = re.compile(r"\]\(([^)\s]+)\)")
-PICTURE = re.compile(r"^ *!\[([^\]]+)\]\(https://hoard\.furryup\.link/img/docs/([\w-]+)-(en|ja|ko|pt-BR)\.webp\)\n\n((?: *\d+\. .+\n(?: +\S.*\n)*)+)", re.M)
+PICTURE = re.compile(r"^ *!\[([^\]]+)\]\(https://hoard\.furryup\.link/img/docs/([\w-]+)-(en|ja|ko|pt-BR)\.webp\)\n(?:\n((?: *\d+\. .+\n(?: +\S.*\n)*)+))?", re.M)
 
 
 def pages() -> dict[str, str]:
@@ -42,8 +42,11 @@ def taken() -> dict[str, int]:
     found = {}
     for file, first in (("scripts/docs_pictures.py", ""), ("promo/blender/docs.py", "blender-")):
         for call in ast.walk(ast.parse((REPO / file).read_text("utf-8"))):
-            if isinstance(call, ast.Call) and getattr(call.func, "attr", getattr(call.func, "id", None)) == "snap":
+            how = getattr(call.func, "attr", getattr(call.func, "id", None)) if isinstance(call, ast.Call) else None
+            if how == "snap":
                 found[first + call.args[0].value] = len(call.args[1].elts)
+            elif how == "another" and first:   # (another of Blender's editors: nothing on it is numbered)
+                found[first + call.args[0].value] = 0
     return found
 
 
@@ -113,7 +116,7 @@ class Wiki(IsolatedTestCase):
 
     def test_every_picture_is_there_with_what_its_numbers_are(self):
         """The pictures of Hoard (issue #824): each page shows its own language's, from site/img/docs/, with a list after
-        it that says what each number on it is; every picture that's taken is shown, in the same places in each language."""
+        it that says what each number on it is, when it has any; every picture that's taken is shown, in the same places in each language."""
         numbered, folder, shown = taken(), REPO / "site" / "img" / "docs", {}
         self.assertGreaterEqual(len(numbered), 30)
         for lang, texts in (("en", pages()), *((lang, translated(lang)) for lang in wiki_translations.LANGS)):
@@ -123,14 +126,14 @@ class Wiki(IsolatedTestCase):
                 found = PICTURE.findall(text)
                 self.assertNotRegex(text, r"/img/docs/[\w-]+\.webp\)\n\n(?:\d+\. .+\n)+\n1\. ",
                                     f"{lang} {name}: GitHub makes one list of a picture's and a list right after it")
-                self.assertEqual(len(found), text.count("hoard.furryup.link/img/docs/"), f"{lang} {name}: a picture with no list after it")
+                self.assertEqual(len(found), text.count("hoard.furryup.link/img/docs/"), f"{lang} {name}: a picture that isn't on a line of its own")
                 for alt, picture, its, points in found:
                     with self.subTest(lang=lang, page=name, picture=picture):
                         self.assertEqual(its, lang)
                         self.assertGreater(len(alt), 5)
                         self.assertTrue((folder / f"{picture}-{lang}.webp").is_file())
                         self.assertEqual([int(n) for n in re.findall(r"^ *(\d+)\. ", points, re.M)],
-                                         list(range(1, numbered[picture] + 1)))
+                                         list(range(1, numbered[picture] + 1)), "a number for each mark on it, and none without")
                     shown.setdefault(lang, []).append((english[name], picture))
         self.assertEqual({picture for _, picture in shown["en"]}, set(numbered))
         for lang in wiki_translations.LANGS:

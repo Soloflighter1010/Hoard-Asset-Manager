@@ -1,4 +1,4 @@
-<!-- Translated from Stores (English 77c09733389c). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Stores (English 4f5090810fe6). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Stores">English</a> · <a href="ストア">日本語</a> · <a href="스토어">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O Hoard lê suas compras do **Booth**, do **Gumroad**, do **Payhip** e do **itch.io**, com o seu login ou a partir de páginas que
@@ -73,6 +73,8 @@ Google).
 cópia dele e diz o que fez. Os itens daquela loja também saem da sua biblioteca, para que a próxima pessoa a entrar neste computador
 nunca veja o que você comprou. Os arquivos que você baixou ficam onde estão.
 
+![O que o Hoard pergunta antes de sair de uma loja](https://hoard.furryup.link/img/docs/signing-out-pt-BR.webp)
+
 **Sair de todas as lojas** faz o mesmo com todas elas.
 
 O Hoard pergunta antes de sair, e diz quantos produtos vão deixar a lista da sua biblioteca. Sair de uma loja guarda um backup de logo
@@ -84,6 +86,13 @@ Para ler uma loja com outro navegador, escolha **Entrar de novo** na linha dela.
 fica como está.
 
 ## Booth
+
+![A linha do Booth na janela Lojas](https://hoard.furryup.link/img/docs/store-booth-pt-BR.webp)
+
+1. **Recarregar** lê a sua biblioteca inteira.
+2. **Recarregar rápido** só procura o que há de novo.
+3. **Baixar** pega o que você ainda não baixou.
+4. **Sair** do Booth.
 
 - O Hoard lê a sua biblioteca, os seus presentes e os seus downloads gratuitos. Presentes e downloads gratuitos podem ser desligados em
   [Configurações](Configurações).
@@ -97,6 +106,12 @@ fica como está.
 - O Booth faz o login pelo pixiv.
 
 ## Gumroad
+
+![A linha do Gumroad na janela Lojas, antes de você entrar](https://hoard.furryup.link/img/docs/store-gumroad-pt-BR.webp)
+
+1. Primeiro, **Entrar**, uma vez só.
+2. Depois, **Recarregar** lê a sua biblioteca.
+3. **Baixar** pega o que você ainda não baixou.
 
 - O Hoard lê a sua biblioteca, incluindo as compras que você arquivou no Gumroad. Essas começam em **Arquivados** (veja
   [Sua biblioteca](Sua-biblioteca#arquivados-removidos-e-ocultos)); dá para deixá-las de fora de vez em [Configurações](Configurações).
@@ -117,6 +132,11 @@ Hoard não entra nele, não lê o seu inventário, seus presentes ou suas listas
 baixa nem verifica arquivos lá, seja pelo aplicativo, pela linha de comando ou pela verificação de rotina. O login do Jinxxy que o Hoard
 tinha salvo é apagado do seu computador quando a 5.2.1 abre pela primeira vez. O próprio Jinxxy não é avisado, então saia no site dele se
 quiser encerrar essa sessão também.
+
+![A linha do Jinxxy na janela Lojas](https://hoard.furryup.link/img/docs/store-jinxxy-pt-BR.webp)
+
+1. O site do Jinxxy, no seu navegador de sempre: é lá que você baixa agora.
+2. Traga de volta uma lista do Jinxxy a partir de um backup.
 
 O que você tem do Jinxxy fica como estava: os produtos na sua biblioteca, os arquivos baixados, suas tags, conjuntos e projetos, e as
 imagens que o Hoard salvou. Em **Lojas**, a linha do Jinxxy diz **Você mesmo cuida**, com **Abrir Jinxxy** para ir ao seu inventário no seu
@@ -143,6 +163,12 @@ mesmo jeito quando um criador avisar que há uma.
 O Hoard **lista** o que você comprou no Payhip, e não baixa: a verificação do Payhip contra navegadores automatizados deixava os downloads
 instáveis. Abra um produto na sua biblioteca e escolha **Abrir no Payhip** para pegar os arquivos no Payhip. (Os arquivos que versões
 anteriores do Hoard baixaram do Payhip ficam onde estão, em [Downloads](Seus-downloads).)
+
+![A linha do Payhip na janela Lojas](https://hoard.furryup.link/img/docs/store-payhip-pt-BR.webp)
+
+1. **Entrar**, para o próprio Hoard ler as suas lojas.
+2. **Recarregar** lê tudo de novo.
+3. Ou **Importar páginas** que você salvou no seu navegador.
 
 O Payhip não tem uma biblioteca só: suas compras ficam em cada loja em que você comprou, na página da biblioteca daquela loja
 (`<shop>/b-account`), e uma página mostra 15 produtos por vez. Há dois jeitos de lê-las:
@@ -183,6 +209,11 @@ adicionar todas. Depois recarregue o Payhip para receber os links delas.
 
 ## itch.io
 
+![Onde vai a chave de API do itch.io](https://hoard.furryup.link/img/docs/store-itch-pt-BR.webp)
+
+1. Cole a chave aqui.
+2. **Salvar chave**. O Hoard testa a chave e lê a sua biblioteca.
+
 - Se você configurou o Hoard antes da 2.5.0, ligue primeiro o itch.io em [Configurações](Configurações): o Hoard mantém as lojas que
   você escolheu, então ele começa desligado.
 - **O itch.io usa uma chave de API,** não a sua senha: o site dele não deixa navegadores automatizados entrarem (mostra uma verificação que
@@ -219,6 +250,12 @@ Em vez de entrar, ou quando uma loja bloqueia a leitura automática:
 O Hoard lê todas juntas e mostra o que saiu de cada página: quantos itens encontrou, e por que uma página não pôde ser lida (uma página de
 outro lugar, por exemplo), sem que isso impeça o resto. Importar só acrescenta ao que já existe, então importar uma página de novo, ou as
 páginas em qualquer ordem, não tem problema.
+
+![Importar páginas salvas, no fim da janela Lojas](https://hoard.furryup.link/img/docs/saved-pages-pt-BR.webp)
+
+1. **Importar páginas**: escolha os arquivos que você salvou.
+2. **Importar uma pasta** com todos eles.
+3. Um botão para o seu navegador que salva as páginas de uma loja de uma vez.
 
 As páginas importadas são lidas com os scripts desligados e sem nada poder carregar, então uma página salva não pode fazer nada no seu
 computador. Uma loja do Payhip citada em uma página importada só é adicionada às suas lojas depois que você confirma o endereço exato dela.

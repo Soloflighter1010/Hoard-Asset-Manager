@@ -278,6 +278,8 @@ See [Your library](Library#the-hidden-library).
 When something goes wrong, the gold box beside Hoard's logo turns red with a "!". Choose it to see what went wrong
 since Hoard opened, newest first, and **Create a support report** from there.
 
+![Creating a support report: what goes in it, and what's left out](https://hoard.furryup.link/img/docs/support-report-en.webp)
+
 Let Hoard put together what we need to fix it:
 
 1. Do what went wrong again, if you can.

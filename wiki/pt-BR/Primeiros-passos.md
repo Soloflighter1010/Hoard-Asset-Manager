@@ -1,4 +1,4 @@
-<!-- Translated from Getting-Started (English 8c7315d5a4ea). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Getting-Started (English fb10d2d39c2d). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Getting-Started">English</a> · <a href="はじめに">日本語</a> · <a href="시작하기">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Na primeira vez que você abre o Hoard, um assistente de configuração acompanha você em tudo. Leva alguns minutos, e dá para
@@ -90,6 +90,8 @@ experimente algo (buscar uma palavra de um dos seus itens, abri-lo, escolher doi
 tour segue sozinho quando você faz; **Pular** segue sem fazer. Ele continua da Biblioteca para os Downloads, e passa direto pelo
 que você ainda não tem: sem nada baixado, ele diz o que Downloads vai mostrar. De uma etapa para a outra, o anel vai até a
 próxima coisa e o cartão chega logo depois, para você ver onde olhar; com **Reduzir movimento**, os dois vão de uma vez.
+
+![Um passo do tour: o mascote do Hoard explica a caixa de busca, com Voltar, Pular e Encerrar o tour](https://hoard.furryup.link/img/docs/tour-pt-BR.webp)
 
 Ele é oferecido uma vez. Faça-o de novo quando quiser pelo **Menu** (ou por **Configurações**), com **Fazer o tour**, e saia dele com
 **Encerrar o tour**.

@@ -1,4 +1,4 @@
-<!-- Translated from Installing-Hoard (English 7a7c2e1ae36d). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Installing-Hoard (English 71d51ad8d2b2). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Installing-Hoard">English</a> · <a href="Hoardのインストール">日本語</a> · <a href="Hoard-설치">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O Hoard é um aplicativo para Windows, macOS e Linux (um AppImage, um .deb ou um Flatpak). Ele também roda a partir do
@@ -217,6 +217,11 @@ sozinho.
 
 Sua biblioteca, suas configurações, seus logins e seus downloads ficam onde estão: desinstalar remove só o programa, e o novo Hoard
 os encontra como o antigo encontrava.
+
+![O aviso no alto do Hoard sobre passar para o novo Hoard](https://hoard.furryup.link/img/docs/moving-note-pt-BR.webp)
+
+1. **Como** abre esta página.
+2. **Entendi** guarda o aviso.
 
 ## Quem vem do Hoard 1.x
 

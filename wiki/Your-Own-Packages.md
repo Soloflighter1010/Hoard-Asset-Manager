@@ -58,6 +58,11 @@ Drag files from File Explorer, Finder or your file manager onto Hoard's window, 
 product's `.zip` or a `.unitypackage` works, and so does any other file of your own. Hoard asks before adding
 anything:
 
+![Two files that were dropped on Hoard's window](https://hoard.furryup.link/img/docs/local-dropped-en.webp)
+
+1. Change its name if you like.
+2. **Add to Local**.
+
 - Each file becomes a product of its own, named after the file. Change its name if you like, and paste its page on a
   store (Booth, Gumroad, Payhip or itch.io; a Jinxxy page can be kept as its link, but Hoard can't read it) if it has
   one: **Fill in from its page** can then bring in its picture and its creator's tags.
@@ -127,6 +132,10 @@ time you choose one.
 
 ### Make a Unity package
 
+![Make a Unity package, in a Local item's details](https://hoard.furryup.link/img/docs/local-package-en.webp)
+
+1. **Make a Unity package**. It's a task, and the package is ready when it's done.
+
 **Make a Unity package**, in a Local item's details, makes a `.unitypackage` of it without opening Unity, in
 **Unity packages** in your folder for editable copies, and shows it in its folder. Its files go under
 `Assets/<its name>/`. A file with its own `.meta` beside it (copied out of a Unity project) keeps it, so whatever
@@ -154,6 +163,10 @@ Settings, under Bring in from another tool (or, the first time, in the setup ass
 `metadata`, `data` and `images` in it (KonoAsset's Settings say where it is). KonoAsset needn't be running, or
 installed. Before anything changes, Hoard says what bringing it in will do; then **Bring in** or **Cancel**.
 
+![Where KonoAsset's library comes in, in Settings](https://hoard.furryup.link/img/docs/bring-in-konoasset-en.webp)
+
+1. **Bring in from KonoAsset...**
+
 - An asset whose BOOTH item is in your Hoard library is matched to that product. The rest become Local products,
   listed where they are: their files stay in KonoAsset's `data` folder, and KonoAsset's picture is the one chosen
   for each.
@@ -173,6 +186,10 @@ Switching from [BB's Library Manager](https://github.com/BunBnnuy/BBLM)? Choose 
 Manager...** in Settings, under Bring in from another tool, and choose its root folder: the one with a folder for each
 product in it, each with its `meta.json` (its Settings say where it is). It needn't be running, or installed. Before
 anything changes, Hoard says what bringing it in will do; then **Bring in** or **Cancel**.
+
+![Where BB's Library Manager's library comes in, in Settings](https://hoard.furryup.link/img/docs/bring-in-bblm-en.webp)
+
+1. **Bring in from BB's Library Manager...**
 
 - A product whose BOOTH item is in your Hoard library is matched to that product, and one whose folder is in Local
   already (added with **Add your own**, say) to that one. The rest become Local products, listed where they are:
@@ -201,17 +218,35 @@ for an item listed where it is, **Use one of its own pictures**) goes back to on
 
 ## Changing it
 
+![The buttons in a Local item's details](https://hoard.furryup.link/img/docs/local-details-en.webp)
+
+1. **Edit...** its name, note and page.
+2. **Choose a picture...** for its tile.
+3. **Make a Unity package** of it.
+4. **Remove from Local**.
+
 **Edit...**, in an item's details, changes its name, who made it, its note, and its page on a store:
 a product's page on Booth, Gumroad, Jinxxy, Payhip or itch.io, such as a free BOOTH item you downloaded yourself.
 Renamed, its tags, its note, your choices for it (hidden, 18+) and its places in your sets go with it. Its files and
 its folder aren't touched. Its details then open that page (**Open on Booth**, or its store's). Each item in Local
 has a name of its own: one another item has is refused.
 
+![Editing something in Local](https://hoard.furryup.link/img/docs/local-edit-en.webp)
+
+1. Its name.
+2. Its note, for you alone.
+3. Its page on a store, if it has one.
+
 With a page, **Fill in from its page** reads it, as anyone can see it, and fills in its name, who made it, the tags its
 creator gave it (as suggestions), and its picture. A product its store marks for adults is marked 18+. Hoard asks
 whether to, as soon as you give an item a page.
 
 ## Folders
+
+![Folders in Local](https://hoard.furryup.link/img/docs/local-folders-en.webp)
+
+1. Press a folder to open it.
+2. What isn't in a folder comes after them.
 
 Keep your own things together in folders, as Projects keeps projects. Choose some in Local (click with Ctrl, or
 **Select**), then right-click one, and under **Folder** choose **New folder...**, or **Move to** a folder you have.

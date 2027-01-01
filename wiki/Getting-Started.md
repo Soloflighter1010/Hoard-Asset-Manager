@@ -88,6 +88,8 @@ Downloads, and passes by what you don't have yet: with nothing downloaded, it sa
 one step to the next, the ring moves to what's next and the card follows a moment later, so you can see where to
 look; with **Reduce motion**, both move at once.
 
+![A step of the tour: Hoard's mascot explains the search box, with Back, Skip and End the tour](https://hoard.furryup.link/img/docs/tour-en.webp)
+
 It's offered once. Take it again any time from the **Menu** (or **Settings**), with **Take the tour**, and leave it with **End the
 tour**.
 

@@ -98,6 +98,8 @@ If your library is somewhere else (on another drive, say, from another computer)
 **Hoard's downloads folder**: the folder with `catalog.json` in it. Leave it empty to go back to the folder chosen in Hoard. When the
 panel can't find a library, it shows **Choose Folder...** for the same thing.
 
+![Where your library is, at the top of the add-on's preferences](https://hoard.furryup.link/img/docs/blender-preferences-en.webp)
+
 **Reload**, the round arrow beside the search, reads your library again. Choose it after Hoard has downloaded something, or after a
 **Sync**.
 
@@ -176,6 +178,13 @@ Choose a product, by its picture's name or its line in the list, and **Chosen Pr
 
 Hoard for Blender reads what's in each download without unpacking it: a `.zip`, a `.unitypackage`, or a `.unitypackage` inside a
 `.zip`. What's in each archive is remembered, so the next look is instant, and read again when the archive changes.
+
+![The images in a download, as Hoard's tab shows them](https://hoard.furryup.link/img/docs/blender-files-en.webp)
+
+1. Search their names, and their folders'.
+2. Show them in their folders, or all together.
+3. The kinds of file it found.
+4. Pictures or a list, and how big.
 
 The buttons above the files are the kinds it found, each with how many:
 
@@ -261,11 +270,18 @@ armature bone by bone, and then its colours from its feet up. Once everything is
 it are what's coming in, what Hoard is doing now, and how much of all of it is done, from reading it to its last texture. The mascot is
 at the top of the Hoard tab too, with an **X** to stop the import. **Esc** stops it too. Once Blender has begun to bring something in, the **X** waits, and **Esc** is what stops it.
 
+![Hoard's mascot being put together at the bottom of the 3D View, at 64%](https://hoard.furryup.link/img/docs/blender-importing-en.webp)
+
 One import runs at a time: while one is under way, another waits for it. An import is undone like anything else in Blender, in one step.
 
 ## Several models at once
 
 When a product has more than one model, each has a tick box.
+
+![Two of a download's three models ticked](https://hoard.furryup.link/img/docs/blender-models-en.webp)
+
+1. Tick those you want in the list, or all of them here.
+2. Import what's ticked.
 
 - Tick the ones you want, or choose **Tick All** for every model shown that your Blender can open. **Untick All** clears them.
 - Drag down the boxes to tick many.
@@ -282,6 +298,10 @@ One that's damaged doesn't stop the rest; the message says which didn't come in.
 Choose a `.blend` file and **Choose what to import...**. A window lists its collections that have something in them, and the objects
 that are in no collection, all ticked. Untick what you don't want, and **Import**. A file with more than 40 of them shows the first 40,
 and brings in the rest too.
+
+![Choosing what to bring in from a .blend file](https://hoard.furryup.link/img/docs/blender-blend-en.webp)
+
+1. Untick what you don't want.
 
 - **Link instead** uses what you chose from your library, without copying it into your file. It can't be edited in your file, and
   it's lost if Hoard moves or replaces the download. It's there only for a `.blend` file that isn't inside an archive, as a file taken
@@ -303,6 +323,11 @@ Choose an image:
 
 Choose a material and **Import** (its [import settings](#import-settings) are **With matcaps** and **With glow**) to make a Blender material that looks like the Unity one, with its textures. It goes on the object
 you've selected, in its chosen material slot. With nothing selected, it's made and kept in your file.
+
+![A material from a Unity package, chosen in Hoard's tab](https://hoard.furryup.link/img/docs/blender-materials-en.webp)
+
+1. Unity's materials, under **Materials**.
+2. **Import** makes a Blender material of the one chosen, and puts it on the selected object.
 
 It reads materials made for Unity's own Standard shader, URP's Lit, lilToon and Poiyomi. The Blender material is a Principled BSDF
 with:
@@ -348,6 +373,11 @@ it, with its Unity materials and its shape keys as they're set.
 **What's in It**, below **Import**, lists a prefab's parts without importing it: what's in what, each part's materials, and which are
 hidden at first. It says whether it's a whole avatar, how many parts it has, and how many files it uses that aren't in the download.
 With more than 12 parts, you can search them, by a part's name or its material's. It shows up to 60 parts.
+
+![What's in the mascot's prefab, before it's imported](https://hoard.furryup.link/img/docs/blender-inside-en.webp)
+
+1. The prefab is under **Avatars**.
+2. **What's in It** opens the list of its parts below.
 
 ### Its import settings
 
@@ -429,6 +459,12 @@ To have less to load, untick **With matcaps**, or **With Unity's materials**, in
 
 An outfit goes on an avatar's own bones, so posing the avatar moves its clothes too.
 
+![The mascot with a fluffy tail put on](https://hoard.furryup.link/img/docs/blender-outfit-en.webp)
+
+1. Outfits are under **Prefabs**.
+2. **Import** puts the one chosen on your avatar.
+3. Here it's a tail, on the avatar's own hips.
+
 - **In one prefab:** when an avatar's prefab has its outfits in it, they go on its bones as it's put together. VRCFury's and Modular
   Avatar's settings say which bone each goes on. For an outfit with neither, the bones' names do, even when its maker put something
   before or after every one ("Hips_Jacket").
@@ -441,6 +477,11 @@ An outfit goes on an avatar's own bones, so posing the avatar moves its clothes 
   Blender: each has a driver, so moving the body's moves the outfit's. A shape key the outfit's own prefab sets
   otherwise is kept as it sets it, and doesn't follow.
 - **A whole character isn't put on another.** Something with eyes that move or a mouth that speaks is someone, not something to wear.
+
+![The import settings an outfit needs](https://hoard.furryup.link/img/docs/blender-outfit-settings-en.webp)
+
+1. Its bones become the avatar's own.
+2. It goes on the avatar you've selected, or the only one in your file.
 
 When there's no avatar to put it on, or no telling which, it comes in by itself. The message says **Put Jacket on Avatar** when it
 went on one.
@@ -570,6 +611,14 @@ others are hidden.
 | **Off** | You turn each of its own bones, as without controls |
 | The slider | Anything between IK and the other one, 1 being IK. Right-click it to keyframe it |
 
+![The mascot's left arm on IK and its right arm on FK](https://hoard.furryup.link/img/docs/blender-arms-en.webp)
+
+1. On **IK**, the arm follows this ring.
+2. Its elbow points at this ball.
+3. On **FK**, you turn each bone by its circle.
+4. How far a limb follows its ring.
+5. **IK** or **FK**, for each limb.
+
 - **It keeps the pose it's in** when you go from one to another, how far it's twisted too.
 - With Blender's **Auto Keying** on, changing between them is keyframed too: it changes at that frame, and every frame before stays as it was.
 - On **FK**, a limb turns with the body. Select the first of its circles and lower **Turn with the Body**, and it goes on pointing where it did
@@ -621,6 +670,12 @@ An avatar whose fingers Hoard knows has **Hands** under **Pose Controls**, with 
 Each foot has an arc behind its heel. Select it and press **R**, **X**, **X**, and the foot rolls, while its ring stays where
 it is:
 
+![The mascot lifting a foot by its ring](https://hoard.furryup.link/img/docs/blender-feet-en.webp)
+
+1. The foot's ring, with the arc that rolls the foot behind it.
+2. What the foot goes with.
+3. How much of the foot's twist its shin takes.
+
 - **One way,** the heel comes up over the ball of the foot, and the toes stay flat on the floor. Past 45° it goes on over the tips of the toes.
 - **The other way,** the toes come up, and the foot goes back on its heel, as a step lands.
 - **The arc in front of the toes** bends them all. When there's more than one, each has a bone to turn as well.
@@ -633,6 +688,13 @@ on **FK** too. A foot whose toes are already animated keeps that, and has neithe
 An avatar's own hips, spine, chest, neck and head often end short of each other, or point another way: Unity has no use
 for where a bone ends. The yellow bones go exactly from joint to joint instead, with a line to each shoulder, leg and tail, and the
 avatar's own turn as they do.
+
+![The mascot crouching: its hips are lower, and its feet stay where they were](https://hoard.furryup.link/img/docs/blender-body-en.webp)
+
+1. The square at the hips moves the whole body.
+2. The ring at the chest bends the back.
+3. Whether the body follows its controls.
+4. What the square turns the body round.
 
 - **Turn them** to turn the body.
 - **Move or turn the square at the hips**, and all of it goes along: the feet stay where they are, and so do the hands,
@@ -692,6 +754,10 @@ are in **Selected Control**, below the rest of **Pose Controls**:
 ### Tails
 
 Each tail on an avatar's hips gets a ball at its tip.
+
+![The mascot's tail bent to the ball at its tip](https://hoard.furryup.link/img/docs/blender-tails-en.webp)
+
+1. Move the ball, and the tail bends to it.
 
 - **IK:** move the ball, and the tail bends to it. The ball goes along when you move or turn the hips.
 - **FK:** you turn it bone by bone, with bones that join up. **Off** has you turn the tail's own. It keeps the pose it's in when you go from
@@ -865,6 +931,10 @@ Untick **With its constraints** to leave them all out.
   for. With this on, none is set further than Unity shows it, and the message says how many were kept there. Off, they're as far as
   they're set.
 
+![Keep shape keys in range, among the import settings](https://hoard.furryup.link/img/docs/blender-shape-settings-en.webp)
+
+1. Untick it to let shape keys go past what Unity shows.
+
 A shape key you set on a prefab in Unity comes in as you set it, for these too:
 
 - **An outfit linked to the body.** It's kept as the outfit's prefab sets it, and its other shape keys still follow the body's.
@@ -879,6 +949,8 @@ Toggle System Console** on Windows) lists each, with why.
 
 A Unity scene (a `.unity` file) is a whole place: a world, a showroom, a photo set. Choose **Scenes** in a product's
 list, or in one of your [Unity projects](#your-unity-projects), choose one, and **Import**.
+
+![The mascot in a room brought in from a Unity scene](https://hoard.furryup.link/img/docs/blender-scene-en.webp)
 
 - **Everything that's a model comes in where the scene has it:** each model and prefab, and Unity's own cubes, spheres and planes,
   with their Unity materials and shape keys. What's switched off in Unity, or only for the editor, is in your file but hidden.
@@ -1073,6 +1145,8 @@ after them.
 The button with books on it, beside each product in **In This File**, keeps a copy of what you imported in Blender's **Asset
 Browser**, in a library called **Hoard**. From there you can drag it into any file.
 
+![The mascot in Blender's Asset Browser, in the library called Hoard](https://hoard.furryup.link/img/docs/blender-assets-en.webp)
+
 - It has the product's picture and its creator, and it's sorted by store and creator.
 - It's a copy of how it is in your file now. Keep it again to replace it.
 - Blender adds it as one instance. To get at its parts, use **Object › Apply › Make Instances Real**, or choose not to instance it in
@@ -1085,6 +1159,10 @@ Browser**, in a library called **Hoard**. From there you can drag it into any fi
 
 Something in **Local** often has no picture. When you import it, Hoard for Blender makes one of what you imported: just that, on a
 plain background, with its materials. You see it here, in Hoard and in Hoard for Unity.
+
+![Make Its Picture, in Chosen Product](https://hoard.furryup.link/img/docs/blender-picture-en.webp)
+
+1. Makes a picture of what you've imported, here and in Hoard.
 
 - A second Blender draws it in the background, which takes a few seconds and needs no graphics card. Your scene, its settings and
   its undo steps aren't touched.

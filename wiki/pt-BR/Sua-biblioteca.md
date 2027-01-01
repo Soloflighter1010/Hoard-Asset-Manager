@@ -1,4 +1,4 @@
-<!-- Translated from Library (English 3b2d88088575). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Library (English 771648ca6e67). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Library">English</a> · <a href="ライブラリ">日本語</a> · <a href="라이브러리">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 A **Biblioteca** mostra tudo o que você tem nas lojas que usa, baixado ou não. **Downloads** (a outra aba) mostra o que está no seu
@@ -40,6 +40,8 @@ De vez em quando, quando nada está em andamento, um gatinho tricolor sobe nela 
 
 ## Como encontrar as coisas
 
+![A caixa de busca aberta, com as palavras que procuram um só tipo de coisa: criador, tag, loja, tipo e outras](https://hoard.furryup.link/img/docs/library-search-pt-BR.webp)
+
 - **Buscar** (no alto: depois do logo e das páginas, ou no meio de uma janela larga) procura em nomes, criadores, lojas, variantes, tags e nas
   suas notas. Um prefixo busca um só tipo de coisa: `creator:` (ou `by:`), `tag:` (ou `#`), `store:` (ou `on:`) e `type:` (ou `kind:`: um
   tipo de produto, como avatar, ou em Downloads um tipo de arquivo) filtram os produtos; `set:` (ou `in:`) mostra só os de um conjunto e oferece
@@ -71,6 +73,11 @@ Configurações, Tarefas, Projetos (e um projeto dentro), Lojas e Tags. Os botõ
 eles, então Voltar fecha um painel antes de sair da página.
 
 ### Cópias do mesmo produto
+
+![Cópias do mesmo produto, agrupadas](https://hoard.furryup.link/img/docs/library-copies-pt-BR.webp)
+
+1. **Agrupar cópias** junta todas, e separa de novo.
+2. Quantas cópias há no grupo.
 
 **Agrupar cópias:** as cópias do mesmo produto aparecem como um quadro só, com uma contagem (×3): comprado mais de uma vez, em várias versões, ou em
 duas lojas. O Hoard reconhece cópias por:
@@ -132,6 +139,11 @@ Nos detalhes:
 
 ## Produtos para adultos
 
+![Um produto marcado como 18+, no cartão e nos detalhes](https://hoard.furryup.link/img/docs/library-adults-pt-BR.webp)
+
+1. A marca no cartão.
+2. Quem disse isso. Aqui foi você, então dá para desfazer.
+
 Um produto para adultos tem uma marca **18+** no quadro (dita também a um leitor de tela), e a imagem dele fica desfocada, no quadro e nos
 detalhes, onde clicar na imagem a mostra (e clicar de novo a desfoca). O Hoard sabe que um produto é para adultos quando:
 
@@ -151,6 +163,11 @@ Os detalhes dele dizem qual foi. Para ver as imagens sem desfoque em todo lugar,
 [Conjuntos](Conjuntos#como-compartilhar-um-conjunto).
 
 ## Algo errado com um produto
+
+![Um produto com um arquivo faltando, no cartão e nos detalhes](https://hoard.furryup.link/img/docs/library-something-wrong-pt-BR.webp)
+
+1. A marca no cartão.
+2. O que há de errado, e o que fazer.
 
 Um produto com algo errado tem uma marca no quadro, aqui e em Downloads, que diz o que é quando você aponta para ela, e a um leitor de tela. É um
 triângulo vermelho para um erro, e um círculo azul com um lápis quando a única diferença é um arquivo mudado depois de baixado, o que muitas vezes é uma edição
@@ -187,6 +204,11 @@ O que você escolheu ganha uma barra embaixo: **Baixar** (uma tarefa só, de vá
 **Pronto**. Clique com o botão direito em um quadro (ou aperte a tecla de menu) para ter o mesmo em um menu só; em um que você não escolheu, isso escolhe só ele.
 
 ## Arquivados, Removidos e Ocultos
+
+![O Arquivo, com os produtos que estão nele](https://hoard.furryup.link/img/docs/library-archive-pt-BR.webp)
+
+1. **Arquivar**: continuam seus, só que fora do caminho.
+2. **Removidos**: o que você tirou da biblioteca.
 
 As visões à esquerda tiram as coisas do seu caminho:
 
