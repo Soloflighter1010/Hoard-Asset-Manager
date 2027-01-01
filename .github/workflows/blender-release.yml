@@ -10,8 +10,8 @@ name: Blender Release
 # Releases here are immutable once published, so, as with the app (release.yml), the release is made as a draft,
 # VirusTotal scans its .zip, and only then is it published. A file VirusTotal flags leaves the draft for a person to
 # check; Run workflow with "Publish even if VirusTotal flags a file" publishes it after that, as it is: it builds
-# nothing, so what's published is the file whose report was checked. Actions are pinned to exact commits; the version is
-# in the comment.
+# nothing, so what's published is the file whose report was checked. Run again for a version that's published already, it
+# only brings that release's notes up to date. Actions are pinned to exact commits; the version is in the comment.
 
 on:
   push:
@@ -69,9 +69,15 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6
           python scripts/try_blender.py
 
+      # The notes cover every version since the last one released (0.18.0 was never released on its own)
       - name: Build the .zip
         if: ${{ !inputs.allow_detections }}
-        run: python scripts/build_blender.py --tag "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --exclude-drafts --json tagName \
+            --jq '.[].tagName | select(startswith("blender-v")) | ltrimstr("blender-v")' | tr '\n' ' ')
+          python scripts/build_blender.py --tag "$TAG" --released "$released"
 
       - name: Sign build provenance
         if: ${{ !github.event.repository.private && !inputs.allow_detections }}
@@ -88,7 +94,15 @@ jobs:
           file="dist/blender/hoard-for-blender-$VERSION.zip"
           draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           if [ "$draft" = "false" ]; then
-            echo "::notice::$TAG is already published, so nothing was changed. Raise the version to release again."
+            # Published, so its file can't change (releases here are immutable): only its notes are brought up to date
+            # (its VirusTotal results are kept: they're in the notes after the marker this replaces up to)
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > dist/blender/OLD_NOTES.md
+            if grep -q "^## VirusTotal scan results" dist/blender/OLD_NOTES.md; then
+              sed -n '/^## VirusTotal scan results/,$p' dist/blender/OLD_NOTES.md > dist/blender/VT_REPORT.md
+              python scripts/scan_release_virustotal.py --notes dist/blender/RELEASE_NOTES.md dist/blender/VT_REPORT.md
+            fi
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file dist/blender/RELEASE_NOTES.md
+            echo "::notice::$TAG is already published: its notes were updated; its file stays as it was. Raise the version to release again."
             echo "published=true" >> "$GITHUB_OUTPUT"
           elif [ "$draft" = "true" ]; then
             gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY" --clobber
