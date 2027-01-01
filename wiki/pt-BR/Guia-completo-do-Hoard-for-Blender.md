@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English fdf8f49f1a95). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English a793ac0ea168). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -577,6 +577,7 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 2. Marque **Auto IK**, embaixo em **Controles de pose**. É o botão do próprio Blender, que também fica em **Ferramentas** (Tool), na barra lateral.
 3. Selecione um osso e aperte **G**. Um braço ou uma perna se curva do ombro ou do quadril até o osso que você puxa, e a cabeça, o pescoço e as costas se curvam do quadril para cima. O que está mais perto do osso que você puxa se curva mais (0.16.0). **Page Up** e **Page Down** dizem quantos ossos vão junto.
 
+- **Um dedo** se curva até onde você puxa a ponta dele, com o braço em IK ou em FK (0.17.0).
 - **O primeiro osso** de um braço, de uma perna ou de uma cauda só gira: não há nada antes dele para se curvar.
 - **O quadrado e o osso do quadril** são movidos, como sem isso.
 

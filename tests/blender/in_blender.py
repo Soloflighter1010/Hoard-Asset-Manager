@@ -3345,6 +3345,21 @@ def controls_for_the_fingers():
     pose[curl].rotation_euler.x = radians(90)
     bpy.context.view_layer.update()
     still(rig, full, "no more than all the way", 1e-5)
+    # Blender's Auto IK, whatever its slider and its control do
+    pose[curl].rotation_euler.x = radians(20)
+    rig.pose.use_auto_ik = True
+    for much in (0.0, 0.5):
+        slide("Left arm", Fist=much)
+        before = an_avatars_pose(rig, own)
+        for aside in (0.003, -0.004):
+            tip = pose[fk[2][0]]
+            off, far = pulled(rig, tip.name, (pose[fk[0][0]].head - tip.tail) * 0.25 + Vector((0, aside, 0)))   # (towards its knuckle, where any finger gets to)
+            assert off < 0.03 * far, (much, aside, off / far)
+        same([n for n, m in an_avatars_pose(rig, own).items() if (m.translation - before[n].translation).length > 1e-5 and not n.startswith("Index")], [], "only that finger")
+        for link, _ in fk:
+            pose[link].rotation_euler = (0, 0, 0)
+        still(rig, before, "and nothing's left of it")
+    rig.pose.use_auto_ik = False
     # off, and on again, in the pose it's in
     pose[curl].rotation_euler = (radians(30), 0, radians(12))
     pose[fk[2][0]].rotation_euler.z = 0.3

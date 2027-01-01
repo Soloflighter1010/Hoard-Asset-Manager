@@ -716,6 +716,7 @@ goes through bones that join up, which an avatar's own seldom do. The ones you t
 3. Select a bone and press **G**. An arm or a leg bends from its shoulder or hip to the bone you pull, and the head, the neck and the back bend
    from the hips up. What's nearest the bone you pull bends the most (0.16.0). **Page Up** and **Page Down** say how many bones go along.
 
+- **A finger** bends to where you pull its tip, whichever its arm is on (0.17.0).
 - **The first bone** of an arm, a leg or a tail only turns: there's nothing before it to bend.
 - **The square and the bone at the hips** are moved, as without it.
 

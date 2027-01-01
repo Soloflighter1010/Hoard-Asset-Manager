@@ -2,7 +2,8 @@
 
 How far a finger closes is worked out for each avatar, from its own hand: until its tip, or its claw, is at the palm, and not in it; and its thumb then
 lies over the others. A bone that doesn't show takes what the sliders say, one for each finger adds what its own control does, and no more than all the
-way; and its joints take their part of that, before how you've turned them. Only the base turns to the side as well, as in Unity.
+way; and its joints take their part of that, before how you've turned them: on a bone of its own before each, so that what you turn holds only your own
+turn, as Blender's Auto IK needs it. Only the base turns to the side as well, as in Unity.
 """
 from __future__ import annotations
 
@@ -292,7 +293,7 @@ def hands(rig, seen: tuple | None = None, limbs: dict | None = None) -> dict[str
             one = found.get(f"{side} {finger}", {})
             fk = posing._joined(one, sum(part.startswith("fk as") for part in one))
             bones = [own.get(as_it) for _, as_it in fk]
-            if len(fk) > 1 and all(bones) and "curl" in one and "bend" in one:
+            if len(fk) > 1 and all(bones) and all(part in one for part in ("curl", "bend", *(f"turn {n}" for n in range(len(fk))))):
                 its[finger] = {"curl": one["curl"], "bend": one["bend"], "fk": fk, "bones": bones}
         out[limb] = {"hold": k["hold"], "grip": grip, "fingers": its}
     return out
@@ -336,8 +337,12 @@ def add(context, rig) -> None:
             new += [(fresh(curl, f"{whose}|curl", True), inside, one.frames[0], one.long[0], False), (fresh(f"{curl} (bend)", f"{whose}|bend"), inside, one.frames[0], one.long[0] * 0.5, False)]
             for n, (own, place, length) in enumerate(zip(one.bones, one.frames, one.long)):
                 control = fresh(f"{finger} FK {n + 1}.{side[0]}", f"{whose}|fk {n}", True)
-                new += [(control, inside, place, length, False), (fresh(f"{control} (as)", f"{whose}|fk as {n}"), control, posing._rigid(bones[own].matrix_local), length * 0.3, False)]
-                joined |= {control} if n else set()
+                before, little = fresh(f"{control} (turn)", f"{whose}|turn {n}"), posing._short(length)
+                new.append((before, inside, place @ Matrix.Translation((0, -little, 0)), little, False) if n else (before, inside, place, length * 0.3, False))
+                ends = one.joints[n + 1] if n + 1 == len(one.bones) else one.frames[n + 1] @ Vector((0, -posing._short(one.long[n + 1]), 0))
+                lies = posing._frame(one.joints[n], ends - one.joints[n], one.hinge)
+                new += [(control, before, lies, (ends - one.joints[n]).length, False), (fresh(f"{control} (as)", f"{whose}|fk as {n}"), control, posing._rigid(bones[own].matrix_local), length * 0.3, False)]
+                joined |= {before, control} if n else set()
                 inside = control
     grow(context, rig, new, joined)
     posing._marked(rig, sets, marks)
@@ -385,12 +390,14 @@ def _set(rig, hold, grip: str, finger: str, one: Finger, parts: dict, colour: tu
     ends = bend.constraints.new("LIMIT_ROTATION")
     ends.name, ends.owner_space, ends.use_limit_x, ends.use_limit_z = posing.TAKES, "LOCAL", True, True
     ends.min_x, ends.max_x, ends.min_z, ends.max_z = -BACK / 2, HALF, -ASIDE, ASIDE
-    for n, (link, full) in enumerate(zip(links, one.closed)):
-        posing._bends(rig, link, bend.name, "ROTATION", {"X": ("X", (-HALF, HALF), (-full, full)), **({"Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))} if not n else {})}, "BEFORE")
+    for n, full in enumerate(one.closed):   # (in place of any turn of its own: Auto IK writes one on each bone it goes through)
+        before = pose[parts[f"turn {n}"]]
+        posing._bends(rig, before, bend.name, "ROTATION", {"X": ("X", (-HALF, HALF), (-full, full)), **({"Z": ("Z", (-ASIDE, ASIDE), (-ASIDE, ASIDE))} if not n else {})}, "REPLACE")
+        before.ik_stiffness_x = before.ik_stiffness_y = before.ik_stiffness_z = 0.99   # (locked, it'd be taken for one that isn't turned)
     if one.to:
-        posing._bends(rig, links[0], bend.name, "ROTATION", {"Z": ("X", (-HALF, HALF), (-one.to, one.to))}, "BEFORE")
+        posing._bends(rig, pose[parts["turn 0"]], bend.name, "ROTATION", {"Z": ("X", (-HALF, HALF), (-one.to, one.to))}, "BEFORE")
     for bone, n in ((curl, 0), *((link, n) for n, link in enumerate(links))):
-        bone.rotation_mode, bone.lock_location, bone.lock_scale = "XYZ", (True, True, True), (True, True, True)
+        bone.rotation_mode, bone.lock_location, bone.lock_scale = "XYZ", (n == 0,) * 3, (True, True, True)   # (one that's joined can't be moved anyway, and Auto IK leaves alone what's locked)
         bone.lock_rotation = False, True, n > 0
         bone.lock_ik_y, bone.lock_ik_z = True, n > 0   # (a finger's middle and its tip bend one way)
         posing._colour(bone, colour)
@@ -408,7 +415,7 @@ def _stood(context, rig, those: list, stand: dict, keyed: bool = False) -> None:
         for bone, _ in level:
             bone.matrix_basis = Matrix()
         context.view_layer.update()
-        for bone, there in level:   # (what's done to it comes before its own turn)
+        for bone, there in level:
             bone.rotation_euler = (bone.matrix.to_quaternion().inverted() @ there.to_quaternion()).to_euler("XYZ")
             if keyed:
                 bone.keyframe_insert("rotation_euler")

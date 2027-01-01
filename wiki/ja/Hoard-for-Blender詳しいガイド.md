@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English fdf8f49f1a95). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English a793ac0ea168). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <a href="Guia-completo-do-Hoard-for-Blender">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)のすべてを、1つずつ説明するページです。すべてのボタンと設定、インポートがファイルに何をするか、メッセージの意味がわかります。何ができるかをざっと知りたいときは、[Hoard for Blenderの使い方](Hoard-for-Blenderの使い方)のほうが短くまとまっています。
@@ -574,6 +574,7 @@ PhysBones、コンタクト、ライト、サウンド、アニメーション�
 2. **ポーズ用コントロール** の下のほうにある **自動IK** にチェックします。Blender自身のスイッチで、サイドバーの **ツール** にもあります。
 3. ボーンを選んで **G** を押します。腕や脚は、肩や脚の付け根から、引っぱったボーンまでが曲がります。頭、首、背中は、腰から上が曲がります。引っぱったボーンに近いところほど、大きく曲がります(0.16.0)。何本のボーンが一緒に動くかは、**Page Up** と **Page Down** で変えられます。
 
+- **指** も、先を引っぱったほうへ曲がります。腕がIKでもFKでも使えます(0.17.0)。
 - 腕、脚、しっぽの **最初のボーン** は、回るだけです。その手前に、曲がるものがないからです。
 - **腰の四角と腰のボーン** は、自動IKがないときと同じように動きます。
 
