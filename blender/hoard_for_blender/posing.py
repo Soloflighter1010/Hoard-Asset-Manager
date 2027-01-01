@@ -307,7 +307,8 @@ def head(rig, seen: tuple | None = None) -> dict:
 
 
 def tails(rig, seen: tuple | None = None) -> dict[str, dict]:
-    """{Tail, Tail 2…: its control, those that are bent, what its own bones turn as, those bones, and its joined ones}, for those that have all of it."""
+    """{Tail, Tail 2…: its control, those that are bent, what its own bones turn as, those bones, its joined ones, and what curls those, or None}, for those
+    that have all of it."""
     found, own = seen or added(rig)
     out = {}
     for whose, k in found.items():
@@ -315,7 +316,7 @@ def tails(rig, seen: tuple | None = None) -> dict[str, dict]:
         bend, as_it = ([k.get(f"{what} {n}") for n in range(many)] for what in ("bend", "as"))
         bones = [own.get(bone) for bone in as_it]
         if whose.startswith(TAIL) and many > 1 and "hold" in k and all(bend) and all(bones):
-            out[whose] = {"hold": k["hold"], "bend": bend, "as": as_it, "bones": bones, "fk": _joined(k, many)}
+            out[whose] = {"hold": k["hold"], "bend": bend, "as": as_it, "bones": bones, "fk": _joined(k, many), "curl": k.get("curl")}
     return dict(sorted(out.items(), key=lambda one: (len(one[0]), one[0])))
 
 
@@ -392,10 +393,10 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
 
 
 def _beside() -> tuple:
-    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's, what turns its chest, what its eyes look at, and what each goes
-    with; and what sorts them all. Each has lacking(), add(), off(), steady(), show() and forget()."""
-    from . import gazing, gripping, riding, shrugging, sorting, stepping, turning   # (which have this one)
-    return shrugging, gripping, stepping, turning, gazing, riding, sorting
+    """What gives an avatar controls that go with these: its shoulders', its fingers' and its feet's, what turns its chest, what its eyes look at, what curls its
+    tail, and what each goes with; and what sorts them all. Each has lacking(), add(), off(), steady(), show() and forget()."""
+    from . import gazing, gripping, riding, shrugging, sorting, stepping, turning, wagging   # (which have this one)
+    return shrugging, gripping, stepping, turning, gazing, wagging, riding, sorting
 
 
 def _on_the_body() -> tuple:

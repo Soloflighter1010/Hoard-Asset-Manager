@@ -143,7 +143,7 @@ def figure(rig, seen: tuple | None = None) -> list[list[str]]:
     shows = lambda marks: next((bone for mark in marks for bone in [found.get(mark.partition("|")[0], {}).get(mark.partition("|")[2])] if bone and not posing._hidden(rig, bone)), "")   # noqa: E731
     rows = [[shows(marks) for marks in row] for row in FIGURE]
     for k in posing.tails(rig, seen).values():
-        rows.append([bone for bone in (k["hold"], *(control for control, _ in k["fk"])) if not posing._hidden(rig, bone)])
+        rows.append([bone for bone in (k["hold"], *([k["curl"]] if k["curl"] else []), *(control for control, _ in k["fk"])) if not posing._hidden(rig, bone)])
     return [row for row in rows if any(row)]
 
 

@@ -1,10 +1,11 @@
 """What each control goes with: a hand with nothing, the circle on the floor, the hips, the chest or the head; a foot with the first three; an elbow or a
-knee with its hand or foot too; the head with the chest or the circle; and what the eyes look at with any of the first five.
+knee with its hand or foot too; the head with the chest or the circle; a tail's
+tip with the first three; and what the eyes look at with any of the first five.
 
 A bone that doesn't show is over each of them, in nothing itself, and a constraint has it go with one of those. Which is a number on the control, Goes
 With, so it can be keyframed; choosing another here leaves the control where it is. A hand on a hip stays there as the body walks, and one on a wall
 stays there as the body moves away.
-An arm or a leg that's turned joint by joint (FK) goes with the body all the way, or not at all, or anything between: that's a number on its first bone.
+An arm, a leg or a tail that's turned joint by joint (FK) goes with the body all the way, or not at all, or anything between: that's a number on its first bone.
 """
 from __future__ import annotations
 
@@ -45,6 +46,8 @@ def _could(rig, seen: tuple, limbs: dict) -> dict[tuple[str, str], tuple[str, st
     ball, face = (seen[0].get(gazing.WHOSE, {}).get(part) for part in ("hold", "head"))
     if ball and face:   # (by where the head is before it turns to this)
         out[gazing.WHOSE, "space"] = ball, ball, {**low, **chest, FACE: face}
+    for tail, k in posing.tails(rig, seen).items():
+        out[_whose(tail), "hold"] = k["hold"], k["hold"], low
     return {which: one for which, one in out.items() if len(one[2]) > 1}
 
 
@@ -61,9 +64,9 @@ def _over(rig, control: str, bone: str, places: dict, over: str | None) -> bool:
 
 
 def _loose(rig, seen: tuple, limbs: dict) -> list[str]:
-    """The limbs whose joined bones could go on facing where they did, and can't."""
+    """The limbs and tails whose joined bones could go on facing where they did, and can't."""
     root, out = posing.body(rig, seen).get("root"), []
-    for limb, k in limbs.items():
+    for limb, k in {**limbs, **posing.tails(rig, seen)}.items():
         there = seen[0].get(limb, {})
         joint, still = there.get("fk joint"), there.get("fk still")
         if root and k["fk"] and joint and rig.data.bones[joint].parent and not (
@@ -97,7 +100,7 @@ def add(context, rig) -> None:
     if lack:
         _hold(context, rig, {which: could[which] for which in lack}, posing.body(rig, seen).get("root"))
     if loose:
-        _turn_free(context, rig, limbs, loose, posing.body(rig, seen)["root"])
+        _turn_free(context, rig, {**limbs, **posing.tails(rig)}, loose, posing.body(rig, seen)["root"])
     if _unseen(rig, posing.head(rig)):
         _see(context, rig, posing.head(rig))
 
@@ -107,7 +110,7 @@ def _hold(context, rig, those: dict, root: str | None) -> None:
     bones, went, stand = rig.data.bones, {}, {control: rig.pose.bones[control].matrix.copy() for control, *_ in those.values()}
     for which, (control, bone, places) in those.items():
         chosen, inside = rig.pose.bones[control].get(WITH), bones[bone].parent
-        went[which] = chosen if chosen in places else CHEST if which[0] == posing.HEAD else FACE if which[0] == gazing.WHOSE else FLOOR if root and inside is not None and inside.name == root else NOTHING
+        went[which] = chosen if chosen in places else CHEST if which[0] == posing.HEAD else FACE if which[0] == gazing.WHOSE else HIPS if which[0].startswith(posing.TAIL) else FLOOR if root and inside is not None and inside.name == root else NOTHING
     posing._clear(context, rig, lambda whose, part: (whose, part) in those)
     bones, taken, new, under, marks, sets = rig.data.bones, {b.name for b in rig.data.bones}, [], {}, {}, {posing.WORKINGS: []}
     for (whose, part), (control, bone, _) in those.items():
@@ -152,18 +155,19 @@ def _put(context, bone, there: Matrix, keyed: bool = False) -> None:
 
 
 def _turn_free(context, rig, limbs: dict, those: list, root: str) -> None:
-    """Have the joined bones of these limbs go with the body as far as a number says: all the way at first."""
+    """Have the joined bones of these limbs and tails go with the body as far as a number says: all the way at first."""
     bones, there, taken = rig.data.bones, posing.added(rig)[0], {b.name for b in rig.data.bones}
     new, under, marks, sets = [], {}, {}, {posing.WORKINGS: []}
     for limb in those:
         if "fk still" in there[limb]:   # (it's there, but what it goes by was deleted)
             continue
-        joint = bones[there[limb]["fk joint"]]
+        joint = bones[there[limb].get("turn 0") or there[limb]["fk joint"]]   # (before what curls a tail)
         name = under[joint.name] = free_name(taken, f"{limbs[limb]['fk'][0][0]} (goes with)", LONGEST_NAME)
         taken.add(name)
         marks[name] = f"{limb}|fk still"
         sets[posing.WORKINGS].append(name)
-        new.append((name, joint.parent.name, Matrix.LocRotScale(joint.tail_local, bones[root].matrix_local.to_quaternion(), None), limbs[limb]["far"] * 0.1, False))   # (so that it can be turned as that is)
+        first = bones[limbs[limb]["fk"][0][0]]
+        new.append((name, joint.parent.name, Matrix.LocRotScale(first.head_local, bones[root].matrix_local.to_quaternion(), None), first.length * 0.3, False))   # (so that it can be turned as that is)
     if new:
         grow(context, rig, new, (), under)
         posing._marked(rig, sets, marks)
