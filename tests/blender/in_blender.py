@@ -3031,6 +3031,94 @@ def whose_eyes_they_are():
     same((gazing.lacking(rig, posing.added(rig), {}), round(rig.pose.bones["Look at"].location.x, 3)), (False, 0.1), "what's deleted comes back, and the ball stays")
 
 
+def posed_over_frames(rig, own, frames):
+    """Its pose on each of these."""
+    out = {}
+    for frame in frames:
+        bpy.context.scene.frame_set(frame)
+        out[frame] = an_avatars_pose(rig, own)
+    return out
+
+
+def the_same_poses(rig, before, now, frames, what, near=1.5e-3):
+    """These frames are as they were."""
+    size = max(rig.dimensions) / max(rig.scale)
+    for frame in frames:
+        for name, was in before[frame].items():
+            far, turned = (was.translation - now[frame][name].translation).length / size, turn_of(was, now[frame][name])
+            assert far < near and turned < 0.03, (what, frame, name, round(far, 5), round(turned, 4))
+
+
+def a_limb_over_many_frames():
+    """From IK to FK and back over some frames, in the same poses on each: on those with keyframes, or on all; and nothing changes before them or after."""
+    posing, rig, own = one_with_controls()
+    snapping, scene, pose = importlib.import_module(f"{NAME}.snapping"), bpy.context.scene, rig.pose.bones
+    scene.frame_start, scene.frame_end = 1, 40
+    limbs, whole, top = posing.kept(rig), posing.body(rig), posing.head(rig)
+    moved = [pose[b] for b in (limbs["Left arm"]["hold"], limbs["Left leg"]["hold"], whole["move"], whole["reach"], top["hold"])]
+    for n, frame in enumerate((1, 9, 17, 25, 33, 40)):   # (everything moves, its hips too)
+        for k, bone in enumerate(moved):
+            bone.location = Vector((0.04 * (n % 3), 0.05 * ((n + k) % 2), -0.03 * ((n * k) % 3)))
+            bone.rotation_mode = "QUATERNION"
+            bone.rotation_quaternion = Euler((0.1 * (n % 2), 0.15 * ((n + k) % 3), 0.1 * k * (n % 2))).to_quaternion()
+            for what in ("location", "rotation_quaternion"):
+                bone.keyframe_insert(what, frame=frame)
+    frames, keyed = range(1, 41), (9, 17, 25, 30)
+    now = posed_over_frames(rig, own, frames)
+    scene.frame_set(12)
+    scene.use_preview_range, scene.frame_preview_start, scene.frame_preview_end = True, 9, 30
+    ask = bpy.context.window_manager.hoard
+    for limb in ("Left arm", "Left leg", "Right arm", "Head", "Back"):
+        k = {**limbs, "Head": top, "Back": {"hold": whole["reach"]}}[limb]
+        for ik, every in ((False, False), (True, False), (False, True), (True, True)):
+            ask.every_frame = every
+            same((bpy.ops.hoard.snap_limb(limb=limb, ik=ik), scene.frame_current), ({"FINISHED"}, 12))
+            same(float(pose[k["hold"]][posing.IK]), float(ik))
+            was, now = now, posed_over_frames(rig, own, frames)
+            those = [frame for frame in frames if frame < 9 or frame > 30 or every or frame in keyed]
+            the_same_poses(rig, was, now, those, f"{limb}, {ik}, {every}")
+            there = []
+            for frame in (8, 9, 30, 31):
+                scene.frame_set(frame)
+                there.append(pose[k["hold"]][posing.IK])
+            same(there, [1.0, float(ik), float(ik), 1.0], limb)
+            scene.frame_set(12)
+    same((snapping.frames_in(rig, 9, 30, True)[::21], scene.tool_settings.use_keyframe_insert_auto), ([9.0, 30.0], False))
+    scene.frame_preview_end = 9000
+    ask.every_frame = True
+    assert "frames" in refused(bpy.ops.hoard.snap_limb, limb="Left arm", ik=False)
+
+
+def every_control_keyframed():
+    """One button keyframes all that poses it, and so does Blender's own keying set; the pose is there again on that frame."""
+    posing, rig, own = one_with_controls()
+    riding, snapping, animated = (importlib.import_module(f"{NAME}.{n}") for n in ("riding", "snapping", "animated"))
+    scene, pose = bpy.context.scene, rig.pose.bones
+    scene.frame_set(5)
+    was = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.key_controls(), {"FINISHED"})
+    hold, paths = posing.kept(rig)["Left arm"]["hold"], {curve.data_path for curve in animated.curves(rig)}
+    for what in ("location", "rotation_quaternion", f'["{posing.IK}"]', f'["{riding.WITH}"]', f'["{posing.TWIST}"]'):
+        assert posing._path(pose[hold], what) in paths, (what, "keyframed")
+    same([name for name in own if any(path.startswith(pose[name].path_from_id() + ".") for path in paths)], [], "not its own bones")
+    same({key.co.x for curve in animated.curves(rig) for key in curve.keyframe_points}, {5.0})
+    scene.frame_set(20)
+    for name in {name for name, what in snapping.keyable(rig) if what == "location"}:
+        pose[name].location.x += 0.1
+    scene.frame_set(5)
+    still(rig, was, "as it was keyframed", 1e-5)
+    many = len(paths)
+    rig.animation_data_clear()
+    bpy.ops.object.mode_set(mode="POSE")
+    sets = [one.bl_idname for one in scene.keying_sets_all]
+    assert "hoard_controls" in sets, sets
+    scene.keying_sets_all.active = scene.keying_sets_all["hoard_controls"] if "hoard_controls" in scene.keying_sets_all else next(one for one in scene.keying_sets_all if one.bl_idname == "hoard_controls")
+    window = bpy.context.window_manager.windows[0]
+    with bpy.context.temp_override(window=window, area=next(area for area in window.screen.areas if area.type == "VIEW_3D")):
+        same(bpy.ops.anim.keyframe_insert(), {"FINISHED"})
+    same(len({curve.data_path for curve in animated.curves(rig)}), many, "the same by Blender's keying set")
+
+
 def whose_hair_it_is():
     """An outfit's goes by its PhysBones, on the avatar too; what has controls of another kind, is held, or is animated is left alone; and any you select will do."""
     strands, rig, names, own = one_with_hair()
@@ -6273,7 +6361,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_mascot_is_built_and_comes_to_life, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, hair_and_clothes_get_controls, hair_goes_by_its_tip, eyes_look_at_a_ball, whose_eyes_they_are, whose_hair_it_is, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, controls_for_the_fingers, hand_poses, controls_for_the_feet, a_foot_whose_toes_are_animated, shoulders_go_with_their_hands, controls_from_0_16, fingers_feet_and_shoulders_you_deleted_some_of, hands_go_with_what_you_choose, controls_from_0_17, the_chests_ring_turns, controls_are_sorted_and_picked, whose_fingers_they_are, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, hair_and_clothes_get_controls, hair_goes_by_its_tip, eyes_look_at_a_ball, whose_eyes_they_are, a_limb_over_many_frames, every_control_keyframed, whose_hair_it_is, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, controls_for_the_fingers, hand_poses, controls_for_the_feet, a_foot_whose_toes_are_animated, shoulders_go_with_their_hands, controls_from_0_16, fingers_feet_and_shoulders_you_deleted_some_of, hands_go_with_what_you_choose, controls_from_0_17, the_chests_ring_turns, controls_are_sorted_and_picked, whose_fingers_they_are, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, pictures_there_is_no_room_for, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

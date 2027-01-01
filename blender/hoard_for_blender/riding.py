@@ -12,7 +12,7 @@ import bpy
 from mathutils import Matrix
 
 from . import gazing, posing
-from .animated import curves
+from .animated import curves, held
 from .assembling import free_name, grow
 from .contents import LONGEST_NAME
 from .words import say
@@ -296,18 +296,4 @@ def _break(rig, frame: int, those: list) -> None:
                 bone.keyframe_insert(what, frame=frame)
     for curve in curves(rig):
         if curve.data_path in paths or curve.data_path in {posing._path(bone, f'["{WITH}"]') for bone in those}:
-            points = curve.keyframe_points
-            around = [max((key for key in points if key.co.x < frame), key=lambda key: key.co.x, default=None), min((key for key in points if key.co.x > frame), key=lambda key: key.co.x, default=None)]
-            were = around[1].co.x if around[1] else None, around[1] and (around[1].handle_left_type, around[1].handle_right_type)
-            for key in around:   # (Blender keeps a curve's shape as a key goes into it only between handles it doesn't place itself)
-                if key is not None:
-                    key.handle_left_type = key.handle_right_type = "FREE"
-            if not any(key.co.x == frame for key in points):
-                points.insert(frame, curve.evaluate(frame), options={"FAST"})
-            for key in points:
-                if key.co.x == frame:
-                    key.handle_left_type = key.handle_right_type = "FREE"
-                    key.interpolation = "CONSTANT"
-                elif key.co.x == were[0]:
-                    key.handle_left_type, key.handle_right_type = were[1]
-            curve.update()
+            held(curve, frame, True)

@@ -1695,7 +1695,15 @@ def turn(context, rig, limb: str, ik: bool | None) -> None:
         _turned(context, list(zip(own, stand)), keyed)
     _turned(context, last, keyed)
     _at_once(context, rig, switches, keyed)
-    _show(rig, k)
+    shown(rig, limb)
+
+
+def shown(rig, limb: str) -> None:
+    """Show what a limb, a tail, the back or the head follows now, and hide what it doesn't."""
+    if limb in (SPINE, HEAD):
+        _show_body(rig)
+        return
+    _show(rig, {**kept(rig), **tails(rig)}[limb])
     for one in _beside():
         one.show(rig, limb)
 

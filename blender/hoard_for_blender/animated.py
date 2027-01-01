@@ -21,6 +21,27 @@ def _of(action, slot) -> list:
     return [curve for bag in bags if bag is not None for curve in bag.fcurves]
 
 
+def held(curve, frame: float, stops: bool) -> None:
+    """Give a curve a keyframe where it already goes through on a frame, so that it stays as it is up to there, or from there on, whatever's keyframed on
+    the other side. stops: it goes on from there all at once."""
+    points = curve.keyframe_points
+    around = [max((key for key in points if key.co.x < frame), key=lambda key: key.co.x, default=None), min((key for key in points if key.co.x > frame), key=lambda key: key.co.x, default=None)]
+    were = around[1].co.x if around[1] else None, around[1] and (around[1].handle_left_type, around[1].handle_right_type)
+    for key in around:   # (Blender keeps a curve's shape as a key goes into it only between handles it doesn't place itself)
+        if key is not None:
+            key.handle_left_type = key.handle_right_type = "FREE"
+    if not any(key.co.x == frame for key in points):
+        points.insert(frame, curve.evaluate(frame), options={"FAST"})
+    for key in points:
+        if key.co.x == frame:
+            key.handle_left_type = key.handle_right_type = "FREE"
+            if stops:
+                key.interpolation = "CONSTANT"
+        elif key.co.x == were[0] and stops:
+            key.handle_left_type, key.handle_right_type = were[1]
+    curve.update()
+
+
 @contextlib.contextmanager
 def staying(context):
     """The scene can go to other frames and back in this, and what you've posed but haven't keyframed is as you left it."""

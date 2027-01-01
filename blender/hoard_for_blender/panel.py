@@ -9,7 +9,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, riding, seeing, sending, session, sketching, sorting, strands, switching
+from . import contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, posing, preparing, progressing, riding, seeing, sending, session, sketching, snapping, sorting, strands, switching
 from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -173,6 +173,8 @@ class HoardAsk(bpy.types.PropertyGroup):
                                 description="Put its pictures in the file too. Leave it off for a model that has its materials in Unity already")
     hands: EnumProperty(name="Which hands", description="The hands a pose is for", options={"SKIP_SAVE"}, default="BOTH", translation_context=OWN, items=[
         ("LEFT", "Left", "The avatar's left hand"), ("BOTH", "Both", "Both hands"), ("RIGHT", "Right", "The avatar's right hand")])
+    every_frame: BoolProperty(name="On Every Frame", default=False, options={"SKIP_SAVE"},
+                              description="Keyframe every frame, so that it also moves the same between your keyframes. Off, only the frames that have one")
     style: EnumProperty(name="Style", description="How the credits list is written", options={"SKIP_SAVE"}, items=[
         ("LIST", "List", "Name, creator, store and link"), ("MARKDOWN", "Markdown", "Names linked to their store pages"),
         ("CREATOR", "By creator", "One line for each creator")])
@@ -1080,6 +1082,21 @@ class HOARD_PT_lighting(_Tab, bpy.types.Panel):
             col.prop(group.nodes[lighting.STRENGTH].outputs[0], "default_value", text=say("Strength"), translate=False)
 
 
+def _limb_names(tails) -> dict[str, str]:
+    """What each limb and tail is called, in Blender's language."""
+    return {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg"),
+            **{tail: say("Tail") if len(tails) < 2 else say("Tail {}").format(n) for n, tail in enumerate(tails, 1)}}
+
+
+def _both_ways(rig, seen: tuple | None = None) -> dict[str, str]:
+    """{what can go from IK to FK and back: what it's called}: the back, the head, each limb and each tail."""
+    seen = seen or posing.added(rig)
+    body, tails = posing.body(rig, seen), posing.tails(rig, seen)
+    names = _limb_names(tails)
+    return {**({posing.SPINE: say("Back")} if body and body["reach"] and posing.IK in rig.pose.bones[body["reach"]] else {}), **({posing.HEAD: say("Head")} if posing.head(rig, seen) else {}),
+            **{limb: names[limb] for limb, k in {**posing.kept(rig, seen), **tails}.items() if k["fk"]}}
+
+
 class HOARD_PT_posing(_Tab, bpy.types.Panel):
     """Controls to pose the avatar you've selected."""
     bl_label = "Pose Controls"
@@ -1099,10 +1116,9 @@ class HOARD_PT_posing(_Tab, bpy.types.Panel):
             layout.operator("hoard.add_controls", icon="CON_KINEMATIC")
             _wrapped(layout, context, say("Move the hips, a hand, a foot, the chest, the head or the tip of a tail, and the rest of it follows. Or turn bones that join up. The avatar's own bones stay as they are."))
             return
-        names = {"Left arm": say("Left arm"), "Right arm": say("Right arm"), "Left leg": say("Left leg"), "Right leg": say("Right leg")}
         seen = posing.added(rig)   # (looked up once: this is drawn all the while something's moved)
         col, body, tails = layout.column(align=True), posing.body(rig, seen), posing.tails(rig, seen)
-        names.update({tail: say("Tail") if len(tails) < 2 else say("Tail {}").format(n) for n, tail in enumerate(tails, 1)})
+        names = _limb_names(tails)
         if body:
             row, following = col.split(factor=0.42, align=True), posing.follows(rig, body) > 0.5
             row.label(text=say("Body"), translate=False)
@@ -1249,6 +1265,41 @@ class HOARD_PT_hands(_Tab, bpy.types.Panel):
         row = col.split(factor=0.27, align=True)
         row.label(text=name, translate=False)
         return row.row(align=True)
+
+
+class HOARD_PT_keyframes(_Tab, bpy.types.Panel):
+    """Keyframes on all of an avatar's controls, and a limb from one way to the other over many frames."""
+    bl_label = "Keyframes"
+    bl_parent_id = "HOARD_PT_posing"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        """Only for an avatar with controls."""
+        rig = posing.rig_of(context.active_object)
+        return rig is not None and posing.KEPT in rig
+
+    def draw(self, context):
+        """One button for a pose; then a row for each limb."""
+        layout, rig = self.layout, posing.rig_of(context.active_object)
+        layout.operator("hoard.key_controls", icon="KEYINGSET")
+        first, last = _range(context.scene)
+        layout.label(text=say("Frames {} to {}: change to").format(first, last), icon="PREVIEW_RANGE" if context.scene.use_preview_range else "TIME", translate=False)
+        col = layout.column(align=True)
+        for limb, name in _both_ways(rig).items():
+            row = col.split(factor=0.5, align=True)
+            row.label(text=name, translate=False)
+            for way in ("IK", "FK"):
+                op = row.operator("hoard.snap_limb", text=way, translate=False)
+                op.limb, op.ik = limb, way == "IK"
+        layout.prop(context.window_manager.hoard, "every_frame")
+        if not context.scene.use_preview_range:
+            _wrapped(layout, context, say("For fewer frames, set a preview range in the Timeline first: press P there and drag."))
+
+
+def _range(scene) -> tuple[int, int]:
+    """The first frame and the last: the preview range's, or else the scene's."""
+    return (scene.frame_preview_start, scene.frame_preview_end) if scene.use_preview_range else (scene.frame_start, scene.frame_end)
 
 
 class HOARD_PT_strands(_Tab, bpy.types.Panel):
@@ -1859,6 +1910,50 @@ class HOARD_OT_turn_limb(_Posing, bpy.types.Operator):
         return True
 
 
+class HOARD_OT_snap_limb(_Posing, bpy.types.Operator):
+    """A limb from one to the other, over the frames of the Timeline."""
+    bl_idname = "hoard.snap_limb"
+    bl_label = "IK or FK over Many Frames"
+    bl_description = ("Change this to IK or FK on all these frames, and keyframe it there in the pose it's in on each. "
+                      "What comes before them and after them stays as it is")
+    modes = ("OBJECT", "POSE")
+    limb: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+    ik: BoolProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def do(self, context, rig) -> bool:
+        """On each frame with a keyframe, or on all of them."""
+        names = _both_ways(rig)
+        if self.limb not in names:
+            return False
+        every, (first, last), manager = context.window_manager.hoard.every_frame, _range(context.scene), context.window_manager
+        many = len(snapping.frames_in(rig, first, last, every))
+        if many > snapping.MOST:
+            self.report({"ERROR"}, say("That's {} frames. Choose {} or fewer, with a preview range in the Timeline.").format(many, snapping.MOST))
+            return False
+        manager.progress_begin(0, 1)
+        try:
+            many = snapping.snap(context, rig, self.limb, self.ik, first, last, every, manager.progress_update)
+        finally:
+            manager.progress_end()
+        self.report({"INFO"}, say("{} is on {} from frame {} to {}. Keyframes: {}").format(names[self.limb], "IK" if self.ik else "FK", first, last, many))
+        return True
+
+
+class HOARD_OT_key_controls(_Posing, bpy.types.Operator):
+    """A keyframe on everything that poses an avatar."""
+    bl_idname = "hoard.key_controls"
+    bl_label = "Keyframe All Controls"
+    bl_description = ("Keyframe every one of this avatar's pose controls on this frame: where it is, how it's turned, what it follows and what it goes with. "
+                      "For the I key and Auto Keying, choose Hoard Pose Controls as the keying set in the Timeline")
+    modes = ("OBJECT", "POSE")
+
+    def do(self, context, rig) -> bool:
+        """Here."""
+        many = snapping.key_all(rig)
+        self.report({"INFO"}, say("Keyframed {} controls on frame {}.").format(many, context.scene.frame_current))
+        return many > 0
+
+
 class HOARD_OT_turn_body(_Posing, bpy.types.Operator):
     """The body by its controls, or by its own bones."""
     bl_idname = "hoard.turn_body"
@@ -2127,6 +2222,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
-           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_go_with, HOARD_OT_pick, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_add_strands, HOARD_OT_pick_strands, HOARD_OT_tip_strand, HOARD_OT_remove_strands, HOARD_OT_remove_controls,
+           HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_snap_limb, HOARD_OT_key_controls, HOARD_OT_turn_body, HOARD_OT_go_with, HOARD_OT_pick, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_add_strands, HOARD_OT_pick_strands, HOARD_OT_tip_strand, HOARD_OT_remove_strands, HOARD_OT_remove_controls,
            HOARD_OT_copy_credits,
-           HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_picker, HOARD_PT_hands, HOARD_PT_strands, HOARD_PT_send, HOARD_PT_used)
+           HOARD_PT_library, HOARD_PT_product, HOARD_PT_plain, HOARD_PT_toggles, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_posing, HOARD_PT_picker, HOARD_PT_hands, HOARD_PT_strands, HOARD_PT_keyframes, HOARD_PT_send, HOARD_PT_used)
