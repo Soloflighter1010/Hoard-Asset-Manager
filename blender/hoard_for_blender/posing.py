@@ -394,10 +394,10 @@ def _incomplete(rig, seen: tuple | None = None) -> dict:
 
 def _beside() -> tuple:
     """What gives an avatar controls that go with these, and what those can do besides: what its hips turn round; its shoulders', its fingers' and its
-    feet's; what turns its chest, what its eyes look at, what curls its tail, and what each goes with; and what sorts them all. Each has lacking(),
-    add(), off(), steady(), show() and forget()."""
-    from . import gazing, gripping, pivoting, riding, shrugging, sorting, stepping, turning, wagging   # (which have this one)
-    return pivoting, shrugging, gripping, stepping, turning, gazing, wagging, riding, sorting
+    feet's; what turns its chest, what its eyes look at, what curls its tail, and what each goes with; what puts its other bones out of the way; and what
+    sorts them all. Each has lacking(), add(), off(), steady(), show() and forget()."""
+    from . import clearing, gazing, gripping, pivoting, riding, shrugging, sorting, stepping, turning, wagging   # (which have this one)
+    return pivoting, shrugging, gripping, stepping, turning, gazing, wagging, riding, clearing, sorting
 
 
 def _on_the_body() -> tuple:
@@ -1229,6 +1229,7 @@ def _show(rig, k: dict) -> None:
 
 def _stand_in(rig, own: str, as_it: str, instead: bool) -> None:
     """Hide one of the avatar's own bones while something else is moved instead of it, or show it again, unless it was hidden before that."""
+    from . import clearing   # (which has this one)
     mark = rig.data.bones[as_it]
     if instead and not _hidden(rig, own):
         mark[HID] = True
@@ -1236,6 +1237,9 @@ def _stand_in(rig, own: str, as_it: str, instead: bool) -> None:
     elif not instead and mark.get(HID):
         del mark[HID]
         _hide(rig, own, False)
+    else:
+        return
+    clearing.turned_by_itself(rig, own, not instead)
 
 
 def _way_up(at: dict, trunk: list, forward: Vector) -> Vector:

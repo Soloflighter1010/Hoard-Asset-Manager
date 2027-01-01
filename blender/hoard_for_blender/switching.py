@@ -17,13 +17,15 @@ from functools import lru_cache
 import bpy
 
 from . import loading, moving, particles, tinting
-from .assembling import MASKED, press, trimmed
+from .assembling import CUT, MASKED, mask, masked, press, trimmed
 from .shared import animators, toggles as reading
 
 HELD = "hoard_toggles"           # on an armature (or an outfit's first part): its toggles, as text
 PART = "hoard_part_"             # on each part, with a prefab's mark after it: which of what that prefab's toggles are about it is
 WORN = "hoard_worn_"             # on the same, with a prefab's mark and a number after it: a material its animators can put on
 LIVE = "hoard_animators_"        # on the same's data (its armature), with a prefab's mark after it: its animators, kept as text (animators.Live)
+UNMASKED = "hoard_unmasked"      # on the same: its meshes have no Masks, as you've asked (ALL), or you've taken some of them away yourself (SOME)
+ALL, SOME = "all", "some"
 MOST_NAMES = 2000                # of its menu's that do nothing here, kept to list
 STEPS = (0.0, 0.25, 0.5, 0.75, 1.0)   # where the panel's buttons put a slider
 _lives: dict[str, tuple[int, object]] = {}   # {a prefab's mark: (how long its kept animators are, as read)}
@@ -498,7 +500,7 @@ def _settle(holder, every: list[dict], which: int) -> bool:
             press([ob], name, _value(every, parts, lives, ob, name))
         tiles = [t for m, t in said["live"].get("tiles", ()) if m == n]
         if tiles:
-            _cut(ob, tiles, live[2].get(n, {}))
+            _cut(holder, ob, tiles, live[2].get(n, {}))
         for m, slot, those in said["live"].get("worn", ()):
             if m == n:
                 _wear(holder, ob, slot, those, live[3].get((n, slot)))
@@ -507,15 +509,69 @@ def _settle(holder, every: list[dict], which: int) -> bool:
     return True
 
 
-def _cut(ob, tiles: list, told: dict) -> None:
+def _cut(holder, ob, tiles: list, told: dict) -> None:
     """Leave out the tiles of a mesh its materials leave out, as its animators tell them now."""
     try:
         cut = [(int(t["slot"]), int(t["uv"]), reading.cut_of(t, {**{str(k): float(v) for k, v in t["given"].items()}, **told})) for t in tiles]
     except (KeyError, TypeError, ValueError, AttributeError):
         return
+    if masked(ob) is False and holder.get(UNMASKED) != ALL:
+        holder[UNMASKED] = SOME
+    if masked(ob) is False and MASKED not in ob.vertex_groups:
+        return
     if ob.data.users > 1 and (any(gone for *_, gone in cut) or ob.vertex_groups.get(MASKED)):   # (what's left out is noted in the mesh: not another's)
         ob.data = ob.data.copy()
-    trimmed(ob, cut)
+    trimmed(ob, cut, masks=holder.get(UNMASKED) != ALL)
+
+
+@lru_cache(maxsize=8)
+def cuts(text: str) -> bool:
+    """Do any of them leave out part of a mesh?"""
+    try:
+        return any(s["live"].get("tiles") for s in json.loads(_read(text)) if "live" in s)
+    except (KeyError, TypeError, AttributeError):
+        return False
+
+
+def _cut_ones(holder) -> list:
+    """The meshes of an avatar that have a Mask, or have had one; those you've taken off it too, as its toggles still go for them."""
+    apart = {ob for parts in _parts(holder, held(holder)) for _, ob in parts}
+    return [ob for ob in bpy.data.objects if ob.type == "MESH" and ob.library is None and ob.override_library is None and (holder_of(ob) == holder or ob in apart) and masked(ob) is not None]
+
+
+def unmask(holder) -> None:
+    """Take the Masks of an avatar's meshes away, and give them none from now on, so that they can be worked on as they are. Its toggles do all else."""
+    holder[UNMASKED] = ALL
+    for ob in _cut_ones(holder):
+        held = ob.modifiers.get(MASKED)
+        if held is not None:
+            ob.modifiers.remove(held)
+        ob[CUT] = True
+
+
+def still_unmasked(avatar) -> None:
+    """An outfit it has just put on has no Masks either, when you've asked for none."""
+    holder = holder_of(avatar)
+    if holder is not None and holder.get(UNMASKED) == ALL:
+        unmask(holder)
+
+
+def mask_again(holder) -> None:
+    """Have them back, with what the toggles leave out now, and those you've taken away yourself."""
+    holder.pop(UNMASKED, None)
+    for ob in _cut_ones(holder):
+        if masked(ob) is False:
+            if MASKED in ob.vertex_groups:
+                mask(ob)
+            else:   # (you've taken that away too: it's worked out again)
+                del ob[CUT]
+    every = held(holder)
+    for said, parts in zip(every, _parts(holder, every)):
+        live = _animated(holder, said) if said.get("live", {}).get("tiles") else None
+        for n, ob in parts if live is not None else ():
+            tiles = [t for m, t in said["live"]["tiles"] if m == n]
+            if tiles:
+                _cut(holder, ob, tiles, live[2].get(n, {}))
 
 
 def _wear(holder, ob, slot, those: list, to) -> None:

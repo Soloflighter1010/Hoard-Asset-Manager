@@ -1,7 +1,7 @@
 """One control at the base of each tail that curls all of it, on top of which each of its joined bones can still be turned.
 
 A bone before each joined one turns by its part of the curl, and the joined one holds only your own turn: as Blender's Auto IK needs it, that writes a turn on
-each bone it goes through. That's how strands.py curls hair too. A tail on IK goes to its tip's ball instead, and its curl doesn't show.
+each bone it goes through. A tail on IK goes to its tip's ball instead, and its curl doesn't show.
 """
 from __future__ import annotations
 

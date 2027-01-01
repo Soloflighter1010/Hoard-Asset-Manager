@@ -942,12 +942,13 @@ def clear(kits: dict[str, Kit]) -> None:
 
 
 MASKED = "Hidden in Unity"   # the vertex group, and the Mask, of what a mesh's shader leaves out
+CUT = "hoard_cut"                # on a mesh that has had one: with no Mask on it any more, you've taken that away
 
 
-def trimmed(ob, cut: list, first: bool = False) -> bool:
+def trimmed(ob, cut: list, first: bool = False, masks: bool = True) -> bool:
     """Leave out the parts of a mesh its shader doesn't draw (cut: [(which of its materials, which UV map, {(across, up): a tile it
-    leaves out})]), with a Mask, or put them back: again, with a toggle. first: as it comes in, when a mesh that's all left out is only
-    hidden. Whether it's all left out."""
+    leaves out})]), with a Mask, or put them back: again, with a toggle. A Mask that you've taken away stays away, and its vertex group is kept up with. first:
+    as it comes in, when a mesh that's all left out is only hidden. masks: whether it may have one. Whether it's all left out."""
     mesh = ob.data
     count = len(mesh.polygons)
     starts, slots, gone = np.empty(count, np.int32), np.empty(count, np.int32), np.zeros(count, bool)
@@ -968,9 +969,9 @@ def trimmed(ob, cut: list, first: bool = False) -> bool:
             gone |= (slots == slot) & (at[:, 0] == across) & (at[:, 1] == up)
     if first and gone.all():
         return True
-    group = ob.vertex_groups.get(MASKED)
-    if group is None and not gone.any():
-        return False
+    group, taken = ob.vertex_groups.get(MASKED), masked(ob) is False
+    if group is None and (taken or not gone.any()):
+        return bool(gone.all())
     if group is None:
         group = ob.vertex_groups.new(name=MASKED)
     group.remove(list(range(len(mesh.vertices))))
@@ -978,6 +979,18 @@ def trimmed(ob, cut: list, first: bool = False) -> bool:
         kept = np.zeros(len(mesh.vertices), bool)
         kept[corners[np.repeat(~gone, many)]] = True
         group.add(np.flatnonzero(~kept).tolist(), 1.0, "REPLACE")
-    mask = ob.modifiers.get(MASKED) or ob.modifiers.new(MASKED, "MASK")
-    mask.vertex_group, mask.invert_vertex_group = group.name, True
+    ob[CUT] = True
+    if masks and not taken:
+        mask(ob)
     return bool(gone.all())
+
+
+def masked(ob) -> bool | None:
+    """Has a mesh the Mask that leaves parts of it out? False when it had one and you've taken it away, None when it never had."""
+    return True if MASKED in ob.modifiers else False if CUT in ob or MASKED in ob.vertex_groups else None
+
+
+def mask(ob) -> None:
+    """Have what's in that vertex group left out."""
+    held = ob.modifiers.get(MASKED) or ob.modifiers.new(MASKED, "MASK")
+    held.vertex_group, held.invert_vertex_group = MASKED, True

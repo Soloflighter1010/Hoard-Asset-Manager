@@ -30,13 +30,12 @@ GUID = {n: f"{k:032x}" for k, n in enumerate((
     "Lit.unity", "Baked.unity", "Lost.unity", "House.fbx", "LightingData.asset", "Lost lighting.asset", "Light 0.hdr", "Light 1.hdr", "Apart.unity", "Apart lighting.asset",
     "Posts.unity", "Posts lighting.asset", "Posts.fbx", "Menu.asset", "Clothes menu.asset", "Lively.prefab", "Posed.prefab", "Silk.mat", "Lively.controller", "Lively menu.asset",
     "Patch.mat", "Red skin.anim", "Wand.prefab", "Wand.controller", "Wand menu.asset",
-    *(f"{n}.anim" for n in LIVELY), "Busy.prefab", "Scales.anim", "Scales.mat", "Layers.mat", "Swinging jacket.prefab"), 0xE00)}
+    *(f"{n}.anim" for n in LIVELY), "Busy.prefab", "Scales.anim", "Scales.mat", "Layers.mat"), 0xE00)}
 CUBE = "{fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}"
 NONE = "{fileID: 0}"
 DESCRIPTOR = "{fileID: 542108242, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}"
 FURY = "{fileID: 11500000, guid: d9e94e501a2d4c95bff3d5601013d923, type: 3}"
 HELD_BY = "{fileID: 1, guid: 58e2f01a24261a14cb82e6d3399e8b16, type: 3}"   # VRChat's constraints: which one it is, its fields say
-SWINGS = "{fileID: 1661641543, guid: 2a2c05204084d904aa4945ccff20d8e5, type: 3}"   # VRChat's PhysBone
 SCRIPT = "{fileID: 11500000, guid: 0000000000000000000000000000e5c1, type: 3}"   # Modular Avatar's: Hoard knows them by their fields
 BIG = 0x7FFFFFFFFFFFFFFF
 KITSU, COAT, WORN_ONE, HAT, FISH, MINE, AGAIN, HELD = (1 << n for n in range(40, 48))   # one prefab's use of another: what's in it gets this in its number
@@ -142,13 +141,6 @@ def unitys(number: int, on: int, kind: int, name: str, *sources, **more) -> tupl
     """One of Unity's own. kind: Unity's number for it."""
     return (kind, number, name, {"m_GameObject": here(on), "m_Enabled": 1, "m_Active": 1, "m_Weight": 1, "m_IsLocked": 1, **more,
                                  "m_Sources": [{"sourceTransform": here(source), "weight": share} for source, share in sources]})
-
-
-def swings(number: int, on: int, begins: int = 0, *left: int, several: int = 0, past: float = 0, **more) -> tuple:
-    """A PhysBone. begins: the number of the Transform it begins with (none: what it's on), left: those it leaves alone, several: what it does with a
-    bone that has several in it (0 to 2), past: how far it goes on after its last bone."""
-    return (114, number, "MonoBehaviour", {"m_GameObject": here(on), "m_Enabled": 1, "m_Script": SWINGS, "m_Name": "", "version": 1, "rootTransform": here(begins),
-        "ignoreTransforms": [here(one) for one in left], "endpointPosition": xyz(0, past, 0), "multiChildType": several, "pull": 0.2, "pullCurve": {"serializedVersion": 2, "m_Curve": []}, **more})
 
 
 def ways(*value) -> dict:
@@ -409,7 +401,6 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
       goes sideways with both, a dial on a stand that turns with it by two of its ways, an arm that turns half as much as the other, a head that
       faces a hand; and five that do nothing, or that Blender hasn't got.
     - Held jacket.prefab: Jacket.prefab, whose ribbon turns half as much as its sleeve, with a cube on it that stays by the sleeve.
-    - Swinging jacket.prefab: Jacket.prefab, whose ribbon has a PhysBone.
     - Moved.prefab: the cape, whose sleeve's part of the mesh this prefab puts on the spine instead.
     - Fitted.prefab: Kitsu.prefab with its smile at 40, and the jacket's own at 70: VRCFury links the jacket's to the body's.
     - Sparks.prefab: particle systems and nothing else (sparks()).
@@ -419,7 +410,7 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
       changes its materials (LIVELY), a patch whose shader leaves all of it out until its toggle's on, and a balloon that's nothing until its is. Wand.prefab: a handle and a star, and a
       VRCFury menu of its own that lifts the star. Posed.prefab: Kitsu.prefab with those things where that menu puts them, all the way.
     - Busy.prefab: Kitsu.prefab, whose menu is made by VRCFury's toggles and Modular Avatar's items, of every kind (busy()).
-    The last twelve are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
+    The last eleven are in a folder of their own. Shiny.mat has a matcap, half added to its colour where its mask is dark.
     """
     of = {}
     for name, data in (("Kitsu.fbx", kitsu), ("Jacket.fbx", jacket), ("Single.fbx", single), ("Cape.fbx", cape), ("Odd.fbx", odd)):
@@ -508,7 +499,6 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     files["Held jacket.prefab"] = text(
         used(HELD, "Jacket.prefab"), coats(340, "GameObject", "Ribbon"), coats(341, "Transform", "Ribbon"), coats(342, "Transform", "Upper Arm_L"),
         held(343, 340, "rotation", (342, 1), GlobalWeight=0.5), *thing(800, "Tag", 341, (0.1, 0.2, 0), [*cube(800, "Red.mat"), held(809, 800, "position", (342, 1))]))
-    files["Swinging jacket.prefab"] = text(used(HELD, "Jacket.prefab"), coats(340, "GameObject", "Ribbon"), coats(341, "Transform", "Ribbon"), swings(343, 340, past=0.1))
     capes = of["Cape.fbx"]
     sleeve = next([b.name for b in n.binds].index("Upper Arm_L") for n in fbxparts.read(cape).nodes if n.name == "Cape")
     files["Moved.prefab"] = text(used(COAT, "Cape.fbx", [(capes("SkinnedMeshRenderer", "Cape"), f"m_Bones.Array.data[{sleeve}]", here(330))]),
@@ -555,7 +545,7 @@ def package(kitsu: bytes, jacket: bytes, single: bytes, cape: bytes, odd: bytes)
     files["Posed.prefab"] = text(used(MINE, "Kitsu.prefab", [
         *at(inside(KITSU, body("Transform", "Upper Arm_L")), "m_LocalScale", (2, 1.5, 2)), *at(inside(WORN_ONE, inside(COAT, ribbon)), "m_LocalRotation", animators.turned(30, 0, -165)),
         *at(inside(HAT, 11), "m_LocalPosition", (0.25, 2.5, 0)), *at(inside(HAT, 11), "m_LocalScale", (0.5, 0.5, 0.5))]))
-    folder = lambda name: "More" if name in ("Busy.prefab", "Lively.prefab", "Wand.prefab", "Posed.prefab", "Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Swinging jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
+    folder = lambda name: "More" if name in ("Busy.prefab", "Lively.prefab", "Wand.prefab", "Posed.prefab", "Breath.prefab", "Odd.prefab", "Held.prefab", "Held jacket.prefab", "Moved.prefab", "Fitted.prefab", "Sparks.prefab") else "Models" if name.endswith(".fbx") else "Animator" if name.endswith((".controller", ".anim", ".asset")) else "Materials" if name.endswith(".mat") else ""   # noqa: E731
     return ({GUID[n]: ("/".join(filter(None, ("Assets/Kitsu", folder(n), n))), data) for n, data in files.items()},
             {GUID["Kitsu.fbx"]: meta("Kitsu.fbx", {"Skin": "Skin.mat"}), GUID["Old jacket.fbx"]: meta("Old jacket.fbx", {}), GUID["Single.fbx"]: meta("Single.fbx", {}),
              GUID["Cape.fbx"]: meta("Cape.fbx", {}), GUID["Odd.fbx"]: meta("Odd.fbx", {}) + b"    importBlendShapeDeformPercent: 1\n",

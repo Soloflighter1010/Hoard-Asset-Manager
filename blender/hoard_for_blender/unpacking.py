@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from . import contents
-from .shared import animators, constraints, dressing, lightmaps, packagereader, particles, prefabparts, prefabs, swinging, toggles, unitymaterials
+from .shared import animators, constraints, dressing, lightmaps, packagereader, particles, prefabparts, prefabs, toggles, unitymaterials
 
 MOST_TEXT = 512 << 20            # of prefabs and materials, kept in memory while one is worked out
 MOST_IN_ROOM = 40                # parts of a scene put together at once: a top object with more is put together a part at a time, between
@@ -369,14 +369,14 @@ _DEFAULT = "0000000000000000f000000000000000"   # Unity's own materials
 
 def _let_go(made: prefabs.Prefab, package: Package) -> None:
     """Once a scene is worked out, what it no longer needs: the text of its prefabs and of the scene itself (its materials' is read again), and
-    its scripts' settings but for its constraints' and its PhysBones'. A big scene's can be more than the rest of it."""
+    its scripts' settings but for its constraints'. A big scene's can be more than the rest of it."""
     for guid in [g for g, item in package.items.items() if g in package.texts and item.kind != contents.MATERIAL]:
         del package.texts[guid]
     for guid in [g for g in package.texts if g not in package.items]:   # (its animators')
         del package.texts[guid]
     for node in made.nodes:
         if node.scripts:
-            node.scripts = [s for s in node.scripts if s[0][0] == constraints.VRCHATS or s[0][0].startswith(prefabs.CONSTRAINT) or s[0] == swinging.PHYSBONE]
+            node.scripts = [s for s in node.scripts if s[0][0] == constraints.VRCHATS or s[0][0].startswith(prefabs.CONSTRAINT)]
 
 
 def material(lib, product, item, held, folder: Path, tell, stop) -> tuple[dict, Package]:

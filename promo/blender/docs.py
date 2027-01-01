@@ -25,7 +25,7 @@ NAME = next(a.module for a in bpy.context.preferences.addons if a.module.endswit
 session, panel, preparing, posing, particles = (importlib.import_module(f"{NAME}.{m}") for m in ("session", "panel", "preparing", "posing", "particles"))
 LANGUAGES = {"en": "en_US", "ja": "ja_JP", "ko": "ko_KR", "pt-BR": "pt_BR"}
 PRODUCT, AVATAR, ROOM, PROJECT = "Hoard mascot", "Hoard Mascot", "Cosy Room", "My Avatar"
-TABS = [c for c in vars(panel).values() if isinstance(c, type) and issubclass(c, bpy.types.Panel) and c.__name__.startswith("HOARD_PT_")]
+TABS = [c for c in panel.classes if issubclass(c, bpy.types.Panel)]
 LATER, THROWN = 130, 22   # frames: when the confetti is gone, and while it's in the air
 HIGH = 1290   # of a picture of the whole 3D View, whose lower part has nothing in it
 SCALE = 1.9   # of Blender's buttons and words, so that they're as big in the docs as they are on a screen
@@ -367,6 +367,25 @@ def beside(*shown: str) -> None:
     HIDDEN.update(OTHERS - set(shown))
 
 
+def folded(shown: bool) -> None:
+    """The other sections of the tab below the library's as they are at first, closed: each by its name alone. Or not."""
+    for name in ("posing", "toggles", "effects", "send", "used"):
+        its, called = getattr(panel, f"HOARD_PT_{name}"), f"HOARD_PT_closed_{name}"
+        if shown:
+            bpy.utils.register_class(type(called, (bpy.types.Panel,), {
+                **{k: getattr(its, k) for k in ("bl_space_type", "bl_region_type", "bl_category", "bl_label", "bl_order")}, "bl_translation_context": getattr(its, "bl_translation_context", "*"),
+                "bl_idname": called, "bl_options": {"DEFAULT_CLOSED"}, "draw": lambda self, context: None}))
+        else:
+            bpy.utils.unregister_class(getattr(bpy.types, called))
+
+
+def select_bone(rig, name: str) -> None:
+    """Select one of its bones alone, in Pose Mode."""
+    for bone in rig.pose.bones:
+        (bone if hasattr(bone, "select") else bone.bone).select = bone.name == name   # (the pose's own since Blender 5.0)
+    rig.data.bones.active = rig.data.bones[name]
+
+
 def settings() -> None:
     """The dialog that Import opens."""
     bpy.context.window_manager.windows[0].event_simulate("MOUSEMOVE", "NOTHING", x=560, y=900)
@@ -387,7 +406,10 @@ def story():
     only()
     look_at((.55, 0, .62), 3.9)
     beside()
+    folded(True)
+    yield 1
     yield from snap("tab", [("prop", "where"), ("prop", "search"), [("prop", "view"), ("operator", "hoard.resize")], ("operator", "hoard.choose_product", PRODUCT), ("prop", "only_blender")])
+    folded(False)
     beside("product")
     yield from snap("product", [("prop_enum", "kind"), ("operator", "hoard.choose_file"), ("operator", "hoard.import_prefab", "Import"), ("operator", "hoard.import_settings"), ("operator", "hoard.whats_in_it")],
                     panel.HOARD_PT_product, down=720)
@@ -412,16 +434,10 @@ def story():
     body = {"at": [avatar.matrix_world @ trunk[0].head, avatar.matrix_world @ trunk[1].tail], "room": 26}
     root = avatar.pose.bones[posing.body(avatar)["root"]]
     floor = {"at": [avatar.matrix_world @ root.matrix @ Vector((0, 1.19 * root.custom_shape_scale_xyz.y, 0))], "room": 24}   # (where the triangle on it is)
-    with there():
-        bpy.ops.hoard.pick(bone=hand.name)   # (its own sliders show while it's selected)
+    select_bone(avatar, hand.name)   # (what can be set on it shows while it is)
     yield from snap("pose", [ring("Left arm", 62), ring("Left leg", 34), body, floor, ("operator", "hoard.turn_body"), ("prop", f'["{posing.IK}"]'), ("operator", "hoard.turn_limb"),
-                             ("operator", "hoard.go_with"), [("prop", f'["{posing.TWIST}"]'), ("prop", f'["{posing.SHRUG}"]')], ("prop", "use_auto_ik"), ("operator", "hoard.remove_controls")], down=500)
-    beside("posing", "picker")
-    yield from snap("pick", [("prop", "is_visible"), ("operator", "hoard.pick")], panel.HOARD_PT_picker, down=1200)
-    beside("posing", "keyframes")
-    bpy.context.scene.use_preview_range, bpy.context.scene.frame_preview_start, bpy.context.scene.frame_preview_end = True, 20, 80
-    yield from snap("keys", [("operator", "hoard.key_controls"), ("operator", "hoard.snap_limb"), ("prop", "every_frame")], panel.HOARD_PT_keyframes, down=2000)
-    bpy.context.scene.use_preview_range = False
+                             ("prop", "use_auto_ik"), ("operator", "hoard.other_bones"), ("operator", "hoard.remove_controls"), ("operator", "hoard.go_with"),
+                             [("prop", f'["{posing.TWIST}"]'), ("prop", f'["{posing.SHRUG}"]')]], down=500)
     space.overlay.show_bones = False
     with there():
         bpy.ops.object.mode_set(mode="OBJECT")
@@ -469,13 +485,14 @@ def run(steps=story()):
     os._exit(0)
 
 
+for cls in reversed(TABS):   # (all of them, and in their order again: one whose own panel goes and comes back is no longer in it)
+    bpy.utils.unregister_class(cls)
 for cls in TABS:
     if "DEFAULT_CLOSED" in getattr(cls, "bl_options", ()):   # (open at first, here)
-        bpy.utils.unregister_class(cls)
         cls.bl_options = set()
         if "poll" not in vars(cls):
             cls.poll = classmethod(lambda c, context: True)
-        bpy.utils.register_class(cls)
+    bpy.utils.register_class(cls)
     watched(cls)
     if "poll" in vars(cls):
         can_hide(cls)

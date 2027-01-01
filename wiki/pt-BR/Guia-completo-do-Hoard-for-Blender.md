@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English b22d34405be4). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English 58661e911d63). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -7,6 +7,7 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 
 ## Nesta página
 
+- [Novidades da 0.20.0](#novidades-da-0200)
 - [Novidades da 0.19.0](#novidades-da-0190)
 - [Novidades da 0.18.0](#novidades-da-0180)
 - [Novidades da 0.17.0](#novidades-da-0170)
@@ -52,11 +53,16 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 - [Solução de problemas](#solução-de-problemas)
 - [Perguntas frequentes](#perguntas-frequentes)
 
+## Novidades da 0.20.0
+
+- **A aba é dividida em seções** que se fecham, com os **Controles de pose** acima das **Opções**. Veja [A aba do Hoard](#a-aba-do-hoard).
+- **Só os controles aparecem enquanto você faz uma pose.** Os outros ossos do avatar ficam fora do caminho até você pedir. Veja [O que aparece enquanto você faz uma pose](#o-que-aparece-enquanto-você-faz-uma-pose).
+- **Trabalhe em uma malha sem os modificadores de máscara dela,** e nenhuma opção os adiciona de novo. Veja [Trabalhar nas malhas](#trabalhar-nas-malhas).
+- **Escolher um controle, Cabelo, orelhas e roupas, e Keyframes e IK/FK saíram:** eles deixavam a aba difícil de usar. Um avatar que tem controles no cabelo fica com eles até você removê-los. Veja [Sobre todos eles](#sobre-todos-eles).
+
 ## Novidades da 0.19.0
 
-- **Cabelo, orelhas e roupas têm controles.** Um só enrola uma mecha inteira, uma orelha ou um lado de uma saia. O Hoard os encontra pelo que os faz balançar no VRChat. Veja [Cabelo, orelhas e roupas](#cabelo-orelhas-e-roupas).
 - **Olhos que olham para alguma coisa.** Mova uma bola na frente do rosto, e os dois olhos a seguem, e a cabeça também, se você quiser. Veja [Olhos](#olhos).
-- **De IK para FK, ou o contrário, em uma animação inteira,** e um botão que cria keyframes em todos os controles. Veja [Keyframes](#keyframes).
 - **Um só controle enrola uma cauda,** e ela pode ficar onde está enquanto o quadril se move. Veja [Caudas](#caudas).
 - **Gire o corpo em volta do meio dele,** para um salto mortal ou uma queda, e não do quadril. Veja [O corpo](#o-corpo).
 - **A mesma pose do outro lado,** como num espelho, com o **Paste Pose Flipped** do próprio Blender. Veja [A mesma pose do outro lado](#a-mesma-pose-do-outro-lado).
@@ -65,7 +71,6 @@ O que é novo é marcado com a versão em que veio: **Novo na 0.14.0**, ou **Nov
 
 - **Uma mão que fica onde você a põe.** Escolha o que uma mão, um pé, um cotovelo, um joelho ou a cabeça acompanha: o quadril, o peito, o chão ou nada. Veja [O que um controle acompanha](#o-que-um-controle-acompanha).
 - **O anel no peito também gira.** Veja [O corpo](#o-corpo).
-- **Uma pequena figura para escolher controles,** com as partes de que você não precisa escondidas. Veja [Escolher um controle](#escolher-um-controle).
 - **Círculos no lugar de ossos** para o que você gira (FK), fáceis de distinguir dos anéis que você move (IK).
 
 ## Novidades da 0.17.0
@@ -190,7 +195,26 @@ Um produto também fica de fora quando o item dele quebra uma das promessas do H
 
 ## A aba do Hoard
 
-Na vista 3D, aperte **N** para abrir a barra lateral, e escolha a aba **Hoard**. No alto:
+Na vista 3D, aperte **N** para abrir a barra lateral, e escolha a aba **Hoard**.
+
+Ela é dividida em seções (0.20.0). Clique no nome de uma para abrir ou fechar, e arraste-a pelos pontos à direita para mudá-la de lugar. No começo, só a **Biblioteca** fica aberta:
+
+- **Biblioteca:** os seus produtos, para importar. O que você escolhe aparece nela, em **Produto escolhido**. Veja [O produto escolhido](#o-produto-escolhido).
+- **Controles de pose:** anéis e outros controles para fazer poses com o avatar que você selecionou. Veja [Controles de pose](#controles-de-pose).
+- **Opções:** as opções do avatar que você selecionou, depois que você importou um que tem algumas. Veja [Opções](#opções).
+- **Materiais e efeitos:** materiais simplificados, partículas e a iluminação gravada de uma cena, quando há algum. Veja [Avatares com muitos materiais](#avatares-com-muitos-materiais), [Partículas](#partículas) e [Iluminação gravada](#iluminação-gravada).
+- **Enviar para o Unity:** para enviar um modelo para um projeto do Unity. Aparece quando o Hoard tem um projeto para onde enviar. Veja [Enviar para o Unity](#enviar-para-o-unity).
+- **Neste arquivo:** o que o seu arquivo `.blend` usa, com a lista de créditos. Veja [Neste arquivo e os seus créditos](#neste-arquivo-e-os-seus-créditos).
+
+![A aba do Hoard: a biblioteca aberta, e uma seção fechada para cada uma das outras partes](https://hoard.furryup.link/img/docs/blender-tab-pt-BR.webp)
+
+1. O que é listado: os seus downloads, ou os seus projetos do Unity.
+2. Pesquise por nome, criador, loja ou tag.
+3. Imagens grandes ou uma lista, e o tamanho das imagens.
+4. Clique no nome de um produto para escolhê-lo.
+5. Esconde os produtos que não têm nada para o Blender.
+
+Mais sobre a **Biblioteca**:
 
 - **Downloads** e **Projetos do Unity** escolhem o que é listado: o que o Hoard baixou (com os seus próprios arquivos, no **Local**), ou os [projetos do Unity](#os-seus-projetos-do-unity) que o Hoard tem.
 - **Pesquisar** encontra um produto por qualquer palavra do nome, do criador, da loja ou das tags. Todas as palavras que você digita precisam corresponder. Em **Projetos do Unity**, procura nos nomes deles.
@@ -201,13 +225,6 @@ Na vista 3D, aperte **N** para abrir a barra lateral, e escolha a aba **Hoard**.
 - As lupas com **-** e **+** colocam mais imagens lado a lado, ou menos. Quando uma imagem já ocupa a largura da barra lateral, arraste a borda da barra para aumentar as duas. Pare o ponteiro em uma para ver o nome inteiro do produto e o criador.
 - As setas embaixo das imagens passam para a próxima página ou a anterior, e dizem qual você está vendo.
 - **Só o que o Blender pode abrir** (ligado no começo) esconde os produtos que não têm nenhum modelo, arquivo `.blend` ou arquivo compactado nos downloads. O número ao lado é quantos estão listados.
-
-Embaixo ficam quatro painéis:
-
-- **Produto escolhido:** o produto que você escolheu, e o que há nele. Veja [O produto escolhido](#o-produto-escolhido).
-- **Opções:** as opções do avatar que você selecionou, depois que você importou um que tem algumas. Veja [Opções](#opções).
-- **Enviar para o Unity:** para enviar um modelo para um projeto do Unity. Aparece quando o Hoard tem um projeto para onde enviar. Veja [Enviar para o Unity](#enviar-para-o-unity).
-- **Neste arquivo:** o que o seu arquivo `.blend` usa, com a lista de créditos. Veja [Neste arquivo e os seus créditos](#neste-arquivo-e-os-seus-créditos).
 
 A aba fala inglês, japonês, coreano e português do Brasil, conforme o idioma do Blender.
 
@@ -380,7 +397,7 @@ Uma roupa colocada em um avatar que está no seu arquivo fica do tamanho do avat
 Um prefab pode ter dez roupas, todas ligadas no Unity, sem as quais o avatar começa. O Hoard for Blender descobre como o avatar começa, pelo animator do próprio avatar, pelo VRCFury e pelo Modular Avatar, com cada configuração no padrão.
 
 - **O que começa desligado está no seu arquivo, mas escondido.** Ligue em [Opções](#opções), ou clique no olho dele no Esquematizador (Outliner). Para que tudo apareça, desmarque **Esconder o que o Unity esconde** nas [configurações de importação](#configurações-de-importação).
-- **As partes que um shader não desenha** (o descarte por blocos de UV do Poiyomi e do lilToon) ficam de fora por um modificador **Mask** (Máscara) chamado **Hidden in Unity**. Desligue-o para vê-las.
+- **As partes que um shader não desenha** (o descarte por blocos de UV do Poiyomi e do lilToon) ficam de fora por um modificador **Mask** (Máscara) chamado **Hidden in Unity**. Para vê-las, desligue-o ou remova-o. Veja [Trabalhar nas malhas](#trabalhar-nas-malhas).
 - **Roupas sozinhas aparecem,** mesmo quando a opção delas começa desligada.
 
 ### Ossos e materiais
@@ -391,7 +408,7 @@ Um prefab pode ter dez roupas, todas ligadas no Unity, sem as quais o avatar com
 
 ### O que não vem
 
-PhysBones, contacts, luzes, sons e animações ficam no Unity. O animator do avatar só é lido para descobrir como ele começa, e os PhysBones dele, só para descobrir quais ossos são [cabelo, orelhas e roupas](#cabelo-orelhas-e-roupas).
+PhysBones, contacts, luzes, sons e animações ficam no Unity. O animator do avatar só é lido para descobrir como ele começa.
 
 ### Quando ele usa arquivos de outro lugar
 
@@ -479,6 +496,14 @@ Um avatar que entrou com uma versão anterior tem os menus e a pesquisa. Importe
 - **Mais coisas no menu do VRChat dele que o Hoard não consegue mostrar no Blender** conta o resto, que o fantasma lista: sons, efeitos que só uma câmera ou uma tela mostra, ou o que só liga o rastreamento facial de um headset. As chaves de formato do rastreamento facial estão na malha, para você definir. Um avatar cujos animators são grandes demais para guardar no seu arquivo só tem as opções que mostram, escondem ou mudam chaves de formato, e as outras também são contadas aqui.
 - Desmarque **Com os materiais do Unity** nas [configurações de importação](#configurações-de-importação), e as opções deixam os materiais em paz.
 
+### Trabalhar nas malhas
+
+**Novo na 0.20.0.** Uma opção que deixa de fora parte de uma malha, como o corpo embaixo de uma jaqueta, faz isso com um modificador **Mask** (Máscara) chamado **Hidden in Unity**. Para trabalhar na malha sem ele:
+
+- **Aperte Modificadores de máscara** em **Opções** para removê-los de todas as malhas do avatar. As opções não os adicionam de novo até você apertar outra vez, e continuam fazendo todo o resto. O botão aparece quando alguma opção deixa de fora parte de uma malha.
+- **Ou remova um você mesmo,** como qualquer modificador. Ele continua fora, e **Adicionar de volta**, embaixo desse botão, o traz de volta.
+- **Sem eles, a malha inteira aparece,** e vai inteira para o Unity com [Enviar para o Unity](#enviar-para-o-unity).
+
 ## Controles de pose
 
 **Novo na 0.9.0.** Selecione um avatar que você importou, ou qualquer parte dele, e abra **Controles de pose**. **Adicionar controles de IK e FK** dá estes a ele, e deixa você no Modo de pose:
@@ -494,7 +519,6 @@ Um avatar que entrou com uma versão anterior tem os menus e a pesquisa. Importe
 - **Um pino sobre cada dedo** (**novo na 0.17.0**), que o dobra, e um osso para cada junta dele. Veja [Mãos](#mãos).
 - **Um arco atrás de cada calcanhar** (**novo na 0.17.0**), que rola o pé, e um na frente dos dedos. Veja [Pés](#pés).
 - **Uma bola na frente do rosto** (**novo na 0.19.0**), para onde os olhos olham. Veja [Olhos](#olhos).
-- Cabelo, orelhas, saias e tudo o mais que balança ganham os deles quando você pede (**novo na 0.19.0**). Veja [Cabelo, orelhas e roupas](#cabelo-orelhas-e-roupas).
 
 Só aparece o que pode ser movido. As linhas finas mostram aonde vai um membro, o pescoço ou uma cauda, e não podem ser selecionadas.
 
@@ -509,21 +533,21 @@ Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los
 5. Se o corpo segue os controles dele.
 6. Quanto cada parte segue o controle dela. Um avatar com uma cauda também tem uma linha para ela.
 7. **IK** e **FK**, e **Desligado** para cada membro.
-8. [O que o anel selecionado acompanha](#o-que-um-controle-acompanha).
-9. [Quanto vai junto](#quanto-vai-junto) com ele.
-10. O [Auto IK](#auto-ik) do próprio Blender.
-11. Tira os controles.
+8. O [Auto IK](#auto-ik) do próprio Blender.
+9. Mostra ou esconde [os outros ossos do avatar](#o-que-aparece-enquanto-você-faz-uma-pose).
+10. Tira os controles.
+11. [O que o anel selecionado acompanha](#o-que-um-controle-acompanha).
+12. [Quanto vai junto](#quanto-vai-junto) com ele.
 
-### Escolher um controle
+### O que aparece enquanto você faz uma pose
 
-**Novo na 0.18.0.** Abra **Escolher um controle**, embaixo de **Controles de pose**. É uma pequena figura do avatar, de frente para você, com um botão para cada controle que aparece:
+**Novo na 0.20.0.** Um avatar pode ter centenas de ossos. Depois que ele ganha controles, só eles aparecem: os ossos do cabelo e das roupas, os de torção e todos os outros ficam escondidos.
 
-![Escolher um controle: as partes que aparecem, e um botão para cada controle](https://hoard.furryup.link/img/docs/blender-pick-pt-BR.webp)
-
-1. Mostre ou esconda os controles do corpo, dos braços, das pernas, dos dedos ou da cauda.
-2. Aperte um botão para selecionar aquele controle. Segure **Shift** para somar à seleção. Um círculo é um anel que você move, e um osso é algo que você gira.
-
-As partes são coleções de ossos da armação, com nomes como **Pose Controls: Arms**, então você também pode escondê-las por lá. Para ver ossos comuns no lugar dos círculos, desmarque **Formatos** (Shapes) em **Viewport Display**, nas propriedades da armação. Um controle em que você coloca um formato seu fica com ele.
+- **Outros ossos**, embaixo em **Controles de pose**, mostra esses ossos de novo, e os esconde quando você termina. Eles também voltam quando você remove os controles.
+- **Onde uma parte não tem controles, ou eles estão desligados,** aparecem os ossos do próprio avatar, para você girar. Os dos olhos sempre aparecem.
+- **Para esconder alguns dos controles,** abra **Bone Collections** nas propriedades da armação: eles ficam em coleções com nomes como **Pose Controls: Arms**.
+- **Para ver ossos comuns no lugar dos círculos,** desmarque **Formatos** (Shapes) em **Viewport Display**, nas propriedades da armação. Um controle em que você coloca um formato seu fica com ele.
+- **Um avatar que ganhou os controles antes da 0.20.0** ainda mostra todos os ossos. Aperte **Outros ossos** uma vez para escondê-los.
 
 ### Braços e pernas
 
@@ -541,7 +565,7 @@ As partes são coleções de ossos da armação, com nomes como **Pose Controls:
 
 ### O que um controle acompanha
 
-**Novo na 0.18.0.** Mova o quadril, e uma mão em IK fica onde está: é assim que ela continua apoiada em uma parede. Para que fique apoiada no quadril, selecione o anel dela e escolha **Quadril** em **Acompanha**, em **Controles de pose**.
+**Novo na 0.18.0.** Mova o quadril, e uma mão em IK fica onde está: é assim que ela continua apoiada em uma parede. Para que fique apoiada no quadril, selecione o anel dela e escolha **Quadril** em **Acompanha**, em **Controle selecionado**, embaixo de **Controles de pose**.
 
 | Controle | O que ele pode acompanhar | No começo |
 |---|---|---|
@@ -617,7 +641,7 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 
 ### Quanto vai junto
 
-**Novo na 0.16.0.** Quando você gira a cabeça, o seu pescoço também gira. Aqui também. Selecione o anel de uma mão, de um pé ou da cabeça, e os controles deslizantes dele aparecem em **Controles de pose**:
+**Novo na 0.16.0.** Quando você gira a cabeça, o seu pescoço também gira. Aqui também. Selecione o anel de uma mão, de um pé ou da cabeça, e os controles deslizantes dele aparecem em **Controle selecionado**, embaixo de **Controles de pose**:
 
 | Controle deslizante | No anel de | O que ele faz |
 |---|---|---|
@@ -642,39 +666,21 @@ O Hoard encontra o calcanhar e as pontas dos dedos nas malhas do próprio avatar
 - Um avatar com várias caudas tem uma bola e uma linha para cada: **Cauda 1**, **Cauda 2** e assim por diante.
 - Uma cauda é encontrada pelos nomes dos ossos: **Tail**, **tail_01**, **しっぽ**, **꼬리** e parecidos. Um rabo de cavalo não é uma, nem as abas de um casaco. Ela precisa de dois ossos ou mais.
 
-### Cabelo, orelhas e roupas
-
-**Novo na 0.19.0.** Abra **Cabelo, orelhas e roupas**, embaixo de **Controles de pose**, e escolha **Adicionar controles**. O número nele é quantas mechas o Hoard encontrou: uma mecha é um cacho de cabelo, uma orelha, um lado de uma saia, uma fita, ou qualquer outra coisa feita de alguns ossos em fila. O Hoard se guia pelos PhysBones do avatar, que os fazem balançar no VRChat.
-
-- **O arco na base de cada uma** a enrola inteira: selecione-o e aperte **R**, **X**, **X**. Cada osso gira uma parte igual.
-- **Os círculos** giram um osso cada, por cima disso. Eles se ligam, então o [Auto IK](#auto-ik) pode puxar uma mecha pela ponta.
-- **Selecione pelo painel,** onde há um botão para cada uma, agrupadas pelo osso em que estão. O que tem um número seleciona todas as daquele osso, para enrolar uma saia ou um cabelo inteiro de uma vez. Segure **Shift** para manter o que já está selecionado.
-- **Mover pela ponta** dá à mecha selecionada uma bola na ponta, e o resto se curva até ela. Aperte de novo para tirar a bola.
-- **Mostrar** as esconde enquanto você faz a pose do resto.
-- **Para uma mecha que o Hoard não encontrou,** ou um avatar que não veio de um prefab, selecione os ossos no modo de pose e escolha **Adicionar controles aos ossos selecionados**.
-- Mechas que já têm animação ficam como estão. **Remover estes controles** tira só estes, e o avatar mantém a pose.
-
-Elas não balançam sozinhas no Blender: os PhysBones ficam no Unity. Um avatar que você importou antes da 0.19.0 não diz o que balança, então importe-o de novo ou selecione os ossos.
-
 ### Keyframes
 
-**Novo na 0.19.0.** Abra **Keyframes e IK/FK**, embaixo de **Controles de pose**:
+Selecione os controles que você moveu e aperte **I**, como com qualquer osso.
 
-![Keyframes e IK/FK: um botão para todos os controles, e IK e FK para cada parte](https://hoard.furryup.link/img/docs/blender-keys-pt-BR.webp)
+Para criar keyframes em todos eles, também de se seguem em IK ou FK e do que acompanham:
 
-1. Cria keyframes em todos os controles neste quadro.
-2. Muda uma parte para IK ou FK em todos os quadros mostrados.
-3. Cria keyframes em cada um desses quadros, ou só nos que já têm um.
+1. Em **Inserção de chaves** (Keying), na Linha do tempo, escolha **Whole Character (Selected Bones Only)** como conjunto de chaves. É do próprio Blender.
+2. Aperte **A** sobre a vista 3D para selecionar todos os controles que aparecem.
+3. Aperte **I**.
 
-- **Criar keyframes em todos os controles** faz isso no quadro em que você está: onde cada um está, como está girado, os controles deslizantes dele e o que ele acompanha. Para que a tecla **I** e a **Inserção de chaves automática** (Auto Keying) façam o mesmo, escolha **Controles de pose do Hoard** como conjunto de chaves na linha do tempo.
-- **De IK para FK, ou o contrário, em muitos quadros.** Aperte **IK** ou **FK** ao lado de um braço, de uma perna, da cabeça, das costas ou de uma cauda, e ele muda em todos os quadros mostrados, com keyframes ali na mesma pose. Por exemplo, quando uma caminhada foi feita em IK e você quer balançar os braços dela em FK.
-- **No começo, só os quadros que já têm um keyframe** ganham um, e assim sobram poucos para mexer. O movimento entre eles pode mudar um pouco. Marque **Em todos os frames** para criar um em cada quadro, e ali o movimento também fica igual.
-- **Menos quadros:** defina um intervalo de pré-visualização na linha do tempo (aperte **P** ali, e arraste). O que vem antes e depois dele fica como estava.
-- Ele faz até 2.000 quadros de uma vez, e **Ctrl+Z** desfaz.
+Ligue a **Inserção de chaves automática** (Auto Keying) do Blender antes de passar de IK para FK em uma animação, ou o contrário. Assim a mudança acontece naquele quadro. Sem ela, a mudança é aos poucos, de um keyframe ao outro, e o braço ou a perna escorrega.
 
 ### A mesma pose do outro lado
 
-**Novo na 0.19.0.** O Blender consegue inverter uma pose, como num espelho: o que a mão esquerda fazia, a direita faz. Selecione todos os controles com **A**, aperte **Ctrl+C** e depois **Ctrl+Shift+V** (**Paste Pose Flipped**, no menu **Pose** do Blender), aqui ou em outro quadro. Funciona em IK e em FK, e também com os dedos, a cabeça, a cauda e os olhos. Só o que está visível recebe a pose, então mude cada parte para IK ou FK antes. Cabelo, orelhas e roupas vão junto quando o nome dos ossos diz o lado, como `Ear_L` e `Ear_R`.
+**Novo na 0.19.0.** O Blender consegue inverter uma pose, como num espelho: o que a mão esquerda fazia, a direita faz. Selecione todos os controles com **A**, aperte **Ctrl+C** e depois **Ctrl+Shift+V** (**Paste Pose Flipped**, no menu **Pose** do Blender), aqui ou em outro quadro. Funciona em IK e em FK, e também com os dedos, a cabeça, a cauda e os olhos. Só o que está visível recebe a pose, então mude cada parte para IK ou FK antes.
 
 Se foi uma versão mais antiga do Hoard que deu os controles ao avatar, remova-os com **Remover controles** e adicione de novo antes.
 
@@ -683,7 +689,7 @@ Se foi uma versão mais antiga do Hoard que deu os controles ao avatar, remova-o
 **Novo na 0.15.0.** O Blender tem um IK próprio, que não precisa de controles: com **Auto IK** (Cinemática inversa automática) ligado, puxe um osso, e os anteriores se curvam. Ele só passa por ossos que se ligam, o que os do próprio avatar raramente fazem. Os que você gira em **FK** se ligam, então funciona em todos eles.
 
 1. Escolha **FK** para o membro ou a cauda, ou para **Cabeça**. As costas funcionam dos dois jeitos.
-2. Marque **Auto IK**, embaixo em **Controles de pose**. É o botão do próprio Blender, que também fica em **Ferramentas** (Tool), na barra lateral.
+2. Aperte **Cinemática inversa automática** (Auto IK), embaixo em **Controles de pose**. É o botão do próprio Blender, que também fica em **Ferramentas** (Tool), na barra lateral.
 3. Selecione um daqueles círculos e aperte **G**. Um braço ou uma perna se curva do ombro ou do quadril até o osso que você puxa, e a cabeça, o pescoço e as costas se curvam do quadril para cima. O que está mais perto do osso que você puxa se curva mais (0.16.0). **Page Up** e **Page Down** dizem quantos ossos vão junto.
 
 - **Um dedo** se curva até onde você puxa a ponta dele, com o braço em IK ou em FK (0.17.0).
@@ -696,7 +702,8 @@ Se foi uma versão mais antiga do Hoard que deu os controles ao avatar, remova-o
 - **Remover controles** tira tudo isso. O avatar mantém a pose em que está.
 - **Os controles de uma versão anterior** continuam como estão. **Adicionar os controles que faltam** adiciona o que é novo desde então: os do corpo e da cauda (0.12.0), o anel no peito (0.13.0), os da cabeça, do quadril e os ossos em FK dos membros (0.15.0), o círculo no chão e o que vai junto (0.16.0), os dos dedos, dos pés e dos ombros (0.17.0), o anel no peito que gira e o que cada controle acompanha (0.18.0), e a bola dos olhos, o arco de uma cauda e em volta de que o quadrado do quadril gira (0.19.0). Ele mantém a pose, e o que tem animação continua como está: nada vai junto com um anel animado até você mexer nos controles deslizantes dele, e, em um corpo animado, nenhum ombro acompanha a mão antes disso. O mesmo botão devolve os controles de um braço, de uma perna ou do corpo quando você apagou alguns deles.
 - Funciona em qualquer armação cujo corpo, braços ou pernas o Hoard reconhece, não só na de um prefab: pelas configurações do próprio Unity para o avatar, ou pelos nomes dos ossos (**UpperArm_L**, **Left elbow**, **thigh.L** e parecidos). Um membro que ele não reconhece não tem controles.
-- Ossos de torção não têm nenhum: gire os ossos deles.
+- Ossos de torção não têm nenhum: mostre-os com [Outros ossos](#o-que-aparece-enquanto-você-faz-uma-pose) e gire-os.
+- **Na 0.19.0, cabelo, orelhas e roupas podiam ter controles.** Um avatar que os tem continua se movendo por eles, e **Remover controles** os tira com os outros. Agora, para fazer uma pose com o cabelo ou uma saia, mostre os ossos deles com **Outros ossos** e gire-os.
 
 ## Partículas
 
@@ -1089,7 +1096,8 @@ O download dele pode não dizer quais texturas ele usa, ou elas não estão nele
 ### Falta algo em um avatar
 
 - Pode estar escondido, como no jogo: olhe em [Opções](#opções), ou procure o olho dele no Esquematizador (Outliner).
-- Uma parte de uma malha pode ficar de fora pelo modificador Mask (Máscara) **Hidden in Unity**. Desligue o modificador.
+- Uma parte de uma malha pode ficar de fora pelo modificador Mask (Máscara) **Hidden in Unity**. Aperte **Modificadores de máscara** em [Opções](#trabalhar-nas-malhas), ou remova o modificador.
+- Os ossos dele podem estar escondidos, como ficam depois que ele ganha controles de pose. Aperte [Outros ossos](#o-que-aparece-enquanto-você-faz-uma-pose).
 - Desmarque **Esconder o que o Unity esconde** nas [configurações de importação](#configurações-de-importação) para trazê-lo com tudo à mostra.
 - PhysBones, contacts, luzes, sons e animações não vêm.
 
@@ -1128,7 +1136,7 @@ Efeitos de shader (contornos, brilhos, dissoluções) e PhysBones ficam no Unity
 
 ### Posso fazer poses com um avatar, ou animá-lo?
 
-Sim. Os ossos dele são do Blender como os de qualquer outro, e os [Controles de pose](#controles-de-pose) deixam você movê-lo pelas mãos e pelos pés, enrolar o cabelo e a cauda dele, e criar keyframes em tudo. As animações dele ficam no Unity.
+Sim. Os ossos dele são do Blender como os de qualquer outro, e os [Controles de pose](#controles-de-pose) deixam você movê-lo pelas mãos e pelos pés, enrolar a cauda dele, e criar keyframes em tudo. As animações dele ficam no Unity.
 
 ### Posso importar o menu inteiro de um avatar do VRChat?
 

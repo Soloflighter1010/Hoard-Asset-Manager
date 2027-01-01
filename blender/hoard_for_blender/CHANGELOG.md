@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.0
+
+- **The Hoard tab is in sections now:** **Library**, **Pose Controls**, **Toggles**, **Materials and Effects**, **Send to Unity** and **In This File**.
+  Each one folds away, and you can drag them into another order. **Pose Controls** is above **Toggles**.
+- **Only the pose controls show while you pose.** An avatar's other bones, such as its hair, its clothes and its twist bones, are hidden once it
+  has controls. **Other Bones** shows them again, and so does taking the controls away. For an avatar that has its controls already, press
+  **Other Bones** once to hide them.
+- **Work on a mesh without its Mask modifiers.** When you remove one, a toggle doesn't add it back any more. **Mask Modifiers**, in **Toggles**,
+  removes them all at once, and brings them back when you're done. An avatar's toggles go on working without them.
+- **Taken out, as they made the tab hard to use:** **Pick a Control**, **Hair, Ears and Clothes**, and **Keyframes and IK/FK** with its keying set.
+  A file where hair has controls still opens and moves as before, and **Remove Controls** takes those away too. To keyframe all of them at once,
+  select them with **A** and use Blender's own keying set, **Whole Character (Selected Bones Only)**.
+
 ## 0.19.0
 
 - **Controls for hair, ears, skirts and whatever else swings.** Hoard finds them by the avatar's PhysBones. One control curls a whole strand, and
