@@ -27,6 +27,8 @@
 - Dropping a folder on Hoard's window opens the same window, with that folder in it.
 - **Searches don't mind accents.** "cafe" finds "Café", and "configuracoes" finds "Configurações", in your products,
   projects and settings.
+- **The privacy policy says what the website keeps in your browser**: a few of your choices there, such as a theme you made
+  or sending its new mascot away. The pages don't send them anywhere.
 
 ## 6.0.0-beta.15
 

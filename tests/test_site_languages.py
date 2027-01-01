@@ -200,7 +200,9 @@ class InABrowser(IsolatedTestCase):
         cls.base = f"http://127.0.0.1:{cls.srv.server_port}/"
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch()
-        cls.page_words = {_flat(v) for v in json.loads((SITE / "i18n" / f"{LANG}.json").read_text("utf-8")).values()}
+        # (a sentence whole, and each of its pieces: a headline's, between its boxes)
+        cls.page_words = {_flat(piece) for v in json.loads((SITE / "i18n" / f"{LANG}.json").read_text("utf-8")).values()
+                          for piece in (v, *re.split(r"</?\d+/?>", v))}
 
     @classmethod
     def tearDownClass(cls):
@@ -248,6 +250,43 @@ class InABrowser(IsolatedTestCase):
         with self.page.expect_navigation():
             self.page.locator(".foot .lang-link").click()
         self.assertEqual((self.page.url, self.page.get_attribute("html", "lang")), (self.base, "en"))
+
+    def test_the_list_of_languages(self):
+        """The bar's button opens the list of them, each by its own name, and the page opens in another at the same place. It
+        closes when you go elsewhere, or with Escape."""
+        self.page.goto(self.base + "trust.html#source")
+        button, listed = self.page.locator(".langs summary"), self.page.locator(".langs-list")
+        self.assertEqual(button.get_attribute("aria-label"), "Language")
+        self.assertFalse(listed.is_visible())
+        button.click()
+        self.assertEqual(listed.locator("> *").all_text_contents(), ["English", "Português (Brasil)"])
+        self.assertEqual(listed.locator("[aria-current]").text_content(), "English")
+        self.page.keyboard.press("Escape")
+        self.assertFalse(listed.is_visible())
+        self.assertTrue(button.evaluate("e => e === document.activeElement"))
+        button.click()
+        self.page.mouse.click(20, 700)
+        self.assertFalse(listed.is_visible())
+        button.click()
+        listed.locator("a").click()
+        self.page.wait_for_url(f"**/{FOLDER}trust.html#source")
+        self.assertEqual(self.page.locator(".langs summary").get_attribute("aria-label"), "Idioma")
+        self.page.locator(".langs summary").click()
+        self.page.locator(".langs-list a").click()
+        self.page.wait_for_url(re.compile(r":\d+/trust\.html#source$"))
+        self.assertEqual(self.errors, [])
+
+    def test_the_bar_on_a_phone(self):
+        """The logo and the buttons share a row, in both languages, and the list of languages is whole."""
+        for width, folder in ((390, ""), (390, FOLDER), (360, ""), (360, FOLDER)):
+            with self.subTest(f"{width} {folder}"):
+                self.page.set_viewport_size({"width": width, "height": 800})
+                self.page.goto(self.base + folder + "trust.html")
+                tops = self.page.evaluate("[...document.querySelectorAll('.brand, .bar-tools > *')].map(e => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })")
+                self.assertLessEqual(max(tops) - min(tops), 2, tops)
+                self.page.locator(".langs summary").click()
+                box = self.page.locator(".langs-list").bounding_box()
+                self.assertTrue(box["x"] >= 0 and box["x"] + box["width"] <= width, box)
 
     def test_someone_reading_portuguese_is_offered_it(self):
         """The English page offers the Portuguese one to a browser in Portuguese, with what's after the # (a set's link), until

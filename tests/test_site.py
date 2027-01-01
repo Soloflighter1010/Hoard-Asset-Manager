@@ -559,7 +559,12 @@ class TheOtherPages(IsolatedTestCase):
                 there = "docs/pt-br/" + ("" if re.search(r"/(index|Development|Releasing)\.html$", name) else name.rsplit("/", 1)[-1])
                 compare = name.rsplit("/", 1)[-1] == "Hoard-and-Other-Tools.html"   # (issue #293: a tab of its own)
                 tab = site_chrome.COMPARE if compare else "docs/"
-                self.assertEqual(bar, site_chrome.header(tab, up=up, there=there), name)
+                page_in = {code: path for code, path in re.findall(r'hreflang="(en|ja|ko|pt-BR)" href="https://hoard\.furryup\.link/([^"]*)"', page)}
+                here = re.search(r'<html lang="([^"]+)"', page).group(1)
+                langs = {code: page_in.get(code, f"docs/{folder}").removesuffix("index.html")
+                         for code, folder in (("en", ""), ("ja", "ja/"), ("ko", "ko/"), ("pt-BR", "pt-br/"))}
+                self.assertEqual(langs["pt-BR"], there, name)
+                self.assertEqual(bar, site_chrome.header(tab, up=up, langs=langs, here=here), name)
                 self.assertEqual(foot, site_chrome.footer(up=up, there=there), name)
                 self.assertIn(f'<a href="{up}{tab}" aria-current="page">{"Compare" if compare else "Docs"}</a>', bar)
             else:
