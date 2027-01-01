@@ -1,12 +1,10 @@
-# Sets
-
 A set groups products you use together: an avatar, its outfits and hair, and the shaders and tools they need.
-From 4.2, a set can hold anything in your library, downloaded or not, and products you don't own yet: a set
+A set can hold anything in your library, downloaded or not, and products you don't own yet: a set
 someone shared with you lists what it needs, and where to buy each.
 
 ## The Sets tab
 
-**Sets and Wishlists** (called **Sets** before 5.1) is a tab beside the stores, in the [Library](Library) and in
+**Sets and Wishlists** is a tab beside the stores, in the [Library](Library) and in
 [Downloads](Downloads), with a colour and a heart of its own (and **Sets and Wishlists** in the bar at the top of every
 page opens it in the Library). Each set is a big square tile: the picture you chose for it (see
 [Its picture](#its-picture)), or four of its products' pictures, with how many products it has and how many are
@@ -21,7 +19,7 @@ downloaded, yours to download, or still to buy.
 5. **Read my wishlists...** brings in your wishlists from the stores.
 
 Sets are chosen as products are (**Select**, or Ctrl- or Shift-click). Right-click a set, or use the selection bar,
-for **Open**, **Share...**, **Download the N not downloaded**, **New project with this set...** (5.2.0: Projects'
+for **Open**, **Share...**, **Download the N not downloaded**, **New project with this set...** (Projects'
 **New project**, with what's downloaded of the set already in it), **Choose a picture...**, **Rename** and **Delete**;
 with several chosen, **Download** and **Delete** work on them all.
 
@@ -39,8 +37,7 @@ Open a set and it's a folder of its products. **Sets** above its name goes back 
   are all of its products here, whichever view (Library, Archive...) they're in.
 - **The rest** come after them, each with its picture and where it is. In the Library: **Not yours yet**, with
   **Buy on** its store (opens the product's page in your browser), and **Your own packages (Local)**. In Downloads,
-  also **In your library, not downloaded**, which opens it in the Library. **Remove** takes one out of the set (or off the wishlist), once you've said so
-  (5.2.0). **Total** under **Not yours yet** says what they cost in all, and how many have no price (5.2.0).
+  also **In your library, not downloaded**, which opens it in the Library. **Remove** takes one out of the set (or off the wishlist), once you've said so. **Total** under **Not yours yet** says what they cost in all, and how many have no price.
   A set added from someone's link has no prices in it (a link never carries them), so Hoard reads them from each
   product's public page in the background when you open it, at most 30 products and once a day.
 
@@ -49,60 +46,115 @@ at once, as **Download** does in the Library), **New project with this set...**,
 leaves its products as they are), and under **Note and photos** (folded away while there's nothing in them) a **Note** (what it's for, or
 how to put it together) and **Photos** (below). Once they're saved, they show as they're shared, with **Edit** to
 change them: it opens the note's box and the photos' **×**, and nothing is sent until **Save** (**Cancel** leaves
-them as they were) (5.2.0 beta 2).
+them as they were).
 
-From 5.2.0 beta 4 an open set or wishlist reads like a product's details: its picture large beside its name, what's in
+An open set or wishlist reads like a product's details: its picture large beside its name, what's in
 it and where it's from, **Share...** on its own, and the rest of what's done with it in a quieter row under it. Its
 **Note and photos** are a card of their own, and a wishlist's **Find more to add** and price range are together in
 another, just above its products.
+
+### Finding sets and wishlists
+
+Use **Find a set or wishlist** to filter tiles by name. The matching count updates
+as you type. Clear the search to show all entries again. **Sort sets and wishlists**
+can show names alphabetically or restore the saved order; it does not change the
+contents of any set.
+
+### In Hoard for Unity
+
+Hoard for Unity's **Sets** pill lists your sets, and **Import set** imports the downloaded products in one go
+(see [Hoard for Unity](Hoard-for-Unity)). Products a set has that aren't downloaded aren't in Unity yet:
+**Download the N not downloaded** in the Sets tab brings them in, and buying the ones that aren't yours.
 
 ## Making a set
 
 - **New set**, in the Sets tab, then add products to it.
 - **Add products...**, in an open set (6.0): everything you own that isn't in it yet, with a box to find it by name or
   creator. Tick what you want, then **Add**.
-- **Drag and drop** (5.2.0 beta 4): drop a product on another to make a set of them, named as it's made (the
+- **Drag and drop**: drop a product on another to make a set of them, named as it's made (the
   products chosen with it go too), or on **Sets and Wishlists** (the tab above the tiles, or in the bar) to add it
   to a set you choose. What a drop will do shows on what's under the pointer as you drag, and a small copy of the
-  product (with how many more go with it) follows the pointer (5.2.0 beta 13); Escape cancels.
+  product (with how many more go with it) follows the pointer; Escape cancels.
 - Choose products in the **Library** or in **Downloads** (tick their boxes, Ctrl- or Shift-click, or **Select**
   on a touch screen), then **Sets** in the selection bar (or right-click): **New set from these...**, or **Add to
-  another set...** (5.2.0): every set's tile to choose from, with a box to find one by its name, then a question
-  before anything's added (5.2.0 beta 2). Under **Add to a recent set** are the five you added to last (or the
+  another set...**: every set's tile to choose from, with a box to find one by its name, then a question
+  before anything's added. Under **Add to a recent set** are the five you added to last (or the
   newest), to add to in one go. In a set, **Take out of** it comes first; these three stand out from the sets under
   them (6.0). In the Library that works whether they're downloaded or not.
 - A product's details, in the Library or in Downloads, list its sets: **Add** puts it in another, **×** takes it
   out, and a set's name opens it in the Sets tab. Opened from inside a set, they have **Take out of** that set among
   their first buttons too (6.0).
 - **Make a set** in **Projects** makes one of the products a Unity project uses.
-- **Add products by link...**, in an open wishlist (from 5.1; from 5.2.0 on wishlists only, as a set is made from
-  what's in your library): paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, up to
-  400 (6.0). A card says how far it's got, with **Stop**. Hoard reads each one's page as anyone sees it (no sign-in is
-  sent), from the store's own site, one store's pages at that store's pace (a second apart, or your request delay if
-  it's longer), for its name, creator, price and picture, and adds it, owned or not. A link that isn't a product's
-  page, or whose page can't be read, is left out, and Hoard says why. Payhip's pages are behind Cloudflare, which
-  often refuses that plain request, and so are Gumroad's once Cloudflare checks them (6.0): those are read together
-  at the end, in Hoard's own browser for that store, as a task (5.2.0), and added when it's done. If Cloudflare shows
-  a check in its window, complete it there.
-- **A Jinxxy link** (6.0) is kept as its link: Hoard doesn't read Jinxxy's pages (5.2.1), so it's named from its
-  address, with no price or picture, and nothing is sent to Jinxxy. Open it, then choose **Fill in...** on it to type
-  its name, creator and price as its page shows them, and **Add its picture...** for a picture from your disk.
-- **18+**, on a product in a wishlist that you don't own (6.0): marks it for adults, or not, as **Mark as 18+** does
-  in the library.
-- **Find more to add**, on an open wishlist (5.2.0): type what you're after, choose where (**Every store, on Nexyy**,
-  a search across the stores, or **Booth**, **Gumroad**, **Jinxxy** or **itch.io**), then **Search** (or Enter): the
-  search opens in your browser. Copy the link of a product you want there and add it with **Add products by
-  link...** (a link from Nexyy works too); **How to add what you find**, under it, says so. Hoard doesn't read these
-  searches itself.
 
 A set remembers what each product is when it's added (its name, creator, store page and picture), so it can be
 shown and shared whether or not the product is in your library now. Products are known by the same key tags use
 (their store and name, without versions or labels), so a product stays in its set when it's updated or moved to
 another library folder.
 
+### Placeholder assets
+
+Use **Add placeholder...** for an asset you plan to make, find or add locally.
+Give it a short description. Once the real asset exists, add it to the set, choose
+it in the placeholder's **Replace with a product in this set** list, and select
+**Replace placeholder**. The real product takes the placeholder's position without
+a duplicate entry. Remove works for placeholders too.
+
+Placeholders are included in JSON exports. Like other Local entries, they stay
+out of shared-set links and are not downloadable products.
+
+### Set dependencies
+
+Use **Edit** in a set's note and photos section to list **Set dependencies**, one
+requirement per line (up to 30, each up to 120 characters). These requirements
+apply to the whole set, such as a shader, tool or SDK. They are displayed together
+in the set details and included in shared sets and JSON exports. They are
+informational; listing a dependency does not install it in a project.
+
+## Its picture
+
+**Choose a picture...** in a set takes a picture from your computer for its tile: a PNG, JPEG, WebP or GIF, made at
+most 640 pixels across. Hoard keeps it in `set-pictures` in its app-data folder; it isn't shared with the set (a
+link holds no pictures) or kept in backups. **Take the picture off** goes back to its products' pictures. Your own
+packages can have a picture of your choosing too: see [Your own packages](Your-Own-Packages#its-picture).
+
+## Photos
+
+A set can have up to 8 of your own photos of it (an avatar wearing the outfit, say), shown in the viewer with the
+set. Hoard doesn't host pictures: put them on a photo site, then **Add a photo link...** with the link to the
+picture, or to its page there, as the site's Share or Copy link gives it (`https://imgur.com/fOJAk3L`, a Bluesky
+post, a Gyazo or ImgBB page): Hoard reads that page once for the picture it shows, and keeps the picture's own link.
+Pictures from these sites are accepted: Imgur (`i.imgur.com`), Gyazo (`i.gyazo.com`), X (`pbs.twimg.com`),
+Bluesky (`cdn.bsky.app`), Reddit (`i.redd.it`), Postimages (`i.postimg.cc`), ImgBB (`i.ibb.co`), Discord
+(`cdn.discordapp.com`, `media.discordapp.net`), and the stores' own image hosts. The viewer shows pictures only
+from those sites. Where a page's picture can't be found (an album, or a post with several), open the picture
+itself and copy its own link (right-click it, **Copy image address**). Discord's links stop working after a while,
+so for a set you'll share for long, use another site.
+
+### What's in a photo, marked
+
+Once a set's note and photos are saved, its page shows each photo as a small preview (**Show larger**
+shows it across the page, **Show smaller** puts it back), with a numbered mark where each product marked on it is, and the same numbers listed beside it with each product's picture, name and store. Point at a mark
+(or move to it with the keyboard) to see its product; choose it to open the product's details, or its store page
+when it isn't on the page. The viewer shows them the same way to whoever opens the set. A set you added from
+someone else's link shows its photos once you choose **Show the photos**: they're on sites that person chose, and
+Hoard asks those sites for them only when you say so. While your hidden products are locked, saving what's marked
+on a photo keeps their marks as they were.
+
+**Mark products on it...** (or **Change what's marked...**) opens the photo with the set's products beside it.
+Choose a product's **Place**, then click where it is on the photo; **Move** puts it somewhere else, and **Take off**
+takes it off. By keyboard, **Place** puts the mark in the middle of the photo, the arrow keys move it (with Shift,
+in bigger steps) and Delete takes it off. Nothing's kept until **Save**.
+
+- A photo can have up to 30 products marked on it, each once.
+- Each mark is kept as a share of the photo's width and height, so the marks line up at whatever size the photo is
+  shown. A product taken out of the set, or a photo taken off, takes its marks with it.
+- Hoard shows the photo by fetching it from its photo site once, and keeping it, as it does for product pictures.
+- The marks are shared with the set, locked inside its short link with the rest. Your own products (**Local**)
+  can be marked, but aren't shared, so their marks aren't either.
+
 ## Mix and match
 
-**Mix and match...**, at the top of the Sets tab, picks an outfit at random from what you own (5.0): an avatar, then
+**Mix and match...**, at the top of the Sets tab, picks an outfit at random from what you own: an avatar, then
 one piece of **Clothing**, one **Hair** and one **Accessory** to go with it, for something new from what you have. It
 goes by each product's [type](Tags#product-types): Hoard guesses most, and you can set one in a product's details.
 Until you have an avatar and something to go with it, it says how to set them up.
@@ -129,12 +181,12 @@ Until you have an avatar and something to go with it, it says how to set them up
 
 **Share...** shares a set as a short link to the set viewer on Hoard's website, such as
 `https://hoard.furryup.link/set.html#S1.Xq3vT9bKa2.Rk2Lw0pY7cHq-4nZsV1aEg`, about 70 characters, that works for 14
-days: **Make a short link**, then **Copy the short link** or **Open it**. From 5.0 a short link is the only way to
+days: **Make a short link**, then **Copy the short link** or **Open it**. A short link is the only way to
 share a set: the long link earlier versions made held the whole set, and was too long to pass around. Anyone who
 opens the link sees the set's name, your note and photos, and each product with its picture and a link to its store
 page. Pasting the link into **Add a shared set...** in their Sets tab adds the set to their Hoard: what they own
 already shows as theirs, and what they don't says where to buy it. Sets added from a link show apart from your own,
-under **Sets you added from a link** (5.2.0 beta 2; ones added before then stay with yours).
+under **Sets you added from a link** (ones added before then stay with yours).
 
 ![A shared set, open in the set viewer on Hoard's website](https://hoard.furryup.link/img/docs/site-set-en.webp)
 
@@ -171,12 +223,12 @@ out, with your time zone.
 - **What's never in one:** your own products (**Local**) and hidden products, whether the hidden library is
   locked or not. Sharing says how many were left out.
 - **Pictures:** each product's picture loads from its store's own image host (Booth's, Gumroad's and so on), so
-  Hoard hosts nothing; one without a picture shows its initials, as in Hoard. From 5.2.1 a Jinxxy product's picture
+  Hoard hosts nothing; one without a picture shows its initials, as in Hoard. A Jinxxy product's picture
   isn't shared or shown, since Hoard no longer reaches Jinxxy: it shows its initials. Store pages are only links to
   the stores' own websites.
 - **A long link from before 5.0** (`set.html#H1.…`, with the set itself after the `#`) still opens in the viewer,
   and in **Add a shared set...**, as does its code.
-- **An Adult set** (5.2): a set with a product for adults in it (as its store, its tags or you say: see
+- **An Adult set**: a set with a product for adults in it (as its store, its tags or you say: see
   [Library](Library#products-for-adults)) is marked 18+, on its tile and its page, until the last of them is taken
   out; it can't be taken off by hand before then. Its viewer is asked whether they're 18 or older before anything
   is shown. Under 18, they see the set without its products for adults and without your photos. The answer is kept
@@ -196,7 +248,7 @@ out, with your time zone.
   it before it runs out to share the set for longer: Hoard doesn't do it by itself. The dialog says when the set
   has changed since. **Delete the short link** deletes it from the server at once, and deleting the set deletes
   its short link too. Whoever opens a deleted or run-out link is told it's gone.
-- **How long it still works** (5.2): a set with a short link says on its tile how many days are left (in gold for
+- **How long it still works**: a set with a short link says on its tile how many days are left (in gold for
   the last two), and on its page until when. Once it has run out, it says so and when, until **Share...** makes a
   new one.
 - **Opening one:** the viewer fetches the locked set from the share server by the link's id, and unlocks it in
@@ -213,7 +265,7 @@ out, with your time zone.
 ### Making a set on the website
 
 You can make a set without Hoard on Hoard's website, at
-[hoard.furryup.link/set.html#new](https://hoard.furryup.link/set.html#new) (5.2.0). Give it a name and a note if
+[hoard.furryup.link/set.html#new](https://hoard.furryup.link/set.html#new). Give it a name and a note if
 you like, paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, and choose **Add them**.
 (The website only names a product from its link: it never reads a store's page.)
 
@@ -240,7 +292,7 @@ you like, paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, on
 
 ### Hoard links
 
-From 5.2.0 beta 11, a `hoard://` link opens Hoard (or brings it to the front, if it's open) at what the link asks
+A `hoard://` link opens Hoard (or brings it to the front, if it's open) at what the link asks
 for. The set viewer's and the set maker's **Open in Hoard** button is one.
 
 | Link | What it opens |
@@ -268,77 +320,29 @@ for. The set viewer's and the set maker's **Open in Hoard** button is one.
   [its page](https://hoard.furryup.link/send-to-hoard.html), where you drag it to your bookmarks bar, or under a
   wishlist's **Find more to add**, where **copy it** copies it. It sends only the page's address.
 
-## Its picture
-
-**Choose a picture...** in a set takes a picture from your computer for its tile: a PNG, JPEG, WebP or GIF, made at
-most 640 pixels across. Hoard keeps it in `set-pictures` in its app-data folder; it isn't shared with the set (a
-link holds no pictures) or kept in backups. **Take the picture off** goes back to its products' pictures. Your own
-packages can have a picture of your choosing too: see [Your own packages](Your-Own-Packages#its-picture).
-
-## Photos
-
-A set can have up to 8 of your own photos of it (an avatar wearing the outfit, say), shown in the viewer with the
-set. Hoard doesn't host pictures: put them on a photo site, then **Add a photo link...** with the link to the
-picture, or to its page there, as the site's Share or Copy link gives it (`https://imgur.com/fOJAk3L`, a Bluesky
-post, a Gyazo or ImgBB page): Hoard reads that page once for the picture it shows, and keeps the picture's own link.
-Pictures from these sites are accepted: Imgur (`i.imgur.com`), Gyazo (`i.gyazo.com`), X (`pbs.twimg.com`),
-Bluesky (`cdn.bsky.app`), Reddit (`i.redd.it`), Postimages (`i.postimg.cc`), ImgBB (`i.ibb.co`), Discord
-(`cdn.discordapp.com`, `media.discordapp.net`), and the stores' own image hosts. The viewer shows pictures only
-from those sites. Where a page's picture can't be found (an album, or a post with several), open the picture
-itself and copy its own link (right-click it, **Copy image address**). Discord's links stop working after a while,
-so for a set you'll share for long, use another site.
-
-### What's in a photo, marked
-
-Once a set's note and photos are saved (5.2), its page shows each photo as a small preview (5.2.0 beta 11: **Show larger**
-shows it across the page, **Show smaller** puts it back), with a numbered mark where each product marked on it is, and the same numbers listed beside it with each product's picture, name and store. Point at a mark
-(or move to it with the keyboard) to see its product; choose it to open the product's details, or its store page
-when it isn't on the page. The viewer shows them the same way to whoever opens the set. A set you added from
-someone else's link shows its photos once you choose **Show the photos**: they're on sites that person chose, and
-Hoard asks those sites for them only when you say so. While your hidden products are locked, saving what's marked
-on a photo keeps their marks as they were.
-
-**Mark products on it...** (or **Change what's marked...**) opens the photo with the set's products beside it.
-Choose a product's **Place**, then click where it is on the photo; **Move** puts it somewhere else, and **Take off**
-takes it off. By keyboard, **Place** puts the mark in the middle of the photo, the arrow keys move it (with Shift,
-in bigger steps) and Delete takes it off. Nothing's kept until **Save**.
-
-- A photo can have up to 30 products marked on it, each once.
-- Each mark is kept as a share of the photo's width and height, so the marks line up at whatever size the photo is
-  shown. A product taken out of the set, or a photo taken off, takes its marks with it.
-- Hoard shows the photo by fetching it from its photo site once, and keeping it, as it does for product pictures.
-- The marks are shared with the set, locked inside its short link with the rest. Your own products (**Local**)
-  can be marked, but aren't shared, so their marks aren't either.
-
-## In Hoard for Unity
-
-Hoard for Unity's **Sets** pill lists your sets, and **Import set** imports the downloaded products in one go
-(see [Hoard for Unity](Hoard-for-Unity)). Products a set has that aren't downloaded aren't in Unity yet:
-**Download the N not downloaded** in the Sets tab brings them in, and buying the ones that aren't yours.
-
 ## Wishlists
 
-From 4.4, the Sets tab has your **Wishlists** too, below your sets: what you'd like from each store, with what each
+The Sets tab has your **Wishlists** too, below your sets: what you'd like from each store, with what each
 product costs. A wishlist is a set (you can share it, give it a picture, a note and photos), and the products
 already in your library show as yours.
 
 - **Read my wishlists...** reads them from the stores you choose (only those you're signed in to are offered; sign
   in to the others in **Stores** first), each in its own signed-in window, as a refresh reads your library: Booth's loved items (all of them as one wishlist, and each list of them you made as one more),
-  each of your Gumroad wishlists, and the wishlists in each Payhip shop you've added. (From 5.2.1 Hoard no longer
+  each of your Gumroad wishlists, and the wishlists in each Payhip shop you've added. (Hoard no longer
   reads Jinxxy's: the ones it read before stay, as they were.) It runs as a task, in **Tasks**. A Payhip shop that shows its sign-in page instead of your
-  wishlist is said, and its wishlist is kept as it was (5.2.0): sign in to Payhip on its row in **Stores**, or save
+  wishlist is said, and its wishlist is kept as it was: sign in to Payhip on its row in **Stores**, or save
   that shop's wishlist page from your own browser and import it (below).
 - **Import saved wishlist pages...** reads wishlist pages you saved from your own browser instead (press Ctrl+S and
   save as "Webpage, Single File"), on your computer, with nothing sent anywhere. A long wishlist saved a page at a
   time comes together as one. Save each Gumroad wishlist's own page, not the page listing them. (A saved Jinxxy
-  page isn't read from 5.2.1.)
+  page isn't read.)
 - Each time a wishlist is read again, it holds what the store's list does now, and a product whose price changed
   shows the new price with the old one struck through; one that's cheaper than before is marked (an arrow down,
   in gold), and one that costs more has an arrow up, and **Tasks** lists the cheaper ones. A product a read finds
   cheaper is a **New deal** for a week, and the new deals come first among what isn't yours yet (the latest found
   first; the rest in the page's sort), in a wishlist and in a set whose prices Hoard reads. The same sale read again
   isn't a new deal again, and neither is a price in another currency. A name, note or picture you gave a wishlist stays.
-- **Target** (5.4), on a product's tile in a wishlist: a target price for it, in its price's own currency. The button
+- **Target**, on a product's tile in a wishlist: a target price for it, in its price's own currency. The button
   shows it, in gold once the product costs that or less. When a read finds it at that price or less, after it cost
   more, that's news, whichever price drops you chose to hear about ([Settings](Settings), **When the news comes**).
   Leave it empty to take it off. A target price stays in Hoard: a set you share never carries it.
@@ -350,23 +354,47 @@ already in your library show as yours.
   A product whose files you have already, but which your Booth library doesn't list, has **Add on Booth**, which does
   the same. When it's done, Hoard says whether your Booth library lists them. Products for adults are included only
   while they're shown.
-- **Read it again** and **Quick refresh** (5.2), on a wishlist read from a store, read that store's lists again:
+- **Read it again** and **Quick refresh**, on a wishlist read from a store, read that store's lists again:
   **Read it again** all of them, and **Quick refresh** only the start of this one (its first 2 pages, or its first
   50 products, whichever is fewer), keeping what it doesn't reach, and leaving the store's other lists as they are.
   A list that isn't on the store any more says so.
 - A product a Jinxxy list sends you to on a site that isn't one of the stores (the creator's own, say) shows **Buy
-  on** that site, and opens its page there (from 5.1.2). It stays in Hoard: a shared set leaves that link out, as its
+  on** that site, and opens its page there. It stays in Hoard: a shared set leaves that link out, as its
   page opens only the stores' own.
 - **New wishlist** makes one of your own, which you add products to as you would to a set, or with **Add products by
   link...**.
 
-An open wishlist (from 5.1) shows its products in two groups: **Not yours yet**, with what each costs and their
-**Total** (5.2.0: one for each currency, or one estimate with **Convert prices to**; **Total of those shown** while a
-search, filter or price range narrows them), and **Yours already**. Click a group's heading to fold it away; it stays folded next time. From 5.1.1 they're in the order
+### Adding to a wishlist
+
+- **Add products by link...**, in an open wishlist (on wishlists only, as a set is made from
+  what's in your library): paste products' links on Booth, Gumroad, Jinxxy, Payhip or itch.io, one a line, up to
+  400 (6.0). A card says how far it's got, with **Stop**. Hoard reads each one's page as anyone sees it (no sign-in is
+  sent), from the store's own site, one store's pages at that store's pace (a second apart, or your request delay if
+  it's longer), for its name, creator, price and picture, and adds it, owned or not. A link that isn't a product's
+  page, or whose page can't be read, is left out, and Hoard says why. Payhip's pages are behind Cloudflare, which
+  often refuses that plain request, and so are Gumroad's once Cloudflare checks them (6.0): those are read together
+  at the end, in Hoard's own browser for that store, as a task, and added when it's done. If Cloudflare shows
+  a check in its window, complete it there.
+- **A Jinxxy link** (6.0) is kept as its link: Hoard doesn't read Jinxxy's pages, so it's named from its
+  address, with no price or picture, and nothing is sent to Jinxxy. Open it, then choose **Fill in...** on it to type
+  its name, creator and price as its page shows them, and **Add its picture...** for a picture from your disk.
+- **18+**, on a product in a wishlist that you don't own (6.0): marks it for adults, or not, as **Mark as 18+** does
+  in the library.
+- **Find more to add**, on an open wishlist: type what you're after, choose where (**Every store, on Nexyy**,
+  a search across the stores, or **Booth**, **Gumroad**, **Jinxxy** or **itch.io**), then **Search** (or Enter): the
+  search opens in your browser. Copy the link of a product you want there and add it with **Add products by
+  link...** (a link from Nexyy works too); **How to add what you find**, under it, says so. Hoard doesn't read these
+  searches itself.
+
+### Looking through one
+
+An open wishlist shows its products in two groups: **Not yours yet**, with what each costs and their
+**Total** (one for each currency, or one estimate with **Convert prices to**; **Total of those shown** while a
+search, filter or price range narrows them), and **Yours already**. Click a group's heading to fold it away; it stays folded next time. They're in the order
 **Sort** says: **Name**, **Creator** (those with none last) or **Store**; **Recently added** keeps the wishlist's own
 order, as the store lists it.
 
-The filters on the left are the wishlist's own (from 5.1.1; before, its tags were above it):
+The filters on the left are the wishlist's own (before, its tags were above it):
 
 - **Suggested**: words several of its products' names share, with how many have each. Click some to show only the
   products whose names have them all.
@@ -383,6 +411,17 @@ The search box at the top narrows it down too.
 
 Hoard for Unity's **Sets** pill doesn't list wishlists: they're what you want, not what you use together.
 
+### Wishlist currency estimates
+
+Choose **Convert prices to** in a wishlist to show estimated prices beside the
+original amounts. Choosing a currency requests public reference rates from
+[Frankfurter](https://frankfurter.dev/v1/); no product names, prices or account
+information are sent. Rates are cached for an hour during the app session. The
+rate date is shown; if a later refresh fails, older cached rates are marked.
+If no rate is available, the original price stays visible. **Original prices**
+turns estimates off. Price-range filters still use the selected original currency.
+Checkout prices, taxes and payment-provider fees can differ from these estimates.
+
 ## Where sets are kept
 
 Sets and wishlists are in `sets.json` in Hoard's app-data folder (see [Where Hoard keeps things](Where-Hoard-Keeps-Things)), and in
@@ -393,8 +432,8 @@ of every set.
 
 Open a set or wishlist and choose **Export JSON** to save a portable file. Hoard writes it in **Exported sets**, in
 the folder for editable copies (beside **Unity packages**), named after the set, and shows it there; a second export
-gets a new name, so nothing is written over (5.2.0 beta 11). Use
-**Import JSON...** in Sets and Wishlists to load one, or drop the file anywhere on Hoard's window (5.2.0 beta 13):
+gets a new name, so nothing is written over. Use
+**Import JSON...** in Sets and Wishlists to load one, or drop the file anywhere on Hoard's window:
 several at once each come in, and Hoard opens the last. Import always creates a new entry, leaving existing sets and
 lists unchanged. The same card in the corner shows each file as it's read and imported, of how many, then what came
 in and any file that didn't, with why.
@@ -405,40 +444,3 @@ an imported set can be shared with a new link. Hidden products are omitted while
 the hidden library is locked. The JSON contains the exported notes and product
 information, so review it before sending it to someone else. Asset files themselves
 are not included.
-
-## Set dependencies
-
-Use **Edit** in a set's note and photos section to list **Set dependencies**, one
-requirement per line (up to 30, each up to 120 characters). These requirements
-apply to the whole set, such as a shader, tool or SDK. They are displayed together
-in the set details and included in shared sets and JSON exports. They are
-informational; listing a dependency does not install it in a project.
-
-## Finding sets and wishlists
-
-Use **Find a set or wishlist** to filter tiles by name. The matching count updates
-as you type. Clear the search to show all entries again. **Sort sets and wishlists**
-can show names alphabetically or restore the saved order; it does not change the
-contents of any set.
-
-## Placeholder assets
-
-Use **Add placeholder...** for an asset you plan to make, find or add locally.
-Give it a short description. Once the real asset exists, add it to the set, choose
-it in the placeholder's **Replace with a product in this set** list, and select
-**Replace placeholder**. The real product takes the placeholder's position without
-a duplicate entry. Remove works for placeholders too.
-
-Placeholders are included in JSON exports. Like other Local entries, they stay
-out of shared-set links and are not downloadable products.
-
-## Wishlist currency estimates
-
-Choose **Convert prices to** in a wishlist to show estimated prices beside the
-original amounts. Choosing a currency requests public reference rates from
-[Frankfurter](https://frankfurter.dev/v1/); no product names, prices or account
-information are sent. Rates are cached for an hour during the app session. The
-rate date is shown; if a later refresh fails, older cached rates are marked.
-If no rate is available, the original price stays visible. **Original prices**
-turns estimates off. Price-range filters still use the selected original currency.
-Checkout prices, taxes and payment-provider fees can differ from these estimates.

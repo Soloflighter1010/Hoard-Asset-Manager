@@ -1,4 +1,4 @@
-<!-- Translated from Home (English 2f55f3979aea). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Home (English 9e0938de1c57). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Home">English</a> · <a href="ホーム">日本語</a> · <a href="홈">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 <p align="center">
@@ -9,6 +9,8 @@
 </p>
 
 <p align="center"><b>Todos os seus assets de avatar em uma só pilha, onde dá para achar as coisas.</b></p>
+
+<p align="center">Estes guias também estão no <a href="https://hoard.furryup.link/docs/pt-br/">site do Hoard</a>, em páginas curtas, com menu e busca.</p>
 
 Mostre ao Hoard as pastas que você já tem, e ele reúne o que há nelas em uma biblioteca só, com imagens, busca e tags, ao
 lado dos projetos do Unity em que você usa tudo isso. Seus arquivos ficam onde estão. Se você compra no Booth, Gumroad,
@@ -33,6 +35,7 @@ Chegou agora? Comece por [Como instalar o Hoard](Como-instalar-o-Hoard) e depois
 | Importar meus assets no Unity | [Hoard for Unity](Como-usar-o-Hoard-for-Unity) |
 | Importar meus assets no Blender | [Hoard for Blender](Como-usar-o-Hoard-for-Blender) |
 | Aprender tudo o que o Hoard for Blender faz, em detalhes | [Guia completo do Hoard for Blender](Guia-completo-do-Hoard-for-Blender) |
+| Ver o que cada versão do Hoard for Blender trouxe | [Novidades do Hoard for Blender](Novidades-do-Hoard-for-Blender) |
 | Dizer o que há em algo que vendo, para o Hoard e outras ferramentas lerem | [Manifestos de asset](Manifestos-de-asset) |
 | Usar o Hoard em scripts, ou rodá-lo em um NAS | [Linha de comando](Linha-de-comando) |
 | Usar o Hoard no celular ou em outro computador | [O Hoard em outros aparelhos](O-Hoard-em-outros-aparelhos) |

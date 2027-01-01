@@ -219,9 +219,9 @@ class Wiki(IsolatedTestCase):
             self.assertEqual(len(headings), 6, f"{page}: Windows' warning, updating, uninstalling, checking, the Mac's warning, the Flatpak")
         english = anchors((WIKI / "Installing-Hoard.md").read_text("utf-8"))
         front = (REPO / "site" / "index.html").read_text("utf-8")
-        for warning in ("if-windows-says-it-protected-your-pc", "if-macos-says-hoard-cant-be-opened"):
+        for page, warning in (("install-on-windows", "if-windows-says-it-protected-your-pc"), ("install-on-a-mac", "if-macos-says-hoard-cant-be-opened")):
             self.assertIn(warning, english)
-            self.assertIn(f'href="docs/Installing-Hoard.html#{warning}"', front)
+            self.assertIn(f'href="docs/{page}.html#{warning}"', front)
         for jargon in ("Tauri", "Nuitka", "PyInstaller"):
             self.assertNotIn(jargon, self.newcomer_pages()["Installing-Hoard"])
 

@@ -48,6 +48,6 @@
 </script>
 
 <ol id="docResults" hidden={!shown} bind:this={list}>
-  {#each hits as s}<li><a href={s.page + (s.anchor ? "#" + s.anchor : "")}>{s.heading}<small>{s.anchor ? s.title : ""}</small></a></li>{/each}
+  {#each hits as s}<li><a href={s.page + (s.anchor ? "#" + s.anchor : "")}>{s.heading}<small>{s.title}</small></a></li>{/each}
   {#if shown && !hits.length}<li class="none">{none}</li>{/if}
 </ol>

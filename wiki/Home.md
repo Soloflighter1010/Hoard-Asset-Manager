@@ -7,6 +7,8 @@
 
 <p align="center"><b>Every avatar asset you have, in one pile you can find things in.</b></p>
 
+<p align="center">These guides are on <a href="https://hoard.furryup.link/docs/">Hoard's website</a> too, as short pages with a menu and a search.</p>
+
 Point Hoard at the folders you already keep, and it shows what's in them as one library with pictures, search and tags,
 beside the Unity projects you use them in. Your files stay where they are. If you buy from Booth, Gumroad, Payhip or
 itch.io, Hoard can list and download that too, but you don't need to sign in to anything to use it.
@@ -30,6 +32,7 @@ New here? Start with [Installing Hoard](Installing-Hoard), then [Getting started
 | Import my assets in Unity | [Hoard for Unity](Hoard-for-Unity) |
 | Import my assets in Blender | [Hoard for Blender](Hoard-for-Blender) |
 | Learn everything Hoard for Blender does, in detail | [Hoard for Blender guide](Hoard-for-Blender-Guide) |
+| See what each version of Hoard for Blender added | [Hoard for Blender updates](Hoard-for-Blender-Updates) |
 | Say what's in something I sell, so Hoard and other tools can read it | [Asset manifests](Asset-Manifests) |
 | Script Hoard, or run it on a NAS | [Command line](Command-Line) |
 | Use Hoard from my phone or another computer | [Using Hoard on other devices](Using-Hoard-on-Other-Devices) |

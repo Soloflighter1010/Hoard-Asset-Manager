@@ -75,7 +75,7 @@ def notes(ver: str, released: str = "") -> str:
             "**Blender 4.0 or 4.1:** download `hoard-for-blender-" + ver + ".zip` below (don't unpack it), and choose "
             "**Edit › Preferences › Add-ons › Install...**.\n\n"
             "It needs the Hoard app with some downloads.\n\n"
-            "[How to use it](https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender)\n")
+            "[How to use it](https://hoard.furryup.link/docs/Hoard-for-Blender.html)\n")
 
 
 def build(out: Path) -> Path:

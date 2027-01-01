@@ -1,11 +1,9 @@
-<!-- Translated from Projects (English 28e39b2e026a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Projects (English fad94aa3d3a7). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Projects">English</a> · <a href="プロジェクト">日本語</a> · <a href="프로젝트">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
-# Projetos
-
 **Projetos** (no alto de qualquer página) são os seus projetos do Unity: crie um pronto para usar, com os pacotes e os produtos da sua
-biblioteca de que ele precisa, abra-o no Unity e mude os pacotes dele. É novo no Hoard 5.0. Desde a 5.1, ocupa a janela inteira, com as visões
-em abas no alto: **Projetos**, **Repositórios**, **Backups**, **Unity e pastas** e (desde a 5.1.3) **Logs**. As linhas alternam de cor, e a que
+biblioteca de que ele precisa, abra-o no Unity e mude os pacotes dele. Ocupa a janela inteira, com as visões
+em abas no alto: **Projetos**, **Repositórios**, **Backups**, **Unity e pastas** e **Logs**. As linhas alternam de cor, e a que
 está embaixo do ponteiro fica contornada.
 
 É a mesma lista de projetos do [ALCOM](https://vrc-get.anatawa12.com/en/alcom/) e do VRChat Creator Companion. Um projeto que você adiciona ou tira
@@ -23,11 +21,12 @@ projetos.
 4. **Backups** dos seus projetos.
 
 Cada projeto mostra o tipo (avatares ou mundos), a versão do Unity e quando você o abriu pela última vez, no quadro dele também (6.0.0 beta 15; pare o
-ponteiro ali para ver a data); o que você abriu por último é marcado **Aberto pela última vez**. **★** faz dele um favorito, no alto da lista. Desde a 5.2.0
-beta 2, um projeto também mostra o que há de novo para ele, de dois jeitos: quantos dos pacotes dele têm versões mais novas (contornado), e quantos produtos
+ponteiro ali para ver a data); o que você abriu por último é marcado **Aberto pela última vez**. **★** faz dele um favorito, no alto da lista. Beta 2, um projeto também mostra o que há de novo para ele, de dois jeitos: quantos dos pacotes dele têm versões mais novas (contornado), e quantos produtos
 da sua biblioteca nele têm atualizações (preenchido, pelo que o [Hoard for Unity](Como-usar-o-Hoard-for-Unity) informou dele).
 
-Escolha um projeto para abrir os detalhes ao lado da lista (5.2.0 beta 2), como os de um produto se abrem ao lado da Biblioteca: as letras dele na cor do tipo,
+### Os detalhes de um projeto
+
+Escolha um projeto para abrir os detalhes ao lado da lista, como os de um produto se abrem ao lado da Biblioteca: as letras dele na cor do tipo,
 onde ele está, o tamanho no disco, quando foi aberto pela última vez e criado, quantos pacotes e backups tem, e o que há de novo (cada um leva até lá: os
 pacotes em **Gerenciar**, os produtos no que o Hoard for Unity informou). Depois **Abrir no Unity**, **Gerenciar** (os pacotes dele e mais) e **Mostrar na
 pasta**; em **Organizar**, o favorito, **Fazer backup...**, **Renomear...** e **Tirar da lista**; a pasta e as tags dele, que você muda ali mesmo; o que ocupa o
@@ -36,15 +35,27 @@ biblioteca; e os backups, com **Fazer backup...** e **Ver backups**. O cache do 
 deixa de fora. Escolha o projeto de novo, ou **×**, para fechar os detalhes. Um projeto cuja pasta sumiu (movida, ou em uma unidade que não está conectada) diz isso, com
 **Tirar da lista** nos detalhes dele.
 
-**Renomear...** (5.2.0 beta 4) renomeia a pasta do projeto onde ela está, e ele fica no mesmo lugar da lista, com o nome novo e com as anotações do Hoard sobre ele (o
+**Renomear...** renomeia a pasta do projeto onde ela está, e ele fica no mesmo lugar da lista, com o nome novo e com as anotações do Hoard sobre ele (o
 favorito, a pasta e as tags, o que entrou da sua biblioteca). Isso é recusado enquanto o Unity está com o projeto aberto, e para um nome que já existe ao lado dele ou que uma
 pasta não pode ter. A lista do Unity Hub e os backups do projeto mantêm o nome antigo: adicione-o ao Hub de novo se você o usa.
 
-**Lista** e **Quadros** (ao lado de **Adicionar um projeto...**, 5.2.0 beta 2) escolhem como a lista aparece, como a visão em grade do ALCOM e do Creator Companion, e o Hoard
-lembra. Em quadros, cada projeto é um quadro na cor do tipo dele, duas vezes mais largo que alto, e (com todos os projetos à vista) cada pasta é um quadro desenhado como uma pasta
-no dourado do Hoard, com metade da largura de um projeto, os primeiros projetos dela encaixados e quantos ela tem (5.2.0 beta 13): escolha-a para vê-los.
+Os detalhes de um projeto o colocam em uma pasta sua (**Pasta**: uma que você tem, **Nova pasta...**, ou **Fora de pastas**) e dão a ele tags (**Tags**: digite uma e **Adicionar**, ou **×** para
+tirar uma): palavras para encontrá-lo, como `quest` ou `poiyomi`. Elas são só do Hoard (o Creator Companion e o ALCOM só têm favorito). Quando há um projeto em uma pasta, as pastas aparecem em uma barra à
+esquerda da lista (em uma linha acima dela, em uma janela estreita), cada uma com quantos projetos tem: escolha uma para ver só os dela, **Fora de pastas** para o resto, ou **Todos os projetos**.
+Clique com o botão direito em uma pasta ali, ou no quadro dela, para **Renomear pasta...** (os projetos vão junto) ou **Tirar os projetos dela** (e ela some). Escolha uma tag nos detalhes de um projeto para ver os
+que a têm, e escolha de novo, ou o **×** dela na barra, para ver todos. **Encontrar um projeto** também procura em pastas e tags. Ou arraste: solte um projeto em outro para fazer uma pasta com os
+dois, com o nome dado na hora (em um que está em uma pasta, ele vai para aquela pasta), ou no quadro de uma pasta ou no nome dela na barra para colocá-lo lá. Uma cópia pequena do projeto segue o ponteiro enquanto você
+arrasta, e o quadro de uma pasta se abre um pouco quando algo passa por cima.
 
-**Uma imagem para um projeto** (5.3.3): escolha a imagem no alto dos detalhes de um projeto (as letras na cor do tipo, até ele ter uma) para pegar uma do seu computador, ou solte uma
+### Quadros ou lista
+
+**Lista** e **Quadros** (ao lado de **Adicionar um projeto...**) escolhem como a lista aparece, como a visão em grade do ALCOM e do Creator Companion, e o Hoard
+lembra. Em quadros, cada projeto é um quadro na cor do tipo dele, duas vezes mais largo que alto, e (com todos os projetos à vista) cada pasta é um quadro desenhado como uma pasta
+no dourado do Hoard, com metade da largura de um projeto, os primeiros projetos dela encaixados e quantos ela tem: escolha-a para vê-los.
+
+### Imagens nos quadros
+
+**Uma imagem para um projeto**: escolha a imagem no alto dos detalhes de um projeto (as letras na cor do tipo, até ele ter uma) para pegar uma do seu computador, ou solte uma
 imagem ali, ou cole uma enquanto os detalhes estão abertos (Ctrl+V, ou Cmd+V no Mac). Ela aparece no quadro do projeto, sobre as letras, com a cor do tipo embaixo, e no papel dele no
 quadro da pasta. **Tirar a imagem** volta às letras. Ela é reduzida (no máximo 640 pixels de largura) e guardada na pasta do próprio Hoard, nunca no projeto, e fica com o projeto quando ele é
 renomeado.
@@ -54,13 +65,7 @@ Unity, até você escolher uma imagem sua. Ela fica desfocada quando o projeto u
 desligado. Enquanto a sua biblioteca oculta está bloqueada, a cena fica de fora em um projeto que usa um produto oculto, e em um sobre o qual o Hoard for Unity ainda não disse nada (ele diz quando
 você abre a janela dele lá).
 
-Os detalhes de um projeto (5.2.0) o colocam em uma pasta sua (**Pasta**: uma que você tem, **Nova pasta...**, ou **Fora de pastas**) e dão a ele tags (**Tags**: digite uma e **Adicionar**, ou **×** para
-tirar uma): palavras para encontrá-lo, como `quest` ou `poiyomi`. Elas são só do Hoard (o Creator Companion e o ALCOM só têm favorito). Quando há um projeto em uma pasta, as pastas aparecem em uma barra à
-esquerda da lista (5.2.0; em uma linha acima dela, em uma janela estreita), cada uma com quantos projetos tem: escolha uma para ver só os dela, **Fora de pastas** para o resto, ou **Todos os projetos**.
-Clique com o botão direito em uma pasta ali, ou no quadro dela, para **Renomear pasta...** (os projetos vão junto) ou **Tirar os projetos dela** (e ela some). Escolha uma tag nos detalhes de um projeto para ver os
-que a têm, e escolha de novo, ou o **×** dela na barra, para ver todos. **Encontrar um projeto** também procura em pastas e tags. Ou arraste (5.2.0 beta 4): solte um projeto em outro para fazer uma pasta com os
-dois, com o nome dado na hora (em um que está em uma pasta, ele vai para aquela pasta), ou no quadro de uma pasta ou no nome dela na barra para colocá-lo lá. Uma cópia pequena do projeto segue o ponteiro enquanto você
-arrasta (5.2.0 beta 13), e o quadro de uma pasta se abre um pouco quando algo passa por cima.
+### Como adicionar projetos que você já tem
 
 **Adicionar um projeto...** lista um que você já tem: na janela do próprio Hoard, abre o seletor de pastas do seu computador, na sua pasta de projetos (em um navegador, você digita o caminho completo da pasta). **Tirar da
 lista** deixa a pasta dele como está; para apagar um projeto do seu computador, veja [Como gerenciar um projeto](#como-gerenciar-um-projeto).
@@ -93,9 +98,9 @@ pode usar em uma pasta, um que já existe ali).
 
 O [Hoard for Unity](Como-usar-o-Hoard-for-Unity) já vem em um projeto novo (o repositório dele é adicionado para você, se ainda não tiver); clique nele para deixá-lo de fora. **Adicionar pacotes** abre uma visão própria: cada pacote VPM dos seus repositórios que
 funciona no Unity do projeto, em grupos pelo repositório de que vem (o do VRChat primeiro, as suas pastas de pacotes por último; cada um se recolhe, e o que você busca abre o grupo), para marcar (com uma versão, se você preferir não ter a mais nova), e depois
-**Adicionar os pacotes escolhidos**. **Mais usados nos seus projetos** vem primeiro (5.2.0): os pacotes que os seus projetos mais pedem, com quantos pedem cada um (não o SDK do próprio VRChat, que o modelo já traz). **Adicionar assets** abre Downloads no modo
+**Adicionar os pacotes escolhidos**. **Mais usados nos seus projetos** vem primeiro: os pacotes que os seus projetos mais pedem, com quantos pedem cada um (não o SDK do próprio VRChat, que o modelo já traz). **Adicionar assets** abre Downloads no modo
 **Selecionar**, para este projeto: marque os produtos que quiser, depois **Adicionar ao projeto**, e você volta ao projeto novo como o deixou, com eles nele (**Cancelar** volta sem eles). Um produto com vários pacotes (um para PC, um para Quest, algumas
-variantes) pergunta de qual este projeto precisa. **Colocar um conjunto** coloca o que foi baixado de um dos seus [conjuntos](Conjuntos). O que você escolheu aparece como o quadro de cada produto na biblioteca (5.2.0), com **Deixar de fora** nele; um produto com
+variantes) pergunta de qual este projeto precisa. **Colocar um conjunto** coloca o que foi baixado de um dos seus [conjuntos](Conjuntos). O que você escolheu aparece como o quadro de cada produto na biblioteca, com **Deixar de fora** nele; um produto com
 vários pacotes os lista no quadro, cada um com um × para deixar de fora só aquele.
 O que os produtos precisam ([Do que precisa](Seus-downloads#a-página-downloads): lilToon, Poiyomi Toon, Modular Avatar, VRCFury, NDMF, Avatar Optimizer, o SDK do VRChat) é oferecido ao lado, para adicionar com um clique; o repositório de que vem é adicionado para você, a não
 ser que um que você já tem o ofereça (um adicionado no ALCOM ou no Creator Companion também, seja como for que o endereço esteja escrito), e aí esse é usado, então nenhum repositório é adicionado duas vezes. O que o projeto já tem não é oferecido de novo: aparece como
@@ -111,7 +116,7 @@ Os produtos não precisam ser escolhidos em Projetos. Na Biblioteca ou em Downlo
 - **Colocar em um projeto...** escolhe um projeto da lista e mostra o que vai entrar, com o que os produtos precisam (que você pode deixar de fora desmarcando), antes de colocar. Nada que já está no projeto é substituído.
 - **Novo projeto com estes...** abre **Novo projeto** já com eles.
 
-Um produto com vários pacotes para escolher (um para PC e um para Quest, por exemplo) pergunta qual, em dois passos (5.2.0): primeiro os pacotes, cada um com o tamanho e a variante (PC ou Quest) marcada, com **Selecionar tudo** e **Limpar seleção**; depois, com
+Um produto com vários pacotes para escolher (um para PC e um para Quest, por exemplo) pergunta qual, em dois passos: primeiro os pacotes, cada um com o tamanho e a variante (PC ou Quest) marcada, com **Selecionar tudo** e **Limpar seleção**; depois, com
 **Avançar**, o que ele precisa, antes de **Colocar estes**. Um que não está baixado, ou não tem um pacote do Unity ou VPM, fica de fora, e o Hoard diz qual.
 
 ### Predefinições
@@ -132,35 +137,52 @@ predefinição como um modelo do ALCOM, para o ALCOM criar o mesmo projeto. O AL
 **Gerenciar** mostra um projeto, com abas próprias: **Pacotes** (em colunas: cada pacote, a versão instalada, a atualização, se houver, e o repositório de que vem), **Adicionar pacotes**, **Da sua biblioteca** e, quando o
 [Hoard for Unity](Como-usar-o-Hoard-for-Unity#os-projetos-no-hoard) informou sobre ele, o que ele encontrou. A partir dali:
 
+### Pacotes
+
 - **Adicionar pacotes** (a aba: marque-os, depois **Adicionar os pacotes escolhidos**), **Atualizar** um ou todos, ou **Remover** um (com o que só ele precisava).
 - **Outra versão de um pacote**: escolha a versão de um pacote (o botão com o número) para ver todas as que funcionam no Unity do projeto, da mais nova à mais antiga, e instalar qualquer uma, uma mais antiga também. Os pacotes de que ele precisa mudam para combinar.
   **Adicionar pacotes** também pode escolher uma versão, em vez da mais nova.
 - **Corrigir**, quando os pacotes do projeto não estão instalados como ele diz (depois de cloná-lo do Git, por exemplo).
+
+Cada mudança nos pacotes é mostrada antes de ser feita: o que é instalado, o que é removido e por quê, e qualquer coisa antiga que os pacotes novos substituem (movida para `Replaced by packages`, na sua pasta de backups, nunca apagada). Ela é feita como uma tarefa (veja
+[As tarefas dos Projetos](#as-tarefas-dos-projetos)); **Parar** põe tudo de volta como estava. Se o Unity estiver com o projeto aberto, o Hoard avisa: feche-o antes, para que nada que ele tem aberto seja substituído.
+
+**Logs** diz a versão de cada pacote agora e a que ele recebe (`lilToon 2.4.0 -> 2.4.1`, ou **(new)**, **(again)** ou **(removed)**), e a tarefa também, quando termina. Depois da mudança, o Hoard lê o projeto de novo. Se a entrada de um pacote em `vpm-manifest.json`, ou a pasta dele em
+`Packages`, não estiver na versão que deveria ter (o Unity pôs a antiga de volta enquanto estava com o projeto aberto, por exemplo), a tarefa falha e diz qual é, em vez de terminar como pronta. Feche o Unity e tente de novo.
+
+O download de cada pacote é conferido com o SHA-256 que o repositório lista para ele, e os downloads ficam onde o ALCOM os guarda, então nenhum dos dois baixa um duas vezes.
+
+### O que você colocou nele
+
 - **Adicionar assets**, depois: Downloads se abre no modo **Selecionar** para este projeto, sem nada para fazer ali além de **Adicionar ao projeto** ou **Cancelar**. O que você escolheu aparece antes de entrar, com o que ele precisa. Nada que já está no projeto é
   substituído: um arquivo que já está lá (com o mesmo ID de asset, ou no mesmo caminho) fica como está. **Da sua biblioteca** mostra o que o Hoard colocou no projeto, cada produto como o quadro dele na biblioteca, com os arquivos que entraram e quando (pare o ponteiro em um
   arquivo para ver as pastas que ele adicionou); escolha um quadro para ver o produto na sua biblioteca.
-- **Tirar um produto de novo** (5.2.0): **Tirar...** no quadro dele, ou com o botão direito. O Hoard diz antes quais arquivos apagaria: só os que colocou por aquele produto, pelo próprio registro deles, cada um com o arquivo `.meta`, e as pastas que ficam vazias com isso. Arquivos que
+- **Tirar um produto de novo**: **Tirar...** no quadro dele, ou com o botão direito. O Hoard diz antes quais arquivos apagaria: só os que colocou por aquele produto, pelo próprio registro deles, cada um com o arquivo `.meta`, e as pastas que ficam vazias com isso. Arquivos que
   você mudou depois são mantidos, a não ser que você marque **Apagar esses também**. Um backup é feito antes, a não ser que você desmarque isso, e a tarefa espera até o Unity fechar o projeto. As listas de importações do projeto dizem que ele foi tirado. Os pacotes que ele adicionou ficam
   (outra coisa pode precisar deles): remova-os em **Pacotes**. Um produto colocado antes de o Hoard guardar esse registro (antes da 5.2.0 beta 9) não pode ser tirado assim: apague as pastas dele no Unity.
 - **O que entrou, e onde.** Cada vez que o Hoard coloca produtos em um projeto (ao criá-lo, ou depois), ele os acrescenta a `Hoard imports.md`, ao lado da pasta `Assets` do projeto: cada produto, o arquivo, quando, e as pastas que ele adicionou (ou o pacote, em `Packages`), com o que
   ficou como estava porque o projeto já tinha. O Unity não usa esse arquivo, e apagá-lo não muda nada. O Hoard também os acrescenta a `ProjectSettings/Hoard/imports.json`, a lista que o [Hoard for Unity](Como-usar-o-Hoard-for-Unity) guarda do que importou, então ele sabe que estão no projeto.
+
+### Abrir, fazer backup ou apagar
+
 - **Abrir no Unity**, com a versão que o projeto usa; quando essa não está instalada, com outra que você tem (o que pode mudar o projeto para a versão dela).
 - **Abrir pasta**, e **Fazer backup**: tudo no projeto, menos o que o Unity refaz sozinho (`Library`, `Temp`, `Logs`, `obj`), em um zip, na sua pasta de backups. Pacotes de repositórios podem ficar de fora, porque são baixados de novo.
 - O que o [Hoard for Unity](Como-usar-o-Hoard-for-Unity#os-projetos-no-hoard) informa sobre ele: os produtos que usa, como os quadros deles na biblioteca (com como cada um está nele, e quais têm atualizações), e os créditos. Escolha um quadro para ver o produto na sua biblioteca.
 - **Apagar deste computador...**: a pasta do projeto é apagada, e ele sai da lista. Antes, um backup dele vai para a sua pasta de backups, a não ser que você desmarque isso (sem um backup, ele não pode ser restaurado), e só depois que você digita o nome dele. O Hoard não apaga um projeto que
   o Unity está com aberto, nem um que contém as pastas do próprio Hoard (a pasta de downloads, ou a sua pasta de backups).
 
-Cada mudança nos pacotes é mostrada antes de ser feita: o que é instalado, o que é removido e por quê, e qualquer coisa antiga que os pacotes novos substituem (movida para `Replaced by packages`, na sua pasta de backups, nunca apagada). Ela é feita como uma tarefa (veja
-[As tarefas dos Projetos](#as-tarefas-dos-projetos)); **Parar** põe tudo de volta como estava. Se o Unity estiver com o projeto aberto, o Hoard avisa: feche-o antes, para que nada que ele tem aberto seja substituído.
+### Como manter um projeto atualizado
 
-Desde a 5.2, **Logs** diz a versão de cada pacote agora e a que ele recebe (`lilToon 2.4.0 -> 2.4.1`, ou **(new)**, **(again)** ou **(removed)**), e a tarefa também, quando termina. Depois da mudança, o Hoard lê o projeto de novo. Se a entrada de um pacote em `vpm-manifest.json`, ou a pasta dele em
-`Packages`, não estiver na versão que deveria ter (o Unity pôs a antiga de volta enquanto estava com o projeto aberto, por exemplo), a tarefa falha e diz qual é, em vez de terminar como pronta. Feche o Unity e tente de novo.
+Nos detalhes de um projeto, **Manter este projeto atualizado** oferece **Desligado** (o padrão), **Só pacotes**, **Só assets** ou **Assets e pacotes**. O Hoard verifica de hora em hora enquanto está aberto. As tarefas que já existem têm prioridade, e as mudanças no projeto esperam até o Unity fechar. Os resultados e as falhas aparecem em Tarefas.
 
-O download de cada pacote é conferido com o SHA-256 que o repositório lista para ele, e os downloads ficam onde o ALCOM os guarda, então nenhum dos dois baixa um duas vezes.
+As atualizações de pacotes usam os seus repositórios e param se houver conflitos. As de assets procuram antes downloads mais novos e só substituem arquivos de pacotes do Unity cujo conteúdo e metadados ainda são iguais ao registro de importação do Hoard. As suas edições continuam suas. Desligar a opção também impede que as atualizações na fila mudem o projeto.
+
+Importações mais antigas só são acompanhadas quando o asset e os metadados são exatamente iguais aos do pacote escolhido; arquivos diferentes precisam ser conferidos à mão. Atualizações com assets novos, nomes de arquivos de pacote mudados ou tipos de pacote sem suporte também precisam ser conferidas à mão; o Hoard não aplica pela metade um pacote com assets novos faltando.
+Arquivos removidos de um pacote são mantidos. Guarde também backups dos projetos.
 
 ### Unity 6
 
-O VRChat está passando para o Unity 6. O SDK dele para o Unity 6 (3.11) é um **beta aberto**: coisas nele ainda podem mudar, e o que for enviado com ele pode quebrar quando sair uma versão posterior. O SDK para o Unity 2022 ainda é o que se deve usar para tudo o que importa para você.
+O VRChat está passando para o Unity 6. O SDK dele para o Unity 6 é um **beta aberto**: coisas nele ainda podem mudar, e o que for enviado com ele pode quebrar quando sair uma versão posterior. O SDK para o Unity 2022 ainda é o que se deve usar para tudo o que importa para você.
 
 **Passar para o Unity 6...**, na página de um projeto do Unity 2022 com o SDK do VRChat, prepara o projeto para ele. O Hoard diz antes o que faria: a versão do SDK agora e a que ele recebe, e quais dos outros pacotes do projeto pedem outra versão do SDK (eles podem precisar de uma atualização de quem os
 faz). Depois você escolhe:
@@ -181,7 +203,7 @@ Um projeto no Unity 2019 precisa passar antes para o Unity 2022.3.22f1. O [guia 
 
 ## Controle de versão (Git)
 
-Desde a 5.2.0 beta 4, a aba **Controle de versão** de um projeto guarda o histórico dele com o Git: o que mudou, e quando, para olhar ou para voltar a um ponto. O Hoard usa o Git que você tem instalado (pegue-o em [git-scm.com](https://git-scm.com/downloads); o Hoard precisa do 2.28 ou mais novo), e não precisa de
+A aba **Controle de versão** de um projeto guarda o histórico dele com o Git: o que mudou, e quando, para olhar ou para voltar a um ponto. O Hoard usa o Git que você tem instalado (pegue-o em [git-scm.com](https://git-scm.com/downloads); o Hoard precisa do 2.28 ou mais novo), e não precisa de
 conta: ter um repositório online é escolha sua.
 
 ![A aba Controle de versão de um projeto, com uma mudança](https://hoard.furryup.link/img/docs/project-git-pt-BR.webp)
@@ -208,6 +230,11 @@ conta: ter um repositório online é escolha sua.
 - **Configurações que rodam programas**: as configurações do Git de um repositório podem fazer o Git rodar um programa (um filtro quando os arquivos são lidos, um hook quando você faz um commit), e um projeto feito por outra pessoa pode trazê-las. Antes de o Git rodar em um projeto que o próprio Hoard não configurou nem pegou, o Hoard lê as
   configurações e os hooks dele (lê-los não roda nada). Se algum rodar um programa, a aba **Controle de versão** os mostra, e o Git não é usado ali até você escolher **Confiar...**; uma mudança neles pergunta de novo. O filtro e os hooks do próprio Git LFS não contam, e os detalhes de um projeto nunca rodam os hooks ou filtros de um repositório.
 
+### Como aprender controle de versão
+
+Abra **Controle de versão é novidade para você?**, na aba Controle de versão de um projeto, para um guia curto sobre pontos de retorno locais, arquivos no stage, commits, branches e sincronização com um remoto. Confira os arquivos, ponha no stage os que quiser, escreva uma mensagem e faça o commit. Push envia o histórico já em commits a um remoto configurado; só salvar um arquivo
+não o envia. Use também os backups de projetos quando precisar de uma cópia de recuperação independente.
+
 ## As tarefas dos Projetos
 
 Criar um projeto, mudar os pacotes, colocar produtos nele, fazer backup ou apagá-lo e recarregar os repositórios são tarefas dos Projetos, e elas rodam sozinhas, ao lado das outras do Hoard: uma mudança em um projeto nunca espera atrás de uma sincronização ou de um download, nem eles atrás dela. As tarefas dos Projetos esperam a vez umas das outras. O
@@ -231,7 +258,7 @@ ou 6 meses, ou um ano). **Apagar os antigos**, ou **Mover os antigos...** para u
 - Quando a unidade dos seus backups está com pouco espaço (menos de 10 GB livres, ou um décimo da unidade) e há backups antigos, o alto de Projetos diz isso, com **Apagar ou mover**.
 - Mover copia cada backup, confere se a cópia está inteira, e só então o apaga de onde estava, como uma tarefa. Os que você moveu aparecem em **Movidos para**, para apagar depois também.
 - Só zips com nome de backup (`<project>-<date>T<time>.zip`, como o Hoard e o ALCOM os chamam), diretamente na sua pasta de backups ou na pasta para onde você os moveu, são listados, apagados ou movidos. Qualquer outra coisa ali fica como está.
-- **Novo projeto a partir deste...** (5.2.0), em cada backup, faz um projeto novo com ele: um nome (o do projeto, com a data do backup) e a pasta para onde vai, que você escolhe (desde a 6.0.0 beta 15 nada vem preenchido, para não confundir com a do original), e depois ele é descompactado ali como uma tarefa e posto na lista. Nunca vai por cima do projeto original
+- **Novo projeto a partir deste...**, em cada backup, faz um projeto novo com ele: um nome (o do projeto, com a data do backup) e a pasta para onde vai, que você escolhe (desde a 6.0.0 beta 15 nada vem preenchido, para não confundir com a do original), e depois ele é descompactado ali como uma tarefa e posto na lista. Nunca vai por cima do projeto original
   nem de qualquer pasta que esteja lá. Um backup com o histórico do Git o recebe de volta, na branch em que estava, e os pacotes do projeto são instalados como ele os lista.
 
 ## Logs
@@ -250,17 +277,3 @@ O ALCOM e o Creator Companion guardam logs do que fazem: os do ALCOM em `vrc-get
 A lista de projetos, os repositórios e essas configurações são os do Creator Companion, na pasta dele: `%LOCALAPPDATA%\VRChatCreatorCompanion` no Windows, `~/.local/share/VRChatCreatorCompanion` no macOS e no Linux. O Hoard lê o banco de dados do Creator Companion ali (`vcc.liteDb`) e nunca escreve nele. Os favoritos, as pastas e as tags, quando você abriu um projeto
 pelo Hoard e o que você colocou em cada um da sua biblioteca são do próprio Hoard, em `vpm-projects.json`, com quais backups contam como antigos e para onde você moveu alguns por último; as imagens que você escolheu para os quadros dos projetos ficam em `project-pictures`, e as das cenas deles em `project-scenes`; as predefinições ficam em `vpm-presets.json` (veja
 [Onde o Hoard guarda as coisas](Onde-o-Hoard-guarda-as-coisas)).
-
-## Como aprender controle de versão
-
-Abra **Controle de versão é novidade para você?**, na aba Controle de versão de um projeto, para um guia curto sobre pontos de retorno locais, arquivos no stage, commits, branches e sincronização com um remoto. Confira os arquivos, ponha no stage os que quiser, escreva uma mensagem e faça o commit. Push envia o histórico já em commits a um remoto configurado; só salvar um arquivo
-não o envia. Use também os backups de projetos quando precisar de uma cópia de recuperação independente.
-
-## Como manter um projeto atualizado
-
-Nos detalhes de um projeto, **Manter este projeto atualizado** oferece **Desligado** (o padrão), **Só pacotes**, **Só assets** ou **Assets e pacotes**. O Hoard verifica de hora em hora enquanto está aberto. As tarefas que já existem têm prioridade, e as mudanças no projeto esperam até o Unity fechar. Os resultados e as falhas aparecem em Tarefas.
-
-As atualizações de pacotes usam os seus repositórios e param se houver conflitos. As de assets procuram antes downloads mais novos e só substituem arquivos de pacotes do Unity cujo conteúdo e metadados ainda são iguais ao registro de importação do Hoard. As suas edições continuam suas. Desligar a opção também impede que as atualizações na fila mudem o projeto.
-
-Importações mais antigas só são acompanhadas quando o asset e os metadados são exatamente iguais aos do pacote escolhido; arquivos diferentes precisam ser conferidos à mão. Atualizações com assets novos, nomes de arquivos de pacote mudados ou tipos de pacote sem suporte também precisam ser conferidas à mão; o Hoard não aplica pela metade um pacote com assets novos faltando.
-Arquivos removidos de um pacote são mantidos. Guarde também backups dos projetos.

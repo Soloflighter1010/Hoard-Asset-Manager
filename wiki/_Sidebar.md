@@ -15,6 +15,7 @@
 - [Hoard for Unity](Hoard-for-Unity)
 - [Hoard for Blender](Hoard-for-Blender)
 - [Hoard for Blender guide](Hoard-for-Blender-Guide)
+- [Hoard for Blender updates](Hoard-for-Blender-Updates)
 - [Asset manifests](Asset-Manifests)
 - [Settings](Settings)
 

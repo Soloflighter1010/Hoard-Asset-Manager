@@ -1,9 +1,7 @@
-# Projects
-
 **Projects** (at the top of either page) is your Unity projects: make one ready to use, with the packages and the
-products from your library it needs, open it in Unity, and change its packages. It's new in Hoard 5.0. From 5.1 it
+products from your library it needs, open it in Unity, and change its packages. It
 takes the whole window, with its views as tabs along its top: **Projects**, **Repositories**, **Backups**, **Unity and
-folders**, and (from 5.1.3) **Logs**. Rows alternate in colour, and the one under the pointer is outlined.
+folders**, and **Logs**. Rows alternate in colour, and the one under the pointer is outlined.
 
 It's the same list of projects as [ALCOM](https://vrc-get.anatawa12.com/en/alcom/)'s and the VRChat Creator
 Companion's. A project you add or take off in any of the three is added or taken off in all of them, and Hoard keeps
@@ -21,11 +19,13 @@ ALCOM or the Creator Companion installed: it chooses the same package versions, 
 
 Each project shows its kind (avatars or worlds), its Unity version, and when you last opened it, on its tile too
 (6.0.0 beta 15; rest the pointer on it for the date); the one you opened
-last is marked **Last opened**. **★** makes it a favourite, at the top of the list. From 5.2.0 beta 2, a project also shows what's new for it, two ways apart: how many
+last is marked **Last opened**. **★** makes it a favourite, at the top of the list. A project also shows what's new for it, two ways apart: how many
 of its packages have newer versions (outlined), and how many products from your library in it have updates (filled,
 from what [Hoard for Unity](Hoard-for-Unity) reported of it).
 
-Choose a project to open its details beside the list (5.2.0 beta 2), as a product's open beside the Library: its
+### A project's details
+
+Choose a project to open its details beside the list, as a product's open beside the Library: its
 letters in its kind's colour, where it is, its size on disk, when it was last opened and made, how many packages and
 backups it has, and what's new (each leads to it: its packages in **Manage**, its products in what Hoard for Unity
 reported). Then **Open in Unity**, **Manage** (its packages and more) and **Show in folder**; under **Organise**, the
@@ -36,17 +36,32 @@ and `Temp` folders) is made again when the project's opened, and a backup leaves
 **×**, to put its details away. A project whose folder has gone (moved, or on a drive that isn't connected) says so,
 with **Take off the list** in its details.
 
-**Rename...** (5.2.0 beta 4) renames the project's folder where it is, and it stays where it was on the list, under
+**Rename...** renames the project's folder where it is, and it stays where it was on the list, under
 its new name, with Hoard's notes on it (its favourite, folder and tags, what went in from your library). It's refused
 while Unity has the project open, and for a name that's taken beside it or that a folder can't have. Unity Hub's
 list and the project's backups keep the old name: add it to the Hub again if you use it.
 
-**List** and **Tiles** (beside **Add a project...**, 5.2.0 beta 2) choose how the list shows, as ALCOM's and the
+A project's details put it in a folder of your own (**Folder**: one you have, **New folder...**, or **Not in
+a folder**) and give it tags (**Tags**: type one and **Add**, or **×** to take one off): words to find it by, such as
+`quest` or `poiyomi`. They're Hoard's own (the Creator Companion and ALCOM have only a favourite). Once a project is
+in a folder, the folders show in a sidebar at the list's left (a row above the list in a narrow window), each
+with how many projects it holds: choose one to see just its projects, **Not in a folder** for the rest, or **All
+projects**. Right-click a folder there, or its tile, to **Rename folder...** (its projects move with it) or **Take
+its projects out** (so it goes). Choose a tag in a project's details to see those that have it, and choose it again,
+or its **×** in the sidebar, to see them all. **Find a project** looks at folders and tags too. Or drag: drop a project on another to make a folder of them, named as it's made (on one that's in a folder, it goes
+in that folder), or on a folder's tile or its name in the sidebar to move it in. A small copy of
+the project follows the pointer as you drag, and a folder's tile opens a little as it's dragged over.
+
+### Tiles or a list
+
+**List** and **Tiles** (beside **Add a project...**) choose how the list shows, as ALCOM's and the
 Creator Companion's grid view do, and Hoard remembers it. As tiles, each project is a tile in its kind's colour, twice
 as wide as it's tall, and (with all projects shown) each folder is one tile drawn as a folder in Hoard's gold, half a
-project's width, its first projects tucked into it and how many it holds (5.2.0 beta 13): choose it to see them.
+project's width, its first projects tucked into it and how many it holds: choose it to see them.
 
-**A picture for a project** (5.3.3): choose the picture at the top of a project's details (its letters in its kind's
+### Pictures on the tiles
+
+**A picture for a project**: choose the picture at the top of a project's details (its letters in its kind's
 colour, until it has one) to pick one from your computer, or drop a picture on it, or paste one while its details are
 open (Ctrl+V, or Cmd+V on a Mac). It shows on the project's tile, over its letters, with its kind's colour along its
 foot, and on its paper in its folder's tile. **Take the picture off** goes back to its letters. It's made smaller (at most 640 pixels across) and kept in Hoard's own folder,
@@ -57,17 +72,7 @@ shows its scene there, as you last saw it in Unity, until you choose a picture o
 uses a product for adults, as the product's own picture is, and left out while **Products for adults** is turned off. While your hidden library is locked, the scene is left out for a project that
 uses a hidden product, and for one Hoard for Unity hasn't said anything about yet (it does once you open its window there).
 
-A project's details (5.2.0) put it in a folder of your own (**Folder**: one you have, **New folder...**, or **Not in
-a folder**) and give it tags (**Tags**: type one and **Add**, or **×** to take one off): words to find it by, such as
-`quest` or `poiyomi`. They're Hoard's own (the Creator Companion and ALCOM have only a favourite). Once a project is
-in a folder, the folders show in a sidebar at the list's left (5.2.0; a row above the list in a narrow window), each
-with how many projects it holds: choose one to see just its projects, **Not in a folder** for the rest, or **All
-projects**. Right-click a folder there, or its tile, to **Rename folder...** (its projects move with it) or **Take
-its projects out** (so it goes). Choose a tag in a project's details to see those that have it, and choose it again,
-or its **×** in the sidebar, to see them all. **Find a project** looks at folders and tags too. Or drag (5.2.0
-beta 4): drop a project on another to make a folder of them, named as it's made (on one that's in a folder, it goes
-in that folder), or on a folder's tile or its name in the sidebar to move it in. A small copy of
-the project follows the pointer as you drag (5.2.0 beta 13), and a folder's tile opens a little as it's dragged over.
+### Adding projects you have
 
 **Add a project...** lists one you already have: in Hoard's own window it opens your computer's folder picker, in your
 projects folder (in a web browser, you type the folder's full path). **Take off the list** leaves its folder as it is;
@@ -111,12 +116,12 @@ name, one already there).
 got it); click it to leave it out. **Add packages** opens a view of its own: every VPM package from your repositories
 that works in the project's Unity, in groups by the repository it comes from (VRChat's own first, your package folders
 last; each folds away, and what you find opens its group), to tick (with a version, if you'd rather not have the newest), then **Add the
-chosen packages**. **Used most in your projects** comes first (5.2.0): the packages your projects ask for most, with how
+chosen packages**. **Used most in your projects** comes first: the packages your projects ask for most, with how
 many ask for each (not VRChat's own SDK, which the template gives). **Add Assets** opens Downloads in **Select** mode, for this project: tick
 the products you want, then **Add to project**, and you're back at the new project as you left it, with them in
 (**Cancel** goes back without them). A product with several packages (one for PC, one for Quest, a few variants)
 asks which this project needs. **Put in a set** puts in what's downloaded of one of your [sets](Sets). What's
-chosen shows as each product's library tile (5.2.0), with **Leave out** on it; a product with several packages lists
+chosen shows as each product's library tile, with **Leave out** on it; a product with several packages lists
 them on its tile, each with a × to leave out just that one.
 What the products need ([What it needs](Downloads#the-downloads-view): lilToon, Poiyomi Toon, Modular Avatar, VRCFury,
 NDMF, Avatar Optimizer, the VRChat SDK) is offered beside them, to add with a click; the repository it comes from is
@@ -137,7 +142,7 @@ Shift-click, or **Select**) or right-click one, then **Projects**:
   leave out with a tick), before it's put in. Nothing already in the project is replaced.
 - **New project with these...** opens **New project** with them already in it.
 
-A product with several packages to choose from (one for PC and one for Quest, say) asks which, in two steps (5.2.0):
+A product with several packages to choose from (one for PC and one for Quest, say) asks which, in two steps:
 first its packages, each with its size and its variant (PC or Quest) marked, with **Select all** and **Select none**;
 then, after **Next**, what it needs, before **Put these in**. One that isn't downloaded, or has no Unity or VPM
 package, is left out, and Hoard says which.
@@ -164,19 +169,38 @@ update, and the repository it comes from), **Add
 packages**, **From your library**, and, when [Hoard for Unity](Hoard-for-Unity#projects-in-hoard) has reported on it,
 what it found. From there:
 
+### Packages
+
 - **Add packages** (its tab: tick them, then **Add the chosen packages**), **Update** one or all of them, or
   **Remove** one (with what only it needed).
 - **Another version of a package**: choose a package's version (the button with its number on it) to see every
   version that works in the project's Unity, newest first, and install any of them, an older one too. The packages
   it needs change to match. **Add packages** can choose a version as well, instead of the newest.
 - **Put it right**, when the project's packages aren't installed the way it says (after cloning it from Git, say).
+
+Every change to packages is shown before it's made: what's installed, what's removed and why, and anything old the
+new packages replace (moved to `Replaced by packages` in your backups folder, never deleted). It's made as a task
+(see [Projects' tasks](#projects-tasks)); **Stop** puts everything back as it was. If Unity has the project open,
+Hoard says so: close it first, so nothing it has open is replaced under it.
+
+**Logs** says each package's version now and the one it gets (`lilToon 2.4.0 -> 2.4.1`, or **(new)**,
+**(again)** or **(removed)**), and so does the task when it's done. Once the change is made, Hoard reads the project
+back. If a package's entry in `vpm-manifest.json`, or its own folder in `Packages`, isn't at the version it was to
+have (Unity putting the old one back while it had the project open, say), the task fails and names it, rather than
+ending as done. Close Unity, then try again.
+
+Each package download is checked against the SHA-256 its repository lists for it, and downloads are kept where ALCOM
+keeps them, so neither downloads one twice.
+
+### What you put in it
+
 - **Add Assets**, later: Downloads opens in **Select** mode for this project, with nothing to
   do there but **Add to project** or **Cancel**. What's chosen is shown before it goes in, with what it needs.
   Nothing already in the project is replaced: a file that's there (with the same asset ID, or at the same path) is
   left as it is. **From your library** shows what Hoard has put in the project, each product as its library tile, with
   the files that went in and when (rest the pointer on a file for the folders it added); choose a tile to see the
   product in your library.
-- **Take a product out again** (5.2.0): **Take out...** on its tile, or right-click it. Hoard says first which files
+- **Take a product out again**: **Take out...** on its tile, or right-click it. Hoard says first which files
   it would delete: only those it put in for that product, from its own record of them, each with its `.meta` file,
   and the folders that leaves empty. Files you changed since are kept unless you tick **Delete those too**. It's backed
   up first unless you untick that, and it waits until Unity has the project closed. The project's lists of imports
@@ -187,6 +211,9 @@ what it found. From there:
   (or the package, in `Packages`), with anything left as it was because the project already had it. Unity doesn't
   use that file, and deleting it changes nothing. Hoard also adds them to `ProjectSettings/Hoard/imports.json`, the
   list [Hoard for Unity](Hoard-for-Unity) keeps of what it imported, so it knows they're in the project.
+
+### Open it, back it up or delete it
+
 - **Open in Unity**, with the version the project uses; when that one isn't installed, another you have (which
   may change the project to its own version).
 - **Open folder**, and **Back up**: everything in the project but what Unity makes again by itself (`Library`,
@@ -200,23 +227,27 @@ what it found. From there:
   typed its name. Hoard won't delete a project Unity has open, or one that holds its own folders (the downloads
   folder, or your backups folder).
 
-Every change to packages is shown before it's made: what's installed, what's removed and why, and anything old the
-new packages replace (moved to `Replaced by packages` in your backups folder, never deleted). It's made as a task
-(see [Projects' tasks](#projects-tasks)); **Stop** puts everything back as it was. If Unity has the project open,
-Hoard says so: close it first, so nothing it has open is replaced under it.
+### Keep a project up to date
 
-From 5.2, **Logs** says each package's version now and the one it gets (`lilToon 2.4.0 -> 2.4.1`, or **(new)**,
-**(again)** or **(removed)**), and so does the task when it's done. Once the change is made, Hoard reads the project
-back. If a package's entry in `vpm-manifest.json`, or its own folder in `Packages`, isn't at the version it was to
-have (Unity putting the old one back while it had the project open, say), the task fails and names it, rather than
-ending as done. Close Unity, then try again.
+In a project's details, **Keep this project up to date** offers **Off** (the
+default), **Packages only**, **Assets only**, or **Assets and packages**. Hoard
+checks hourly while it is open. Existing tasks take priority, and project changes
+wait until Unity is closed. Results and failures appear in Tasks.
 
-Each package download is checked against the SHA-256 its repository lists for it, and downloads are kept where ALCOM
-keeps them, so neither downloads one twice.
+Package updates use your repositories and stop for conflicts. Asset updates check
+for newer downloads first and replace only managed Unity-package files whose
+content and metadata still match Hoard's import record. Local edits stay yours.
+Disabling the option also prevents queued project updates from applying changes.
+
+Older imports are tracked only when their asset and metadata exactly match the
+selected package; different files need manual review. Updates with newly added
+assets, changed package filenames or unsupported archive/package types also need
+manual review; Hoard will not partially apply a package with missing new assets.
+Files removed from a package are retained. Keep project backups as well.
 
 ### Unity 6
 
-VRChat is moving to Unity 6. Its SDK for Unity 6 (3.11) is an **open beta**: things in it can still change, and what's
+VRChat is moving to Unity 6. Its SDK for Unity 6 is an **open beta**: things in it can still change, and what's
 uploaded with it may break when a later version comes out. The SDK for Unity 2022 is still the one to use for anything
 you care about.
 
@@ -245,7 +276,7 @@ A project on Unity 2019 has to move to Unity 2022.3.22f1 first.
 
 ## Source control (Git)
 
-From 5.2.0 beta 4, a project's **Source control** tab keeps its history with Git: what changed, and when, to look
+A project's **Source control** tab keeps its history with Git: what changed, and when, to look
 back on or go back to. Hoard uses the Git you have installed (get it from [git-scm.com](https://git-scm.com/downloads);
 Hoard needs 2.28 or newer), and it needs no account: a repository online is up to you.
 
@@ -290,6 +321,14 @@ Hoard needs 2.28 or newer), and it needs no account: a repository online is up t
   to them asks again. Git LFS's own filter and hooks don't count, and a project's details never run a repository's
   hooks or filters at all.
 
+### Learning source control
+
+Open **New to source control?** in a project’s Source control tab for a short guide
+to local checkpoints, staging files, commits, branches and remote synchronization.
+Review files, stage the ones you want, write a message, then commit. Push sends
+committed history to a configured remote; saving a file alone does not upload it.
+Use project backups as well when you need an independent recovery copy.
+
 ## Projects' tasks
 
 Making a project, changing its packages, putting products in it, backing it up or deleting it, and refreshing the
@@ -325,7 +364,7 @@ Selected** or **Move Selected**.
 - Only zips named as a backup is (`<project>-<date>T<time>.zip`, as Hoard and ALCOM name them), directly in your
   backups folder or the folder you moved them to, are ever listed, deleted or moved. Anything else there is left as it
   is.
-- **New project from this...** (5.2.0), on each backup, makes a new project from it: a name (the project's, with the
+- **New project from this...**, on each backup, makes a new project from it: a name (the project's, with the
   backup's date) and the folder it goes in, which you choose (from 6.0.0 beta 15 nothing is filled in, so it can't be
   mistaken for the original's), then it's unpacked there as a task and put on the list. It never
   goes over the original project or any folder that's there. A backup with its Git history gets it back, on the
@@ -359,29 +398,3 @@ there (`vcc.liteDb`) and never writes to it. Favourites, folders and tags, when 
 each from your library are Hoard's own, in `vpm-projects.json`, with which backups count as old and where you last moved
 some; the pictures you chose for projects' tiles are in `project-pictures`, and those of their scenes in `project-scenes`; presets are in `vpm-presets.json` (see
 [Where Hoard keeps things](Where-Hoard-Keeps-Things)).
-
-## Learning source control
-
-Open **New to source control?** in a project’s Source control tab for a short guide
-to local checkpoints, staging files, commits, branches and remote synchronization.
-Review files, stage the ones you want, write a message, then commit. Push sends
-committed history to a configured remote; saving a file alone does not upload it.
-Use project backups as well when you need an independent recovery copy.
-
-## Keep a project up to date
-
-In a project's details, **Keep this project up to date** offers **Off** (the
-default), **Packages only**, **Assets only**, or **Assets and packages**. Hoard
-checks hourly while it is open. Existing tasks take priority, and project changes
-wait until Unity is closed. Results and failures appear in Tasks.
-
-Package updates use your repositories and stop for conflicts. Asset updates check
-for newer downloads first and replace only managed Unity-package files whose
-content and metadata still match Hoard's import record. Local edits stay yours.
-Disabling the option also prevents queued project updates from applying changes.
-
-Older imports are tracked only when their asset and metadata exactly match the
-selected package; different files need manual review. Updates with newly added
-assets, changed package filenames or unsupported archive/package types also need
-manual review; Hoard will not partially apply a package with missing new assets.
-Files removed from a package are retained. Keep project backups as well.

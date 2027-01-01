@@ -1,8 +1,8 @@
-<!-- Translated from Stores (English cbc582b6eab3). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Stores (English 77c09733389c). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Stores">English</a> · <a href="ストア">日本語</a> · <a href="스토어">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O Hoard lê suas compras do **Booth**, do **Gumroad**, do **Payhip** e do **itch.io**, com o seu login ou a partir de páginas que
-você mesmo salva, e guarda cópias dos seus arquivos de todos eles, menos do Payhip. Desde a 5.2.1, o Hoard não acessa mais o
+você mesmo salva, e guarda cópias dos seus arquivos de todos eles, menos do Payhip. O Hoard não acessa mais o
 **Jinxxy**: o que você compra lá, você adiciona à mão (veja [Jinxxy](#jinxxy)). Tudo aqui acontece no painel **Lojas** (no
 **Menu**, no alto à direita).
 
@@ -31,14 +31,14 @@ Cada loja que você usa tem uma linha:
 No alto, **Recarregar todas as lojas** e **Baixar novidades** fazem todas as lojas de uma vez. **Sincronizar** (no alto à direita, na
 Biblioteca, fora do painel) faz os dois de uma vez só: lê o que você tem e depois baixa o que houver de novo.
 
-**Recarregar rápido** (5.2.0 beta 4) procura o que há de novo sem ler todas as páginas. Ele lê só o começo de cada biblioteca: as 2
+**Recarregar rápido** procura o que há de novo sem ler todas as páginas. Ele lê só o começo de cada biblioteca: as 2
 primeiras páginas ou os 50 primeiros produtos, o que for menor. Cada lista conta sozinha, como os presentes do Booth ou cada loja do
 Payhip. Depois ele lê, do mesmo jeito, o começo das listas de desejos que você mantém dessas lojas. Uma loja cujas listas de desejos
 você nunca leu não é começada. O que ele não alcança fica como estava, então ele nunca tira um produto da sua biblioteca ou de uma
 lista de desejos: só **Recarregar** faz isso, quando um produto saiu da loja. Ele é uma tarefa própria em Tarefas, **Recarregar
 rápido**.
 
-A linha de cada loja também tem um **Recarregar rápido** próprio (5.2), ao lado de **Recarregar**: o começo da biblioteca daquela loja
+A linha de cada loja também tem um **Recarregar rápido** próprio, ao lado de **Recarregar**: o começo da biblioteca daquela loja
 e depois das listas de desejos que você mantém dela. Uma lista de desejos tem um só para ela, na página dela: veja
 [Listas de desejos](Conjuntos#listas-de-desejos).
 
@@ -49,7 +49,7 @@ O Hoard só mostra e lê as lojas que você usa. Ligue ou desligue lojas em [Con
 Você entra em cada loja uma vez, em uma janela de navegador que é só do Hoard, nunca no seu navegador do dia a dia. A Biblioteca e os
 Downloads usam os mesmos logins.
 
-**Entrar com Google, Discord ou X funciona.** Desde a 2.11, a janela de login é a do próprio navegador, e não uma que o Hoard controla,
+**Entrar com Google, Discord ou X funciona.** A janela de login é a do próprio navegador, e não uma que o Hoard controla,
 então o Google e os outros a aceitam (eles recusam navegadores controlados por um programa). Entre do jeito que você costuma entrar
 naquela loja e feche a janela (no Mac, encerre o navegador com Command-Q); o Hoard então lê a loja. Se essa janela algum dia der
 problema, `"automated_sign_in": true` no `config.json` traz de volta a janela que o Hoard controla, como antes da 2.11 (sem o login do
@@ -93,9 +93,7 @@ fica como está.
 - Seus downloads gratuitos são listados sem os arquivos, então, para eles, o Hoard abre a página do próprio item e pega os botões de
   download dali.
 - Uma compra que aparece na biblioteca sem arquivos tem os arquivos lidos da página do pedido: quando nada dela foi baixado ainda, ou
-  quando você a escolheu (para baixar, ou para ver os arquivos antes de baixar). Na 5.2.0 beta 1, o Hoard podia não ver os arquivos de um
-  produto do Booth, então não havia nada para escolher e os downloads travavam; desde a 5.2.0 beta 2 ele os lê seja qual for o nome que o
-  Booth dê aos botões, e da página do pedido quando a biblioteca não mostra nenhum.
+  quando você a escolheu (para baixar, ou para ver os arquivos antes de baixar). Ele os lê seja qual for o nome que o Booth der aos botões.
 - O Booth faz o login pelo pixiv.
 
 ## Gumroad
@@ -104,8 +102,7 @@ fica como está.
   [Sua biblioteca](Sua-biblioteca#arquivados-removidos-e-ocultos)); dá para deixá-las de fora de vez em [Configurações](Configurações).
 - A página de cada produto (para a qual um [conjunto que você compartilha](Conjuntos#como-compartilhar-um-conjunto) e os créditos do Hoard for Unity levam) vem
   da página de download da compra, porque a biblioteca do Gumroad só diz o criador: uma recarga lê a página de download de cada compra
-  cuja página ainda não foi encontrada, no máximo 150 por recarga, com a pausa de sempre entre as páginas, e guarda o que encontra
-  (5.2.0). Até lá, o produto leva à página do criador.
+  cuja página ainda não foi encontrada, no máximo 150 por recarga, com a pausa de sempre entre as páginas, e guarda o que encontra. Até lá, o produto leva à página do criador.
 - Uma compra sem página de download (reembolsada, ou uma assinatura que terminou) é pulada e listada no resumo. Também os arquivos que o
   Gumroad só transmite.
 - Alguns criadores colocam o produto na própria página de download, como imagens (um conjunto de texturas PNG, por exemplo), sem listar
@@ -114,7 +111,7 @@ fica como está.
 
 ## Jinxxy
 
-Desde a 5.2.1, o Hoard não acessa mais o Jinxxy de jeito nenhum. Quando pedimos permissão, o Jinxxy disse que o acesso automatizado às
+O Hoard não acessa mais o Jinxxy de jeito nenhum. Quando pedimos permissão, o Jinxxy disse que o acesso automatizado às
 contas dos clientes, o que inclui ler o inventário, verificações agendadas e downloads automáticos, não é permitido no Jinxxy. Então o
 Hoard não entra nele, não lê o seu inventário, seus presentes ou suas listas de desejos, não lê a página nem a imagem de um produto, e não
 baixa nem verifica arquivos lá, seja pelo aplicativo, pela linha de comando ou pela verificação de rotina. O login do Jinxxy que o Hoard
@@ -186,7 +183,7 @@ adicionar todas. Depois recarregue o Payhip para receber os links delas.
 
 ## itch.io
 
-- Novo na 2.5.0. Se você configurou o Hoard antes disso, ligue primeiro o itch.io em [Configurações](Configurações): o Hoard mantém as lojas que
+- Se você configurou o Hoard antes da 2.5.0, ligue primeiro o itch.io em [Configurações](Configurações): o Hoard mantém as lojas que
   você escolheu, então ele começa desligado.
 - **O itch.io usa uma chave de API,** não a sua senha: o site dele não deixa navegadores automatizados entrarem (mostra uma verificação que
   nunca os deixa passar), então o Hoard usa a API que o aplicativo do próprio itch.io usa.

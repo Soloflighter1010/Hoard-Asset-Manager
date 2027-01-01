@@ -17,7 +17,7 @@ bl_info = {
     "blender": (4, 0, 0),
     "location": "3D View > Sidebar > Hoard",
     "description": "Import the assets you've downloaded with the Hoard app",
-    "doc_url": "https://github.com/Soloflighter1010/Hoard-Asset-Manager/wiki/Hoard-for-Blender",
+    "doc_url": "https://hoard.furryup.link/docs/Hoard-for-Blender.html",
     "tracker_url": "https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues",
     "category": "Import-Export",
 }

@@ -1,4 +1,4 @@
-<!-- Translated from Your-Own-Packages (English c36b96eb5157). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Your-Own-Packages (English d1484161678f). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Your-Own-Packages">English</a> · <a href="自分のパッケージ">日本語</a> · <a href="내-패키지">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O Hoard guarda o que você faz ao lado do que você compra. Pacotes que você monta para levar texturas e materiais de um projeto a outro,
@@ -106,14 +106,14 @@ No Windows, a pasta de sincronização tem o ícone do próprio Hoard no Explora
 arquivo é copiado para a pasta de sincronização, uma pasta é listada aqui onde está. Clique com o botão direito na pasta de sincronização para **Sincronizar com o Hoard agora** ou **Abrir no Hoard**. **Mostrar no Explorador de
 Arquivos**, em Configurações, desliga tudo isso.
 
-Em um Mac (5.2.0), é igual no Finder: a pasta de sincronização tem o ícone do Hoard, e **Adicionar ao Hoard**, **Sincronizar com o Hoard agora** e **Abrir no Hoard** são Ações Rápidas, em **Ações Rápidas** quando você clica com o botão
+Em um Mac, é igual no Finder: a pasta de sincronização tem o ícone do Hoard, e **Adicionar ao Hoard**, **Sincronizar com o Hoard agora** e **Abrir no Hoard** são Ações Rápidas, em **Ações Rápidas** quando você clica com o botão
 direito. No Linux, o Hoard põe o ícone na pasta no GNOME Files, no Dolphin e no Nemo, e as opções nos que você tiver: no GNOME Files elas ficam em **Scripts**, e o Dolphin e o Nemo as mostram com as deles. No Flatpak, só o Dolphin
 mostra o ícone (o isolamento impede o Hoard de chegar aonde o GNOME Files e o Nemo guardam o ícone de uma pasta). **Mostrar no Finder** ou **Mostrar no seu gerenciador de arquivos**, em Configurações, desliga tudo isso. Se o Hoard for
 desinstalado, as opções dele se retiram sozinhas na próxima vez que você escolher uma.
 
 ### Fazer um pacote do Unity
 
-**Fazer um pacote do Unity** (5.2.0), nos detalhes de um item do Local, faz um `.unitypackage` dele sem abrir o Unity, em **Unity packages**, na sua pasta de cópias editáveis, e o mostra na pasta. Os arquivos vão para `Assets/<its name>/`. Um
+**Fazer um pacote do Unity**, nos detalhes de um item do Local, faz um `.unitypackage` dele sem abrir o Unity, em **Unity packages**, na sua pasta de cópias editáveis, e o mostra na pasta. Os arquivos vão para `Assets/<its name>/`. Um
 arquivo com o próprio `.meta` ao lado (copiado de um projeto do Unity) o mantém, então o que se refere a ele ainda o encontra; um sem ele recebe um ID novo, e o Unity dá a ele as configurações de importação de sempre. O Hoard diz quais
 receberam um ID novo, e o que deixou de fora (arquivos ocultos, os que terminam em `~` e arquivos `.meta` soltos). Nada é escrito na pasta do próprio item. Mais em
 [as notas por trás disso](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/main/docs/UNITYPACKAGE-FROM-LOCAL.md) (em inglês).
@@ -141,7 +141,7 @@ O Hoard só lê a pasta do KonoAsset: nada nela é escrito, movido ou apagado. E
 ### Do BB's Library Manager
 
 Está vindo do [BB's Library Manager](https://github.com/BunBnnuy/BBLM)? Escolha **Trazer do BB's Library Manager...** em Configurações, em Trazer de outra ferramenta, e escolha a pasta raiz dele: a que tem uma pasta para cada produto dentro, cada uma com o `meta.json`
-dela (as configurações dele dizem onde fica). Ele não precisa estar aberto, nem instalado. Antes de qualquer mudança, o Hoard diz o que vai acontecer; depois, **Trazer** ou **Cancelar** (5.2.0 beta 13).
+dela (as configurações dele dizem onde fica). Ele não precisa estar aberto, nem instalado. Antes de qualquer mudança, o Hoard diz o que vai acontecer; depois, **Trazer** ou **Cancelar**.
 
 - Um produto cujo item do BOOTH está na sua biblioteca do Hoard é ligado àquele produto, e um cuja pasta já está no Local (adicionada com **Adicionar os seus**, por exemplo), a esse. O resto vira produtos do Local, listados onde estão: os arquivos ficam na pasta dele, o
   `thumbnail.png` é a imagem escolhida para cada um, e a página de que cada um veio é a página dele em uma loja (veja [Como mudar um item](#como-mudar-um-item)). O `meta.json` e a imagem do próprio BB's Library Manager não ficam entre os arquivos. Um com o nome de um produto do Local recebe
@@ -160,7 +160,7 @@ item listado onde está, **Usar uma das imagens dele**) volta a uma das dele. Um
 
 ## Como mudar um item
 
-**Editar...**, nos detalhes de um item, muda o nome, quem fez, a nota e a página dele em uma loja (5.2.0 beta 13): a página de um produto no Booth, no Gumroad, no Jinxxy, no Payhip ou no itch.io, como um item gratuito do BOOTH que você mesmo baixou. Quando você o renomeia, as tags, a nota, as suas escolhas para ele
+**Editar...**, nos detalhes de um item, muda o nome, quem fez, a nota e a página dele em uma loja: a página de um produto no Booth, no Gumroad, no Jinxxy, no Payhip ou no itch.io, como um item gratuito do BOOTH que você mesmo baixou. Quando você o renomeia, as tags, a nota, as suas escolhas para ele
 (oculto, 18+) e os lugares dele nos seus conjuntos vão junto. Os arquivos e a pasta dele não são tocados. Os detalhes dele então abrem aquela página (**Abrir no Booth**, ou na loja dele). Cada item do Local tem um nome só dele: um que outro item já tem é recusado.
 
 Com uma página, **Preencher pela página dele** a lê, como qualquer pessoa pode vê-la, e preenche o nome, quem fez, as tags que o criador deu (como sugestões) e a imagem. Um produto que a loja marca para adultos é marcado como 18+. O Hoard pergunta se deve fazer isso assim que você dá uma página a um item.
@@ -176,6 +176,6 @@ Local, fora de pastas. Para tirar um produto só, escolha-o e use **Tirar da pas
 
 ## Como usar
 
-- Os itens do Local ficam em Downloads, em **Local**, com as suas tags, a busca e **Fazer uma cópia editável**. Depois que um tem uma página em uma loja, o Local tem uma aba para cada loja, e uma para os que não têm página (5.2.0 beta 13).
+- Os itens do Local ficam em Downloads, em **Local**, com as suas tags, a busca e **Fazer uma cópia editável**. Depois que um tem uma página em uma loja, o Local tem uma aba para cada loja, e uma para os que não têm página.
 - O **Hoard for Unity** os lista em **Local** (0.4.0 e mais novos), e importa os arquivos `.unitypackage` deles como qualquer download. A lista de créditos dele os inclui quando estão no projeto.
 - Um item listado onde está só é confiável pelos registros lacrados do próprio Hoard neste computador: se `Local/_manifest.json` for mudado por qualquer outra coisa, o Hoard e o Hoard for Unity deixam de usar as pastas que ele cita até você adicioná-las de novo.

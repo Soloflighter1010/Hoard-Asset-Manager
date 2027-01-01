@@ -4,6 +4,7 @@ that VCC's addresses keep working."""
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import re
@@ -28,6 +29,7 @@ RELEASES = "https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases/lat
 sys.path.insert(0, str(REPO / "scripts"))
 import build_site_changelog as changelog  # noqa: E402
 import build_site_docs as docs  # noqa: E402
+import docs_map  # noqa: E402
 import build_press_kit as press  # noqa: E402
 import example_product as example  # noqa: E402
 import build_extension  # noqa: E402
@@ -563,7 +565,7 @@ class TheOtherPages(IsolatedTestCase):
                 compare = name.rsplit("/", 1)[-1] == "Hoard-and-Other-Tools.html"   # (issue #293: a tab of its own)
                 tab = site_chrome.COMPARE if compare else "docs/"
                 # (Home, and the pages that are only in English: the docs' first page there)
-                file = "" if re.search(r"/(index|Development|Releasing)\.html$", name) else name.rsplit("/", 1)[-1]
+                file = "" if re.search(r"/(index|Development|[Rr]eleasing[\w-]*)\.html$", name) else name.rsplit("/", 1)[-1]
                 langs = {"en": name.removesuffix("index.html"), **{code: f"docs/{info['folder']}{file}" for code, info in site_translations.LANGS.items()}}
                 self.assertEqual(bar, site_chrome.header(tab, up=up, langs=langs), name)
                 self.assertEqual(foot, site_chrome.footer(up=up, langs=langs), name)
@@ -581,16 +583,20 @@ class TheOtherPages(IsolatedTestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
 
     def test_the_docs_are_the_wikis_pages(self):
-        """Every wiki page is a docs page, with the sidebar, a link on each heading, and search; raw HTML (Home's
-        logo) stays out, and nothing in a page becomes markup of its own."""
+        """Every wiki page is a docs page, and so is each part docs_map.py cuts a long one into, with the sidebar, a link on
+        each heading, and search; raw HTML (Home's logo) stays out, and nothing in a page becomes markup of its own."""
         site = built_site()
         wiki = {p.stem for p in (REPO / "wiki").glob("*.md") if not p.name.startswith("_")}
         built = {p.stem for p in (site / "docs").glob("*.html")}
-        self.assertEqual(built, (wiki - {"Home"}) | {"index"})
+        parts = {stem for groups in docs_map.AREAS.values() for _, those in groups for stem, _ in those}
+        self.assertEqual(built, (wiki - {"Home"}) | {"index"} | parts)
         settings = (site / "docs" / "Settings.html").read_text("utf-8")
         self.assertIn('<a href="Settings.html" aria-current="page">Settings</a>', settings, "the sidebar marks the page")
-        self.assertIn('<div class="table"><table>', settings)
-        self.assertRegex(settings, r'<h2 id="settings-only-in-configjson">Settings only in config\.json<a class="anchor"')
+        config = (site / "docs" / "settings-config-json.html").read_text("utf-8")
+        self.assertIn("<h1>Settings only in config.json</h1>", config, "a part's heading is its page's title")
+        self.assertIn('<div class="table"><table>', config)
+        look = (site / "docs" / "settings-look.html").read_text("utf-8")
+        self.assertRegex(look, r'<h2 id="themes">Themes<a class="anchor"', "and what's under it moves up")
         cli = (site / "docs" / "Command-Line.html").read_text("utf-8")
         self.assertIn("<pre><code>hoard-cli sync --dry-run</code></pre>", cli)
         self.assertIn('<td data-label="Command"><code>login &lt;store&gt;</code></td>', cli,
@@ -601,7 +607,8 @@ class TheOtherPages(IsolatedTestCase):
         self.assertIn("<title>Hoard docs</title>", home, "the docs' home is named once")
         self.assertIn("<title>Settings · Hoard docs</title>", settings)
         index = json.loads((site / "docs" / "search.json").read_text("utf-8"))
-        self.assertTrue(any(s["page"] == "Stores.html" and s["anchor"] == "payhip" for s in index))
+        self.assertTrue(any(s["page"] == "store-payhip.html" and s["title"] == "Stores" for s in index))
+        self.assertTrue(any(s["page"] == "settings-look.html" and s["anchor"] == "themes" and s["title"] == "Settings › Look and feel" for s in index))
         self.assertIn('<b lang="en">English</b> · <a href="ja/Settings.html" lang="ja" hreflang="ja">日本語</a>', settings)
 
     def test_the_docs_in_other_languages(self):
@@ -614,12 +621,12 @@ class TheOtherPages(IsolatedTestCase):
                 ("ja", "ja", "ホーム", "設定", "Hoardドキュメント"), ("ko", "ko", "홈", "설정", "Hoard 문서"),
                 ("pt-BR", "pt-br", "Início", "Configurações", "Documentação do Hoard")):
             built = {p.stem for p in (site / "docs" / folder).glob("*.html")}
-            self.assertEqual(built, english - {"Development", "Releasing"}, lang)
+            self.assertEqual(built, {p for p in english if not re.match("Development|[Rr]eleasing", p)}, lang)
             page = (site / "docs" / folder / "Settings.html").read_text("utf-8")
             self.assertIn(f'<html lang="{lang}" data-folder="{folder}/">', page)
             self.assertIn(f"<title>{settings_title} · {title}</title>", page)
             self.assertIn(f'<a href="Settings.html" aria-current="page">{settings_title}</a>', page)
-            self.assertIn('<a href="../Development.html">Development</a>', (site / "docs" / folder / "index.html").read_text("utf-8"),
+            self.assertIn('<a href="../Development.html"><b>Development</b>', (site / "docs" / folder / "index.html").read_text("utf-8"),
                           "the English page, where there's no translation")
             self.assertIn('<p class="docs-langs"><a href="../Settings.html" lang="en" hreflang="en">English</a> · ', page)
             self.assertIn(f'<b lang="{lang}">', page)
@@ -629,7 +636,78 @@ class TheOtherPages(IsolatedTestCase):
             self.assertIn(f"<title>{title}</title>", (site / "docs" / folder / "index.html").read_text("utf-8"))
             self.assertIn(f"{home}", (site / "docs" / folder / "index.html").read_text("utf-8"))
             index = json.loads((site / "docs" / folder / "search.json").read_text("utf-8"))
-            self.assertTrue(any(s["page"] == "Stores.html" and s["anchor"] == "payhip" for s in index))
+            self.assertTrue(any(s["page"] == "store-payhip.html" for s in index))
+
+    def test_the_docs_are_short_pages_with_a_way_between_them(self):
+        """The wiki's long pages are areas on the website: the first page has a card for each part, in the sidebar too, and
+        each part has the way back to it and the pages before and after. None is the endless scroll the guide for Blender
+        was (17,000 words on one page), in any language."""
+        site = built_site()
+        for lang in ("", "ja/", "ko/", "pt-br/"):
+            at = site / "docs" / lang
+            for page, groups in docs_map.AREAS.items():
+                if not (at / f"{page}.html").is_file():
+                    continue   # (Releasing, in English only)
+                first = docs_map.FIRST_PAGE.get(page, page)
+                text = (at / f"{first}.html").read_text("utf-8")
+                cards = "".join(re.findall(r'<ul class="doc-cards">(.*?)</ul>', text, re.S))
+                made = re.findall(r'<a href="([\w.-]+)"', cards)
+                self.assertEqual(made, [f"{stem}.html" for _, those in groups for stem, _ in those], f"{lang}{first}: a card each, in order")
+                for stem in (stem for _, those in groups for stem, _ in those):
+                    part = (at / f"{stem}.html").read_text("utf-8")
+                    self.assertIn(f'<a href="{stem}.html" aria-current="page">', part, "marked in the sidebar")
+                    self.assertRegex(part, rf'<p class="doc-crumbs"><a href="\./">[^<]+</a> <span aria-hidden="true">›</span> <a href="{first}\.html">')
+                    self.assertIn('<a class="prev" rel="prev" ', part, stem)
+        for page in (site / "docs").glob("*.html"):
+            body = re.search(r'<main id="main" class="doc">(.*?)</main>', page.read_text("utf-8"), re.S).group(1)
+            words = len(docs.plain(re.sub(r'<ul class="doc-cards">.*?</ul>', "", body, flags=re.S)).split())
+            self.assertLess(words, 1300, f"{page.name}: cut it in docs_map.py")
+
+    def test_an_old_link_into_the_docs_goes_on_to_the_new_page(self):
+        """A heading that has a page of its own now, or is on one, was on its area's first page: what linked to it there
+        (by its English anchor, or its own in a translation) still leads to it, and every place it leads to is there."""
+        site = built_site()
+        settings = (site / "docs" / "Settings.html").read_text("utf-8")
+        self.assertIn('<span id="notifications" data-to="settings-notifications.html"></span>', settings)
+        self.assertIn('<span id="themes" data-to="settings-look.html#themes"></span>', settings)
+        japanese = (site / "docs" / "ja" / "Settings.html").read_text("utf-8")
+        self.assertIn('<span id="themes" data-to="settings-look.html#テーマ"></span>', japanese)
+        self.assertIn('<span id="テーマ" data-to="settings-look.html#テーマ"></span>', japanese)
+        for page in (site / "docs").rglob("*.html"):
+            text = page.read_text("utf-8")
+            ids = re.findall(r' id="([^"]+)"', text)
+            self.assertEqual(len(ids), len(set(ids)), f"{page.relative_to(site)}: an anchor twice")
+            for to in re.findall(r' data-to="([^"]+)"', text):
+                file, _, anchor = html.unescape(to).partition("#")
+                there = (page.parent / file).read_text("utf-8")
+                self.assertTrue(not anchor or f' id="{html.escape(anchor)}"' in there, f"{page.name}: {to}")
+        for old in ("whats-new-in-0200", "whats-new-in-080"):
+            self.assertIn(f'<span id="{old}" data-to="Hoard-for-Blender-Updates.html"></span>', (site / "docs" / "Hoard-for-Blender-Guide.html").read_text("utf-8"))
+
+    def test_the_map_of_the_docs_has_headings_that_are_there(self):
+        """A part that names a heading the wiki's page hasn't got stops the build, and so does a translation that can't be
+        cut in the same places."""
+        with tempfile.TemporaryDirectory() as tmp:
+            wiki = Path(tmp) / "wiki"
+            (wiki / "ja").mkdir(parents=True)
+            (wiki / "Home.md").write_text("[Settings](Settings#two)\n", "utf-8")
+            (wiki / "Settings.md").write_text("Words.\n\n## One\n\nFirst.\n\n### Two\n\n```\n# not a heading\n```\n\n## Three\n\nThird.\n", "utf-8")
+            areas = {"Settings": [(None, [("settings-one", ["one"])])]}
+            docs.build(Path(tmp) / "out", wiki, areas)
+            one = (Path(tmp) / "out" / "settings-one.html").read_text("utf-8")
+            self.assertIn("<h1>One</h1>", one)
+            self.assertRegex(one, r'<h2 id="two">Two<a')
+            self.assertNotIn("Third.", one)
+            self.assertIn("# not a heading", one)
+            first = (Path(tmp) / "out" / "Settings.html").read_text("utf-8")
+            self.assertIn("Third.", first)
+            self.assertNotIn("# not a heading", first)
+            self.assertIn('<a href="settings-one.html#two">Settings</a>', (Path(tmp) / "out" / "index.html").read_text("utf-8"), "a link goes to where it is now")
+            with self.assertRaises(docs.BrokenLink):
+                docs.build(Path(tmp) / "out", wiki, {"Settings": [(None, [("settings-four", ["four"])])]})
+            (wiki / "ja" / "設定.md").write_text(f"<!-- Translated from Settings (English {'0' * 12}). -->\n<p></p>\n\n## 一\n", "utf-8")
+            with self.assertRaises(docs.BrokenLink):
+                docs.build(Path(tmp) / "out", wiki, areas)
 
     def test_the_docs_sidebar_is_for_people_using_hoard(self):
         """The pages for working on Hoard itself (Development, Releasing) aren't in the sidebar of every page someone
@@ -637,7 +715,7 @@ class TheOtherPages(IsolatedTestCase):
         site = built_site()
         for lang in ("", "ja/", "ko/", "pt-br/"):
             stores = (site / "docs" / f"{lang}Stores.html").read_text("utf-8")
-            side = re.search(r'<nav aria-label="[^"]*">(.*?)</nav>', stores, re.S).group(1)
+            side = re.search(r'<nav id="docNav"[^>]*>(.*?)</nav>', stores, re.S).group(1)
             self.assertNotIn("Development.html", side, lang)
             self.assertNotIn("Releasing.html", side, lang)
             self.assertIn("Development.html", (site / "docs" / f"{lang}index.html").read_text("utf-8"), f"{lang}: Home links it")
@@ -654,7 +732,7 @@ class TheOtherPages(IsolatedTestCase):
                       'one library with pictures, search and tags, beside the Unity projects you use them in. Your files stay where they are.">', home)
         for page in sorted((site / "docs").rglob("*.html")):
             said = re.search(r'<meta name="description" content="([^"]*)">', page.read_text("utf-8")).group(1)
-            self.assertLessEqual(len(said), 200, page.name)
+            self.assertLessEqual(len(html.unescape(said)), 200, page.name)
             self.assertRegex(said, r"[.!?。！？…:)]$", f"{page.relative_to(site)}: {said}")
         self.assertEqual(docs.describe("One. Two."), "One. Two.")
         self.assertEqual(docs.describe("A first sentence. " + "word " * 60), "A first sentence.")
@@ -878,7 +956,7 @@ class TheDeploy(IsolatedTestCase):
         paths = re.search(r"paths: \[([^\]]*)\]", self.text).group(1)
         self.assertIn('"CHANGELOG.md"', paths, "and when the changelog does, for its What's new page")
         self.assertIn('"scripts/build_site_changelog.py"', paths)
-        for docs_source in ('"wiki/**"', '"scripts/build_site_docs.py"', '"scripts/site_chrome.py"'):
+        for docs_source in ('"wiki/**"', '"scripts/build_site_docs.py"', '"scripts/docs_map.py"', '"scripts/site_chrome.py"'):
             self.assertIn(docs_source, paths, "and when the docs, or every page's bar, change")
         self.assertIn('python3 scripts/build_site_docs.py "${{ env.listPublishDirectory }}/docs"', self.text)
         for renderer in ('"hoard/changelog.py"', '"hoard/versions.py"'):   # the page is made by these too

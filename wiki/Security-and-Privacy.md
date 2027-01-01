@@ -60,7 +60,7 @@ is in [PRIVACY.md](https://github.com/Soloflighter1010/Hoard-Asset-Manager/blob/
   Hoard's share server when you make or open a [short link](Sets#short-links) for a set, which it can't read: the
   set is locked on your computer first. The website's theme builder talks to it too, only when you copy a link to
   your theme or open one (6.0), and the theme is locked in the page first, the same way.
-- **Notifications through Apprise go only where you say** (5.2.0, off until you add an address in Settings). Hoard
+- **Notifications through Apprise go only where you say** (off until you add an address in Settings). Hoard
   sends the news you tick to the services you give it addresses for, directly (your own ntfy on your network too).
   The addresses hold those services' tokens, so they're kept as API keys are: Windows encrypts them with your
   account, macOS keeps them in your Keychain, Linux in your keyring. News about your library says how many (3 new

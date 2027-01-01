@@ -4,10 +4,14 @@ scripts/wiki_translations.py) become docs/ja/, docs/ko/ and docs/pt-br/, each pa
 In a language the website is in too (scripts/site_translations.py), the site's bar and footer are as well; the docs in
 the others have them in English.
 
-Run on deploy by build-listing.yml; nothing generated is kept in the repository. Each page gets the site's bar and
-footer (scripts/site_chrome.py), a sidebar from wiki/_Sidebar.md, a link on every heading, and the page's headings
-beside it; search.json lets the docs' search box find any section. A link to a page or heading that isn't there
-stops the build, so a broken link never reaches the site.
+Run on deploy by build-listing.yml; nothing generated is kept in the repository. The wiki's long pages are cut into
+shorter ones here, as scripts/docs_map.py says: each becomes an area, its first page a card for each of its parts, and
+each part a page of its own. An old link to a heading that moved goes on to where it is now (site-ui/site.js).
+
+Each page gets the site's bar and footer (scripts/site_chrome.py), a sidebar from wiki/_Sidebar.md with the pages of the
+area it's in, a link on every heading, the page's headings beside it, and the page before and after it; search.json lets
+the docs' search box find any section. A link to a page or heading that isn't there stops the build, so a broken link
+never reaches the site.
 
     python3 scripts/build_site_docs.py OUT_FOLDER
 
@@ -39,12 +43,14 @@ import json
 import os
 import re
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
 
 REPO = Path(__file__).resolve().parent.parent
 WIKI = REPO / "wiki"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import docs_map  # noqa: E402
 import site_translations  # noqa: E402
 from site_chrome import COMPARE, GITHUB, footer, header, preloads  # noqa: E402
 from wiki_translations import FIRST, ISSUE, LANGS, UNTRANSLATED  # noqa: E402
@@ -61,24 +67,24 @@ FOLDER = {"en": "", **{code: f"{code.lower()}/" for code in LANGS}}
 UI = {
     "en": {"name": "English", "docs": "Hoard docs", "skip": "Skip to the page", "search": "Search the docs",
            "none": "Nothing in the docs matches that.", "pages": "Docs pages", "toc": "On this page",
-           "anchor": "Link to this section",
+           "anchor": "Link to this section", "before": "Previous", "after": "Next",
            "edit": "These docs are written in the repository's <code>wiki/</code> folder, and are also\n"
                    '        <a href="{wiki}">on GitHub\'s wiki</a>.\n        <a href="{source}">Suggest a change to this page</a>.'},
     "ja": {"docs": "Hoardドキュメント", "skip": "本文へ移動", "search": "ドキュメントを検索",
            "none": "一致するものがありません。", "pages": "ドキュメントのページ", "toc": "このページの内容",
-           "anchor": "このセクションへのリンク",
+           "anchor": "このセクションへのリンク", "before": "前のページ", "after": "次のページ",
            "edit": 'このページはリポジトリの <code>wiki/ja/</code> フォルダーで書かれていて、<a href="{wiki}">GitHubのwiki</a>にもあります。'
                    'AIの助けを借りて<a href="{english}">英語版</a>から翻訳したので、内容が違うときは英語版が正しい情報です。'
                    '<a href="{issue}">翻訳の修正</a>で教えてください。'},
     "ko": {"docs": "Hoard 문서", "skip": "본문으로 건너뛰기", "search": "문서 검색",
            "none": "맞는 것이 없어요.", "pages": "문서 페이지", "toc": "이 페이지의 내용",
-           "anchor": "이 섹션으로 가는 링크",
+           "anchor": "이 섹션으로 가는 링크", "before": "이전 페이지", "after": "다음 페이지",
            "edit": '이 페이지는 저장소의 <code>wiki/ko/</code> 폴더에서 쓰고, <a href="{wiki}">GitHub wiki</a>에도 있어요. '
                    'AI의 도움을 받아 <a href="{english}">영어판</a>에서 번역해서, 내용이 다르면 영어판이 맞는 정보예요. '
                    '<a href="{issue}">번역 수정</a>으로 알려 주세요.'},
     "pt-BR": {"docs": "Documentação do Hoard", "skip": "Ir para o conteúdo", "search": "Buscar na documentação",
               "none": "Nada na documentação corresponde a isso.", "pages": "Páginas da documentação", "toc": "Nesta página",
-              "anchor": "Link para esta seção",
+              "anchor": "Link para esta seção", "before": "Página anterior", "after": "Próxima página",
               "edit": 'Esta página é escrita na pasta <code>wiki/pt-BR/</code> do repositório e também está <a href="{wiki}">na wiki do '
                       'GitHub</a>. Foi traduzida da <a href="{english}">versão em inglês</a> com a ajuda de IA: se as duas disserem coisas '
                       'diferentes, vale a em inglês. Conte em <a href="{issue}">correção de tradução</a>.'},
@@ -112,9 +118,21 @@ def slug(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
+def marks(text: str) -> list[tuple[int, int, str]]:
+    """Every heading on a page, in turn: the line it's on, its level and its words. (A # in a code block isn't one.)"""
+    out, code = [], False
+    for n, line in enumerate(text.splitlines()):
+        if FENCE.match(line):
+            code = not code
+        m = None if code else HEADING.match(line)
+        if m:
+            out.append((n, len(m.group(1)), m.group(2)))
+    return out
+
+
 def headings(text: str) -> list[str]:
     """Every heading's anchor on a page, in turn."""
-    return [slug(h) for h in re.findall(r"^#{1,6}\s+(.+?)\s*$", text, re.M)]
+    return [slug(words) for _, _, words in marks(text)]
 
 
 def page_file(name: str) -> str:
@@ -122,24 +140,98 @@ def page_file(name: str) -> str:
     return "index.html" if name == "Home" else f"{name}.html"
 
 
+@dataclass
+class Doc:
+    """One of the website's docs pages: a wiki page, or a part of one (docs_map.py). file: its file; name: the wiki page
+    it's from, in its language, and page: that page in English; text: its Markdown; title: a part's (its first heading);
+    at: the anchor of that heading, on the wiki's page; also: its headings' English anchors, in a translation."""
+    file: str
+    name: str
+    page: str
+    text: str
+    title: str = ""
+    at: str = ""
+    also: dict[str, str] = field(default_factory=dict)
+
+
+def cut(text: str, english: list[str], parts: list[tuple[str, list[str]]]) -> tuple[str, list[tuple[str, str, str]], dict[int, str]]:
+    """A wiki page cut into its parts (docs_map.py's: each one's file, and the English anchors of the headings on it).
+    english: the page's headings in English, in turn, so a translation is cut in the same places. Returns what's left for
+    the area's first page, each part's title, its heading's anchor and its text, and the part each heading went to, by
+    its number. A part's first heading is its title, and what's under it moves up to match."""
+    lines, found = text.splitlines(), marks(text)
+    wanted = {a: (n, k) for n, (_, anchors) in enumerate(parts) for k, a in enumerate(anchors)}
+    missing = [a for a in wanted if a not in english]
+    if missing:
+        raise BrokenLink(f"docs_map.py: no heading #{missing[0]}")
+    ends = [n for n, _, _ in found[1:]] + [len(lines)]
+    above: list[tuple[int, tuple[int, int] | None, int]] = []   # the headings this one is under: (level, its place, where that began)
+    pieces: dict[tuple[int, int], list[str]] = {}
+    left, went = lines[:found[0][0]] if found else lines, {}
+    titles: dict[int, tuple[str, str]] = {}
+    for k, (line, level, words) in enumerate(found):
+        above = [a for a in above if a[0] < level]
+        place, top = (wanted[english[k]], level) if english[k] in wanted else (above[-1][1:] if above else (None, 0))
+        above.append((level, place, top))
+        body = lines[line + 1:ends[k]]
+        if place is None:
+            left += lines[line:ends[k]] if english[k] not in docs_map.NOT_ON_THE_SITE else []
+            continue
+        went[k] = parts[place[0]][0]
+        if english[k] in wanted and place[1] == 0:
+            titles[place[0]] = (re.sub(r"[*`]", "", words), slug(words))
+            pieces.setdefault(place, []).extend(body)
+        else:   # (under the title, a level 2 heading; under that, a level 3 one)
+            pieces.setdefault(place, []).extend(["", "#" * (level - top + (1 if place[1] == 0 else 2)) + f" {words}", *body])
+    out = [(*titles[n], "\n".join(line for k in range(len(anchors)) for line in [*pieces.get((n, k), []), ""]))
+           for n, (_, anchors) in enumerate(parts)]
+    return "\n".join(left), out, went
+
+
 class Pages:
     """The wiki's pages in one language, by the name their address uses, and the headings on each, for checking
     links. A translation's pages (english: the English ones) each go at its English page's address, and can link to
-    an English page that has no translation."""
+    an English page that has no translation. areas: how its long pages are cut (docs_map.py's, for the wiki itself)."""
 
-    def __init__(self, folder: Path = WIKI, english: Pages | None = None):
+    def __init__(self, folder: Path = WIKI, english: Pages | None = None, areas: dict | None = None):
         self.text = {p.stem: p.read_text("utf-8") for p in sorted(folder.glob("*.md"))}
-        self.anchors = {n: set(headings(t)) for n, t in self.text.items()}
+        self.anchors = {n: headings(t) for n, t in self.text.items()}
         self.english = english
+        self.areas = english.areas if english else areas if areas is not None else docs_map.AREAS if folder == WIKI else {}
         self.source = {}   # each page's English page, by its own name
         for name, text in self.text.items():
             m = FIRST.match(text) if english else None
             self.source[name] = m.group("page") if m else name
         self.named = {en: name for name, en in self.source.items() if not name.startswith("_")}   # and back
+        self.docs: dict[str, Doc] = {}   # the website's pages, by their files
+        self.moved: dict[tuple[str, str], tuple[str, str]] = {}   # where a heading went: (its page, its anchor): (the file, the anchor there)
+        for name in self.text:
+            if not name.startswith("_"):
+                self._cut(name)
 
-    def href(self, target: str, here: str) -> str:
-        """Where a link in a wiki page goes, on the site: another page (and a heading on it), a heading on this one,
-        or an https address. Anything else is a broken link."""
+    def _cut(self, name: str) -> None:
+        """A wiki page as the website's: its first page, and a page for each of its parts."""
+        page, text = self.source[name], self.text[name]
+        here, there = self.anchors[name], (self.english or self).anchors.get(page, [])
+        same = len(here) == len(there)   # (a translation has its English page's headings, in the same order)
+        names = {t: e for t, e in zip(here, there) if e not in set(here)} if self.english and same else {}   # (not one a heading of its own has)
+        parts = [part for _, those in self.areas.get(page, []) for part in those]
+        if not parts:
+            self.docs[page_file(page)] = Doc(page_file(page), name, page, text, also=names)
+            return
+        if not same:
+            raise BrokenLink(f"{name}: {len(here)} headings, and {page} has {len(there)}, so it can't be cut in the same places")
+        left, pieces, went = cut(text, there, parts)
+        self.docs[page_file(page)] = Doc(page_file(page), name, page, left, also=names)
+        for (stem, _), (title, at, piece) in zip(parts, pieces):
+            self.docs[f"{stem}.html"] = Doc(f"{stem}.html", name, page, piece, title, at, names)
+        titles = {at for _, at, _ in pieces}
+        for k, stem in went.items():
+            self.moved[name, here[k]] = (f"{stem}.html", "" if here[k] in titles else here[k])
+
+    def href(self, target: str, here: str, file: str) -> str:
+        """Where a link on one of the website's pages goes (file: that page's, from the wiki's page here): another page
+        (and a heading on it), a heading on this one, or an https address. Anything else is a broken link."""
         if re.match(r"https://[^\s\"<>]+$", target):
             return target
         name, _, anchor = target.partition("#")
@@ -151,7 +243,8 @@ class Pages:
             raise BrokenLink(f"{here}: a link to {target}: no page {name}")
         if anchor and anchor not in pages.anchors[name]:
             raise BrokenLink(f"{here}: a link to {target}: no heading #{anchor} on {name}")
-        return (up + page_file(pages.source[name]) if name != here else "") + (f"#{anchor}" if anchor else "")
+        there, anchor = pages.moved.get((name, anchor), (page_file(pages.source[name]), anchor))
+        return ("" if not up and there == file and anchor else up + there) + (f"#{anchor}" if anchor else "")
 
 
 def inline(text: str, link) -> str:
@@ -347,62 +440,99 @@ class Renderer:
         return i
 
 
-def sidebar(pages: Pages, current: str, lang: str = "en") -> tuple[str, dict[str, str]]:
-    """The docs' sidebar, from wiki/_Sidebar.md: its groups and links, with the page you're on marked (current: its
-    English name). In a translation, each page under its own name, and an English page it has no translation of from
-    the English docs. Also each page's title, as the sidebar names it, by English name."""
+def contents(pages: Pages, lang: str = "en") -> tuple[list[tuple[str, list[str]]], dict[str, str]]:
+    """What the docs' sidebar lists, from wiki/_Sidebar.md: each group's name, in the docs' language, and its pages (by
+    their English names); and each page's title as it names it. In a translation, each page has its own name, and an
+    English page with no translation its English one."""
     english = pages.english or pages
-    titles, groups, group = {}, [], None
+    titles, groups = {}, []
     for line in english.text.get("_Sidebar", "").splitlines():
         line = line.strip()
         m = re.match(r"^(?:- )?\*{0,2}\[([^\]]+)\]\(([^)#]+)\)\*{0,2}$", line)
         if m:
-            name = m.group(2)
-            titles[name] = m.group(1)
-            if group is None:
-                group = ("", [])
-                groups.append(group)
-            group[1].append(name)
+            titles[m.group(2)] = m.group(1)
+            if not groups:
+                groups.append(("", []))
+            groups[-1][1].append(m.group(2))
             continue
         m = re.match(r"^\*\*(.+)\*\*$", line)
         if m:
-            group = (m.group(1), [])
-            groups.append(group)
-    href = {n: page_file(n) for n in titles}
+            groups.append((LANGS[lang]["groups"].get(m.group(1), m.group(1)) if pages.english else m.group(1), []))
     if pages.english:
         for name in titles:
             if name in pages.named:
                 titles[name] = LANGS[lang]["home"] if name == "Home" else pages.named[name].replace("-", " ")
-            else:
-                href[name] = "../" + href[name]
+    return groups, titles
+
+
+def parts_of(pages: Pages, page: str, lang: str) -> list[tuple[str, str, list[Doc]]]:
+    """The parts of a wiki page's area, in their groups: each group's name in English and in the docs' language ("" for an
+    area with no groups), and its pages. The area whose first page is another wiki page has those of both (docs_map.py)."""
+    page = next((of for of, first in docs_map.FIRST_PAGE.items() if first == page and of in pages.areas), page)
+    return [(group["en"] if group else "", group[lang] if group else "", [pages.docs[f"{stem}.html"] for stem, _ in those])
+            for group, those in pages.areas.get(page, [])] if page in pages.named else []
+
+
+def sidebar(pages: Pages, doc: Doc, lang: str = "en") -> str:
+    """The docs' sidebar: its groups and pages, and under the one you're in, that area's own pages (in groups that open
+    and close, in a long area), with the one you're on marked."""
+    groups, titles = contents(pages, lang)
+    area = docs_map.FIRST_PAGE.get(doc.page, doc.page)
+
+    def link(file: str, title: str) -> str:
+        """A page's line, marked when it's this one."""
+        here = ' aria-current="page"' if file == doc.file else ""
+        return f'<a href="{file}"{here}>{html.escape(title)}</a>'
+
+    def inside(name: str) -> str:
+        """The pages of the area you're in, under its line."""
+        out = []
+        for _, group, docs in parts_of(pages, name, lang):
+            these = "".join(f"<li>{link(d.file, d.title)}</li>" for d in docs)
+            opened = " open" if doc in docs else ""
+            out.append(f"<li><details{opened}><summary>{html.escape(group)}</summary><ul>{these}</ul></details></li>" if group else these)
+        return f'<ul class="docs-area">{"".join(out)}</ul>' if out else ""
+
     parts = []
     for label, names in groups:
-        if current not in names and set(names) <= UNTRANSLATED:
+        if area not in names and set(names) <= UNTRANSLATED:
             continue   # (Development and Releasing, for people working on Hoard itself: linked from Home, not listed)
         if label:
-            parts.append(f"<h2>{html.escape(LANGS[lang]['groups'].get(label, label) if pages.english else label)}</h2>")
-        here = ' aria-current="page"'
-        parts.append("<ul>" + "".join(
-            f'<li><a href="{href[n]}"{here if n == current else ""}>{html.escape(titles[n])}</a></li>'
-            for n in names) + "</ul>")
-    return "\n".join(parts), titles
+            parts.append(f"<h2>{html.escape(label)}</h2>")
+        lines = []
+        for n in (n for n in names if n not in docs_map.FIRST_PAGE or docs_map.FIRST_PAGE[n] not in names):
+            away = "../" if pages.english and n not in pages.named else ""   # (an English page, from a translation)
+            lines.append(f"<li>{link(away + page_file(n), titles[n])}{inside(n) if n == area and not away else ''}</li>")
+        parts.append("<ul>" + "".join(lines) + "</ul>")
+    return "\n".join(parts)
 
 
-def languages(lang: str, page: str, have: dict[str, set[str]]) -> tuple[str, str]:
+def in_order(pages: Pages, lang: str) -> list[tuple[str, str]]:
+    """Every page's file and title in the order they're read: the sidebar's, each area's parts after its first page."""
+    groups, titles = contents(pages, lang)
+    out = []
+    for _, names in groups:
+        for name in names:
+            if name in pages.named and name not in docs_map.FIRST_PAGE:
+                out.append((page_file(name), titles[name]))
+                out += [(d.file, d.title) for _, _, docs in parts_of(pages, name, lang) for d in docs]
+    return out
+
+
+def languages(lang: str, file: str, have: dict[str, set[str]]) -> tuple[str, str]:
     """This page in each language the docs are in (that language's first page, where it has no such page): links for
     the sidebar, and the <link rel="alternate"> lines for search engines."""
     links, alternates = [], []
     for code in have:
-        there = (page_file(page) if page in have[code] else "index.html")
-        path = FOLDER[code] + there
-        if page in have[code]:
+        path = FOLDER[code] + (file if file in have[code] else "index.html")
+        if file in have[code]:
             alternates.append(f'  <link rel="alternate" hreflang="{code}" href="{SITE}{path}">\n')
         if code == lang:
             links.append(f'<b lang="{code}">{UI[code]["name"]}</b>')
         else:
             links.append(f'<a href="{"" if lang == "en" else "../"}{path}" lang="{code}" hreflang="{code}">{UI[code]["name"]}</a>')
     if len(alternates) > 1:
-        alternates.append(f'  <link rel="alternate" hreflang="x-default" href="{SITE}{page_file(page)}">\n')
+        alternates.append(f'  <link rel="alternate" hreflang="x-default" href="{SITE}{file}">\n')
     else:
         alternates = []
     return f'<p class="docs-langs">{" · ".join(links)}</p>', "".join(alternates)
@@ -443,14 +573,15 @@ PAGE = """<!doctype html>
         <input id="docSearch" type="search" placeholder="{search}" aria-label="{search}" autocomplete="off" data-none="{none}">
         <ol id="docResults" hidden></ol>
       </div>
-      <nav aria-label="{pages}">
+      <button type="button" class="docs-open" popovertarget="docNav">{pages}</button>
+      <nav id="docNav" aria-label="{pages}" popover>
 {sidebar}
       </nav>
     </aside>
     <main id="main" class="doc">
-      <h1>{title}</h1>
+{crumbs}      <h1>{title}</h1>
 {body}
-      <p class="doc-edit small">{edit}</p>
+{beside}      <p class="doc-edit small">{edit}</p>
     </main>
     <nav class="doc-toc" aria-label="{toc}">{tocs}</nav>
   </div>
@@ -463,8 +594,17 @@ PAGE = """<!doctype html>
 
 
 def plain(fragment: str) -> str:
-    """Text of an HTML fragment, for search and the description."""
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+    """Text of an HTML fragment, for search and the description: no space where a bold word or a link begins and ends."""
+    text = re.sub(r"</?(?:a|b|i|em|strong|code|kbd|span)\b[^>]*>", "", fragment)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text))).strip()
+
+
+def opening(body: str) -> str:
+    """What a page says before its first heading, without its pictures, or its tables and commands, whose words make no
+    sentence. Where there's only a table, what its rows say."""
+    first = re.sub(r"<figure.*?</figure>", "", body.split("<h2", 1)[0], flags=re.S)
+    said = plain(re.sub(r"<table>.*?</table>|<pre.*?</pre>", "", first, flags=re.S))
+    return said or ". ".join(plain(row).rstrip(".") for row in re.findall(r"<tr><td[^>]*>.*?</td><td[^>]*>(.*?)</td>", first, re.S))
 
 
 def describe(text: str, limit: int = 200) -> str:
@@ -472,7 +612,7 @@ def describe(text: str, limit: int = 200) -> str:
     fit in limit characters, so it never stops part way through one ("...up to date when creators"). A first sentence
     longer than that ends at a word, with an ellipsis."""
     text = re.sub(r"\s+([,.;:!?)、。])(?=\s|$)", r"\1", text)   # (no space left before a comma where a link was)
-    sentences = re.split(r"(?<=[.!?])\s+|(?<=[。！？])\s*", text)
+    sentences = re.split(r"(?<=[.!?])(?<!\.\.\.)\s+|(?<=[。！？])\s*", text)   # (a button's "Share..." ends none)
     out = ""
     for sentence in filter(None, sentences):
         joined = f"{out} {sentence}".strip() if not re.search(r"[。！？]$", out) else out + sentence
@@ -487,88 +627,194 @@ def describe(text: str, limit: int = 200) -> str:
     return cut.rstrip(",;: ") + "…"
 
 
-def build(out: Path, folder: Path = WIKI) -> list[str]:
+def build(out: Path, folder: Path = WIKI, areas: dict | None = None) -> list[str]:
     """Write every page to out (a folder: docs/ on the site) with search.json, and each translation's to its own
     folder in it (docs/ja/, docs/pt-br/). Returns the pages written. Raises BrokenLink for a link to a page or heading that isn't
-    there."""
-    english = Pages(folder)
+    there. areas: how the long pages are cut, when not as docs_map.py says."""
+    english = Pages(folder, areas=areas)
     every = {"en": english}
     every.update({lang: Pages(folder / lang, english) for lang in LANGS if (folder / lang).is_dir()})
-    have = {lang: set(pages.named) for lang, pages in every.items()}
+    have = {lang: set(pages.docs) for lang, pages in every.items()}
     written = []
     for lang, pages in every.items():
         written += [FOLDER[lang] + f for f in _build(lang, pages, out / FOLDER[lang], have, out.parent / "videos")]
     return written
 
 
-def also(pages: Pages, name: str) -> dict[str, str]:
-    """Each heading's anchor on a translation's page, and the same heading's in English, so a link with the English one
-    (from the English page, or an old one) still leads there."""
-    page = pages.source[name]
-    if not pages.english or page not in pages.english.text:
-        return {}
-    ours, theirs = headings(pages.english.text[page]), headings(pages.text[name])
-    taken = set(theirs)   # (one a heading of its own has already)
-    return {t: e for t, e in zip(theirs, ours) if e not in taken} if len(ours) == len(theirs) else {}
-
-
-def bar_and_footer(lang: str, page: str, up: str, have: dict[str, set[str]]) -> tuple[str, str]:
+def bar_and_footer(lang: str, doc: Doc, up: str, have: dict[str, set[str]]) -> tuple[str, str]:
     """The site's bar and footer for a docs page, with the links to it in the docs' other languages (the docs' first page
     there, for a page one hasn't got), themselves in the page's language."""
-    tab = COMPARE if page == "Hoard-and-Other-Tools" else "docs/"   # (the comparison has a tab of its own)
-    langs = {code: f"docs/{FOLDER[code]}" + (page_file(page) if page in there and page != "Home" else "") for code, there in have.items()}
+    tab = COMPARE if doc.page == "Hoard-and-Other-Tools" else "docs/"   # (the comparison has a tab of its own)
+    langs = {code: f"docs/{FOLDER[code]}" + (doc.file if doc.file in there and doc.page != "Home" else "") for code, there in have.items()}
     if lang == "en":
         return header(tab, up=up, langs=langs), footer(up=up, langs=langs)
     folder, said = f"docs/{FOLDER[lang]}", site_translations.words(lang)
     return tuple(site_translations.chrome(part, lang, langs, folder, said) for part in (header(tab, langs=langs), footer(langs=langs)))
 
 
+@dataclass
+class Drawn:
+    """A docs page's HTML, with what other pages say of it: its title, its opening words, its headings and its first
+    picture."""
+    body: str
+    title: str
+    intro: str
+    headings: list[tuple[int, str, str]]
+    picture: str
+
+
+def card(file: str, title: str, said: str, picture: str = "", old: str = "") -> str:
+    """One card on an area's first page (or the docs'): a page's title, what it's about, and its first picture. old: the
+    old anchors of what's on it now."""
+    shown = f'<img src="{picture}" alt="" loading="lazy" decoding="async">' if picture else ""
+    return (f'<li{" class=has-picture" if picture else ""}>{old}<a href="{html.escape(file, quote=True)}">{shown}<b>{html.escape(title)}</b>'
+            f"<span>{html.escape(said)}</span></a></li>")
+
+
+def about(drawn: Drawn) -> str:
+    """What a page's card says: its opening words, or its first headings where it starts with one."""
+    if drawn.intro:
+        return describe(drawn.intro, 140)
+    first, *more = [words for level, _, words in drawn.headings if level == 2] or [""]
+    for words in more:
+        if len(first) + len(words) > 140:
+            break
+        first += f" · {words}"
+    return first
+
+
+def cards(pages: Pages, doc: Doc, drawn: dict[str, Drawn], lang: str) -> str:
+    """The cards on an area's first page, in their groups. Each has the anchors its sections had while they were on this
+    page, in the docs' language and in English, with where each is now (site-ui/site.js sends an old link there)."""
+    groups = parts_of(pages, doc.page, lang)
+    was: dict[str, dict[str, str]] = {}   # {the part's file: {an old anchor: where it is now}}
+    for (name, anchor), (file, now) in pages.moved.items():
+        if name == doc.name:
+            for old in (anchor, doc.also.get(anchor, anchor)):
+                was.setdefault(file, {})[old] = file + (f"#{now}" if now else "")
+    for old, stem in docs_map.MOVED.get(doc.page, {}).items():
+        if f"{stem}.html" in pages.docs:
+            was.setdefault(f"{stem}.html", {})[old] = f"{stem}.html"
+    out = []
+    for english, group, docs in groups:
+        if group:
+            out.append(f'<h2 id="part-{slug(english)}">{html.escape(group)}</h2>')
+        out.append('<ul class="doc-cards">' + "".join(
+            card(d.file, drawn[d.file].title, about(drawn[d.file]), drawn[d.file].picture, "".join(
+                f'<span id="{html.escape(old, quote=True)}" data-to="{html.escape(to, quote=True)}"></span>' for old, to in was.get(d.file, {}).items()))
+            for d in docs) + "</ul>")
+    shown = {d.file for _, _, docs in groups for d in docs}
+    away = "".join(f'<span id="{html.escape(old, quote=True)}" data-to="{html.escape(to, quote=True)}"></span>'
+                   for file, those in was.items() if file not in shown for old, to in those.items())
+    return "\n".join([*out, *([f"<p hidden>{away}</p>"] if away else [])]) if out else ""
+
+
+def find_your_way(body: str, pages: Pages, drawn: dict[str, Drawn], up: str) -> str:
+    """Home's table of what to read for what, as cards: a page each, with what it's for."""
+    table = re.search(r'<div class="table"><table>(?:(?!</table>).)*?</table></div>', body, re.S)
+    if not table:
+        return body
+    made, had = [], set()
+    for row in re.findall(r"<tr>(<td.*?)</tr>", table.group(0), re.S):
+        want, where = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[:2]
+        for to, title in re.findall(r'<a href="([^"]+)">(.*?)</a>', where):
+            file = html.unescape(to).partition("#")[0]
+            if to in had or not drawn.get(file) and not to.startswith("../"):
+                continue
+            had.add(to)
+            picture = drawn[file].picture if file in drawn else ""
+            made.append(card(html.unescape(to), plain(title), plain(want), picture))
+    return body[:table.start()] + f'<ul class="doc-cards">{"".join(made)}</ul>' + body[table.end():] if made else body
+
+
 def _build(lang: str, pages: Pages, out: Path, have: dict[str, set[str]], videos: Path | None = None) -> list[str]:
     """Write one language's pages, returning the files written. videos: the site's videos/ folder."""
     ui, up = UI[lang], "../" if lang == "en" else "../../"
     out.mkdir(parents=True, exist_ok=True)
-    index, written = [], []
-    for name, text in pages.text.items():
-        if name.startswith("_"):
-            continue
-        page = pages.source[name]
-        r = Renderer(lambda target, here=name: pages.href(target, here), ui["anchor"], up, videos, also(pages, name))
-        body = r.blocks(text.splitlines())
-        side, titles = sidebar(pages, page, lang)
-        title = ui["docs"] if page == "Home" else titles.get(page, name.replace("-", " "))
-        intro = describe(plain(body.split("<h2", 1)[0])) or f"{title}: Hoard's documentation."
+    _, titles = contents(pages, lang)
+    drawn: dict[str, Drawn] = {}
+    for doc in pages.docs.values():
+        r = Renderer(lambda target, doc=doc: pages.href(target, doc.name, doc.file), ui["anchor"], up, videos, doc.also)
+        body = r.blocks(doc.text.splitlines())
+        title = doc.title or (ui["docs"] if doc.page == "Home" else titles.get(doc.page, doc.name.replace("-", " ")))
+        first = re.search(r'<figure class="doc-pic[^>]*><a href="([^"]+)"', body)
+        drawn[doc.file] = Drawn(body, title, opening(body), r.headings,
+                                first.group(1) if first else "")
+    for of, docs in ((doc, [d for _, _, those in parts_of(pages, doc.page, lang) for d in those]) for doc in pages.docs.values() if not doc.title):
+        if not drawn[of.file].picture:   # (an area with no picture on its first page shows its first part's, on the docs' first page)
+            drawn[of.file].picture = next((drawn[d.file].picture for d in docs if drawn[d.file].picture), "")
+    order = in_order(pages, lang)
+    index = []
+    for doc in pages.docs.values():
+        page, it = doc.page, drawn[doc.file]
+        body, title = it.body, it.title
+        found = list(it.headings)
+        if doc.page == "Home":
+            body = find_your_way(body, pages, drawn, up)
+        elif not doc.title:   # an area's first page: its intro, its cards, then what's left
+            made = cards(pages, doc, drawn, lang)
+            if made:
+                intro, h2, rest = body.partition("<h2")
+                body = "\n".join(filter(None, (intro.rstrip(), made, h2 + rest)))
+                found = [(2, f"part-{slug(english)}", group) for english, group, _ in parts_of(pages, page, lang) if group] + found
+        area = docs_map.FIRST_PAGE.get(page, page)
+        under = titles.get(area, "") if doc.title else ""   # (the area a part is in)
+        intro = describe(it.intro) or f"{f'{under}: ' if under else ''}{title}: Hoard's documentation."
         toc = "".join(f'<a class="l{lvl}" href="#{html.escape(a, quote=True)}">{html.escape(t)}</a>'
-                      for lvl, a, t in r.headings if lvl <= 3)
+                      for lvl, a, t in found if lvl <= 3)
         toc = f"<h2>{ui['toc']}</h2>{toc}" if toc else ""
-        langs, alternates = languages(lang, page, have)
-        edit = ui["edit"].format(wiki=f"{GITHUB}/wiki/{quote(name)}", source=f"{GITHUB}/blob/main/wiki/{quote(name)}.md",
-                                 english=f"../{page_file(page)}", issue=html.escape(ISSUE, quote=True))
-        top, foot = bar_and_footer(lang, page, up, have)
+        langs, alternates = languages(lang, doc.file, have)
+        edit = ui["edit"].format(wiki=f"{GITHUB}/wiki/{quote(doc.name)}" + (f"#{quote(doc.at)}" if doc.at else ""),
+                                 source=f"{GITHUB}/blob/main/wiki/{quote(doc.name)}.md",
+                                 english=f"../{doc.file}", issue=html.escape(ISSUE, quote=True))
+        top, foot = bar_and_footer(lang, doc, up, have)
         folder = f' data-folder="{FOLDER[lang]}"' if FOLDER[lang] else ""   # (the site's pages in it: site-ui/say.js)
-        card, card_said = CARD[lang]
+        social, social_said = CARD[lang]
+        headtitle = title if page == "Home" else " · ".join(filter(None, (title, under, ui["docs"])))
         text = (PAGE.replace("{header}", top).replace("{footer}", foot).replace("{folder}", folder)
                 .replace("{preloads}", preloads(up)).replace("{alternates}", alternates).replace("{up}", up)
-                .replace("{langs}", langs).replace("{sidebar}", side).replace("{tocs}", toc).replace("{edit}", edit)
+                .replace("{langs}", langs).replace("{sidebar}", sidebar(pages, doc, lang)).replace("{tocs}", toc).replace("{edit}", edit)
+                .replace("{crumbs}", crumbs(doc, area, under, ui)).replace("{beside}", beside(doc.file, order, ui))
                 .replace("{lang}", lang).replace("{skip}", ui["skip"]).replace("{docs}", ui["docs"])
                 .replace("{search}", ui["search"]).replace("{none}", ui["none"]).replace("{pages}", ui["pages"])
-                .replace("{toc}", ui["toc"]).replace("{SITE}", SITE).replace("{file}", FOLDER[lang] + page_file(page))
-                .replace("{card}", card).replace("{card_said}", html.escape(card_said, quote=False))
+                .replace("{toc}", ui["toc"]).replace("{SITE}", SITE).replace("{file}", FOLDER[lang] + doc.file)
+                .replace("{card}", social).replace("{card_said}", html.escape(social_said, quote=False))
                 .replace("{description}", html.escape(intro, quote=True))
-                .replace("{headtitle}", html.escape(title if page == "Home" else f"{title} · {ui['docs']}"))
+                .replace("{headtitle}", html.escape(headtitle))
                 .replace("{title}", html.escape(title))
                 .replace("{body}", body))
         if folder:
             text = site_translations.with_words(text, site_translations.scripts_words(lang))
-        (out / page_file(page)).write_text(text, "utf-8")
-        written.append(page_file(page))
-        # search: each section, by its heading, with its words
-        sections = re.split(r'(?=<h[23] id=")', body)
-        for sec in sections:
+        (out / doc.file).write_text(text, "utf-8")
+        # search: each section, by its heading, with its words, and the page it's on
+        where = " › ".join(filter(None, (under, title)))
+        for sec in re.split(r'(?=<h[23] id=")', it.body):
             m = re.match(r'<h[23] id="([^"]+)">(.*?)<a class="anchor"', sec)
-            index.append({"page": page_file(page), "title": title, "anchor": m.group(1) if m else "",
+            index.append({"page": doc.file, "title": where if m else under, "anchor": m.group(1) if m else "",
                           "heading": plain(m.group(2)) if m else title, "text": plain(sec)[:1200]})
     (out / "search.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), "utf-8")
-    return written
+    return list(pages.docs)
+
+
+def crumbs(doc: Doc, area: str, under: str, ui: dict[str, str]) -> str:
+    """The way back from a page, above its title: the docs' first page, and the area a part is in."""
+    if doc.page == "Home":
+        return ""
+    up = f' <span aria-hidden="true">›</span> <a href="{page_file(area)}">{html.escape(under)}</a>' if under else ""
+    return f'      <p class="doc-crumbs"><a href="./">{ui["docs"]}</a>{up}</p>\n'
+
+
+def beside(file: str, order: list[tuple[str, str]], ui: dict[str, str]) -> str:
+    """The pages before and after this one, at its foot."""
+    at = next((n for n, (f, _) in enumerate(order) if f == file), None)
+    if at is None:
+        return ""
+    links = []
+    for n, rel, label in ((at - 1, "prev", ui["before"]), (at + 1, "next", ui["after"])):
+        if 0 <= n < len(order):
+            to, title = order[n]
+            links.append(f'<a class="{rel}" rel="{rel}" href="{"./" if to == "index.html" else to}"><small>{label}</small>{html.escape(title)}</a>')
+    return f'      <nav class="doc-beside" aria-label="{ui["before"]}, {ui["after"]}">{"".join(links)}</nav>\n' if links else ""
 
 
 def main(argv: list[str]) -> int:

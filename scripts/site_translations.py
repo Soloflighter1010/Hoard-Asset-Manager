@@ -322,12 +322,11 @@ def docs(lang: str) -> dict[str, dict[str, str]]:
         return {}
     english = Pages(WIKI)
     out = {}
-    for name, page in Pages(WIKI / lang, english).source.items():
-        if not name.startswith("_"):
-            ours, theirs = headings(english.text[page]), headings((WIKI / lang / f"{name}.md").read_text("utf-8"))
-            if len(ours) != len(theirs):
-                raise ValueError(f"wiki/{lang}/{name}.md has {len(theirs)} headings, and wiki/{page}.md {len(ours)}: a link can't be matched")
-            out["index.html" if page == "Home" else f"{page}.html"] = dict(zip(ours, theirs))
+    for file, doc in Pages(WIKI / lang, english).docs.items():
+        ours, theirs = headings(english.docs[file].text), headings(doc.text)
+        if len(ours) != len(theirs):
+            raise ValueError(f"wiki/{lang}/{doc.name}.md hasn't the headings wiki/{doc.page}.md has: a link can't be matched")
+        out[file] = dict(zip(ours, theirs))
     return out
 
 

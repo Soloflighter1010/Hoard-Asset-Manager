@@ -231,6 +231,14 @@ const I18N = (() => {
     return values.length ? text.replace(/\{(\d+)\}/g, (_, n) => values[n] ?? "") : text;
   } };
 })();
+const SITE = "https://hoard.furryup.link/", SITE_FOLDERS = { ja: "ja/", ko: "ko/", "pt-BR": "pt-br/" };
+// The page of Hoard's website a link goes to, in the language Hoard is in: each language's pages are in a folder of their own,
+// and the guides' under docs/. Every page Hoard links to is there in each (tests/test_site_languages.py).
+function sitePage(href, lang = document.documentElement.lang) {
+  const folder = SITE_FOLDERS[lang];
+  return !folder || !href.startsWith(SITE) ? href : href.replace(/^(https:\/\/[^/]+\/(?:docs\/)?)/, `$1${folder}`);
+}
+for (const a of document.querySelectorAll(`a[href^="${SITE}"]`)) a.href = sitePage(a.getAttribute("href"));
 const tr = I18N.t;   // the script's own words: tr("Copied"), tr("{0} files", n)
 // tr() as parts, for a Svelte part to draw: the words, {text}, and in place of each {0}, {1}... the part given for it
 // (a name, {strong}; words, {text}), as it is
@@ -7452,9 +7460,9 @@ const TOUR_STEPS = [
     body: () => tourSay(tr("Tags, Stores, Rescan and Settings. Settings has your language, light or dark, themes, styles and text size; the routine check; previous versions; more library folders; and Backup, for your tags, sets and settings. This tour is there too.")) },
   { id: "end", page: "downloads",
     title: () => tr("That's the tour"),
-    // (the wiki a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
+    // (the guides a link, Help in the Menu's: its words translated around it, as a sentence in the page is)
     body: () => {
-      const [before, words, after] = tr("You've seen the main things. <0>Hoard's wiki</0> has the rest (Help, in the Menu, opens it too), and What's new, in Settings, lists every change.")
+      const [before, words, after] = tr("You've seen the main things. <0>Hoard's guides</0> have the rest (Help, in the Menu, opens them too), and What's new, in Settings, lists every change.")
         .split(/<0>(.*?)<\/0>/);
       if (words === undefined) return tourSay(before);   // (a translation with no link in it)
       return [{ text: before }, $("#helpLink") ? { href: $("#helpLink").href, text: words } : { text: words }, { text: after }];

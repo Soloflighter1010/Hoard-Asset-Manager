@@ -1,4 +1,4 @@
-<!-- Translated from FAQ (English 2900ebc37a33). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from FAQ (English 252191ab5fe0). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="FAQ">English</a> · <a href="よくある質問">日本語</a> · <a href="자주-묻는-질문">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 ## O Hoard é gratuito?
@@ -37,7 +37,7 @@ Booth, Gumroad, Payhip e itch.io. O Hoard lista o que você tem em todas, e baix
 
 ## E o Jinxxy?
 
-Desde a 5.2.1, o Hoard não acessa mais o Jinxxy: o Jinxxy não permite que aplicativos entrem nas contas dos clientes, leiam o que há nelas ou baixem delas. O que você tem do Jinxxy continua na sua biblioteca, e as compras novas você
+O Hoard não acessa mais o Jinxxy: o Jinxxy não permite que aplicativos entrem nas contas dos clientes, leiam o que há nelas ou baixem delas. O que você tem do Jinxxy continua na sua biblioteca, e as compras novas você
 adiciona à mão: baixe-as no Jinxxy, no seu próprio navegador, e depois adicione os arquivos ao Local. Veja [Jinxxy](Lojas#jinxxy).
 
 ## Posso escolher quais arquivos de um produto baixar?
@@ -79,7 +79,7 @@ Você pode ver a sua biblioteca e os seus downloads em outro aparelho, depois de
 ## O Hoard se atualiza sozinho?
 
 Quando você pede. Em **Configurações**, **Atualizações do Hoard**: **Verificar agora** pergunta ao GitHub se há uma versão mais nova, e no aplicativo instalado do Windows **Atualizar para** a baixa, confere, fecha o Hoard, instala e abre o Hoard de
-novo. Com **Procurar atualizações automaticamente** ligado, o Hoard verifica em segundo plano cada vez que abre e uma vez por dia enquanto está aberto, e mostra **Atualizar para** no alto da página, ao lado da versão do Hoard, quando há uma versão nova. Desde a 5.1, isso já vem
+novo. Com **Procurar atualizações automaticamente** ligado, o Hoard verifica em segundo plano cada vez que abre e uma vez por dia enquanto está aberto, e mostra **Atualizar para** no alto da página, ao lado da versão do Hoard, quando há uma versão nova. Isso já vem
 ligado em um Hoard novo (um que você já tinha mantém a sua escolha). Veja [Como instalar o Hoard](Como-instalar-o-Hoard#como-atualizar).
 
 ## O Hoard pode me avisar de novidades no celular?

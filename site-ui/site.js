@@ -151,6 +151,18 @@ if (player) {
   probe.src = player.poster;
 }
 
+// An old link to a part of a docs page that has a page of its own now goes on to it (scripts/docs_map.py).
+const moved = () => {
+  let at = null;
+  try { at = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* not an address of ours */ }
+  if (at && at.dataset.to) location.replace(at.dataset.to);
+};
+if (document.querySelector(".doc-cards")) { moved(); addEventListener("hashchange", moved); }
+
+// The docs' sidebar is its own scroller: it starts with the page you're on in view.
+const side = document.querySelector(".docs-side"), here = side && side.querySelector('nav [aria-current="page"]');
+if (here && here.offsetTop > side.clientHeight - 80) side.scrollTop = here.offsetTop - side.clientHeight / 2;
+
 // The docs' search box, with its results drawn in place of the page's empty list.
 const search = document.getElementById("docSearch"), results = document.getElementById("docResults");
 if (search && results) {
