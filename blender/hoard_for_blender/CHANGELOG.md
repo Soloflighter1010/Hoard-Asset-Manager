@@ -1,5 +1,21 @@
 # Changelog
 
+## Coming next
+
+- **Each eye can be aimed on its own.** The ball in front of the face is now a wide ring round both eyes, with a ring and a cross for each
+  eye inside it, **Look at.L** and **Look at.R**. Move the wide ring to aim both eyes, or an eye's own to aim that one a little on its own.
+  For an avatar that has its controls already, choose **Add the Rest of Its Controls**: the ball stays where it is.
+- **Bring in one object of a scene without the rest.** In **What's in It**, under a scene, each object has an **Import** button. It comes in
+  where the scene has it, with what's in it, and only the models it uses are brought into Blender.
+- **Controls are easier to see:** 30% bigger, drawn with thicker lines, and in colours that stand out on a yellow avatar and on skin and fur:
+  teal in place of yellow for the middle, a redder left and a bluer right. For an avatar that has its controls already, take them away and add
+  them again.
+- **Toggles stay in the tab when a toggle hides the mesh you had selected.** They went away with it, as Blender leaves a hidden object out of
+  what's selected.
+- **Toggles deep in nested menus are found:** menus in menus are followed 40 deep (it was 12), Modular Avatar's **Menu Group** inside a menu
+  is followed, and a VRCFury **Full Controller** that only adds a menu, for settings another's animator works, has its toggles listed. Import
+  the avatar again for them.
+
 ## 0.20.0
 
 - **The Hoard tab is in sections now:** **Library**, **Pose Controls**, **Toggles**, **Materials and Effects**, **Send to Unity** and **In This File**.

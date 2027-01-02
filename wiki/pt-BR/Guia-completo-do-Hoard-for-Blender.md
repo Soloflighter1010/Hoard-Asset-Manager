@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English b320224db2ea). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English df5043bf7886). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -466,11 +466,11 @@ Selecione um avatar que você importou, ou qualquer parte dele, e abra **Control
 - **Ossos que se ligam** do quadril à cabeça, e aos ombros. Gire-os para girar o corpo. Cada um é um círculo fino com uma linha que passa por ele.
 - **Um pino sobre cada dedo**, que o dobra, e um osso para cada junta dele. Veja [Mãos](#mãos).
 - **Um arco atrás de cada calcanhar**, que rola o pé, e um na frente dos dedos. Veja [Pés](#pés).
-- **Uma bola na frente do rosto**, para onde os olhos olham. Veja [Olhos](#olhos).
+- **Um anel largo na frente do rosto**, em volta de um anel menor para cada olho, por onde os olhos olham. Veja [Olhos](#olhos).
 
 Só aparece o que pode ser movido. As linhas finas mostram aonde vai um membro, o pescoço ou uma cauda, e não podem ser selecionadas.
 
-Laranja é a esquerda do avatar, azul a direita, e amarelo o meio. Adicioná-los não muda a pose, a não ser que um cotovelo ou joelho que estava um pouco dobrado para o lado errado vai para o lado de costume.
+Vermelho é a esquerda do avatar, azul a direita, e verde-água o meio, para que se destaquem num avatar amarelo ou da cor da pele. Adicioná-los não muda a pose, a não ser que um cotovelo ou joelho que estava um pouco dobrado para o lado errado vai para o lado de costume.
 
 ![Um avatar com controles de pose, com a mão esquerda levantada pelo anel](https://hoard.furryup.link/img/docs/blender-pose-pt-BR.webp)
 
@@ -596,15 +596,22 @@ O quadril, a coluna, o peito, o pescoço e a cabeça do próprio avatar muitas v
 
 ### Olhos
 
-Um avatar cujos ossos dos olhos o Hoard conhece tem uma bola na frente do rosto. Mova-a, e os dois olhos olham para ela.
+Um avatar cujos ossos dos olhos o Hoard conhece tem um anel largo na frente do rosto, **Look at**, com um anel menor para cada olho dentro dele,
+**Look at.L** e **Look at.R**, na cor do seu lado.
 
-| Controle deslizante, com a bola selecionada | O que faz |
+- **Mova o anel largo**, e os dois olhos o seguem.
+- **Mova o anel de um olho** para mirar só esse olho um pouco por conta própria, para olhos vesgos ou o olhar de uma piscadela. O anel largo o leva junto a partir daí.
+- Os anéis dos olhos começam tão afastados quanto os olhos, então olham para o mesmo lado de antes.
+
+Um avatar que veio com o Hoard for Blender 0.20.0 ou anterior tem só a bola: escolha **Adicionar o resto dos controles**, e ele ganha os anéis dos olhos, com a bola onde você a deixou.
+
+| Controle deslizante, com o anel largo selecionado | O que faz |
 |---|---|
 | **Olhos olham aqui** | Quanto os olhos seguem a bola: totalmente, no começo. Em 0, você gira os ossos dos olhos do próprio avatar |
 | **Cabeça vira para cá** | Quanto a cabeça também vira para ela: nada, no começo |
 
 - Os olhos giram até 25° para os lados e 15° para cima ou para baixo, e a cabeça até 70° e 45°, então uma bola atrás do avatar não vira os olhos dele do avesso.
-- **Ela acompanha a cabeça** no começo. Escolha **Círculo no chão** ou **Nada** em **Acompanha**, e os olhos ficam em um ponto só enquanto o avatar se move.
+- **O anel largo acompanha a cabeça** no começo. Escolha **Círculo no chão** ou **Nada** em **Acompanha**, e os olhos ficam em um ponto só enquanto o avatar se move.
 - Olhos que já têm animação continuam como estão, até você aumentar **Olhos olham aqui**.
 - Em muitos avatares, os olhos também se movem por chaves de formato (shape keys), ou só por elas. Elas ficam em [Chaves de formato](#chaves-de-formato).
 
@@ -792,6 +799,10 @@ Uma cena do Unity (um arquivo `.unity`) é um lugar inteiro: um mundo, um showro
 - **Se a memória ficar curta**, o Hoard para a cena antes que o Windows ou o Linux feche o Blender, a tira de volta, e diz isso, com espaço de sobra para o Blender poder desfazer. Feche outros programas, desmarque **Com os materiais do Unity** em **Configurações de importação**, ou importe os prefabs da cena um de cada vez.
 
 As [configurações de importação](#configurações-de-importação) dela são as de um prefab, menos **Juntar armações** e **Colocar no avatar**, e com uma própria: **Com a iluminação gravada**.
+
+### Só um dos objetos dela
+
+Para trazer uma coisa só de uma cena, como um objeto ou um avatar, e não o lugar inteiro, escolha **O que há nele** embaixo da cena. Cada objeto da lista tem um botão **Importar** no fim da linha. Esse objeto entra com tudo o que há nele, onde a cena o tem, numa coleção com o nome da cena e do objeto. Só os modelos que ele usa entram no Blender, então é tão rápido quanto o objeto é pequeno.
 
 ### Iluminação gravada
 
