@@ -9,7 +9,7 @@ from urllib.parse import quote
 import bpy
 from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
 
-from . import clearing, contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, pivoting, posing, preparing, progressing, riding, seeing, sending, session, sketching, switching
+from . import clearing, contents, credits, gripping, importing, keeping, library, lighting, loading, particles, picturing, pivoting, posing, preparing, progressing, refitting, riding, seeing, sending, session, sketching, switching
 from .words import OWN, say
 
 NO_ROOM = 6                      # rows a list shows until you drag it taller
@@ -28,8 +28,10 @@ THROUGH = 32                     # see-through particles one behind another that
 MOST_PARTS = 60                  # of a prefab, listed
 MOST_FOLDERS = 60                # in one, listed
 REST = 27                        # how tall the tab is without the pictures, in buttons: the search, the product chosen, its files, Import
+GUESS = "*"                      # what choosing a base says when you leave it to its product's name
 _sets: list = []                 # (Blender doesn't keep a menu's names for itself: they have to be held here)
 _projects: list = []
+_bases: list = []
 
 
 # ----------------------------------------------------------------------------- what's asked for
@@ -108,6 +110,13 @@ def _your_projects(self, context) -> list:
     return _projects
 
 
+def _vulpes_bases(self, context) -> list:
+    """The bases your copy of Vulpes Tailoring has, to choose from."""
+    global _bases
+    _bases = [(GUESS, say("As its product says"), "")] + [(key, name, "") for key, name in refitting.vulpes_bases(context)]
+    return _bases
+
+
 def _file_at(row):
     """The file a row of the files' list shows, or None."""
     files, at = session.state.files, int(row.path_from_id().rpartition("[")[2][:-1])
@@ -170,6 +179,12 @@ class HoardAsk(bpy.types.PropertyGroup):
     send_as: StringProperty(name="Name", description="What the file is called. Left empty, it's called what your model is", options={"SKIP_SAVE"})
     send_textures: BoolProperty(name="With its textures", default=False, options={"SKIP_SAVE"},
                                 description="Put its pictures in the file too. Leave it off for a model that has its materials in Unity already")
+    refit_from: StringProperty(options={"SKIP_SAVE"})   # (Vulpes Tailoring's name for the base: empty, it's guessed from the outfit's product)
+    refit_to: StringProperty(options={"SKIP_SAVE"})
+    refit_shape_keys: BoolProperty(name="Shape keys that follow the body", default=True, options={"SKIP_SAVE"},
+                                   description="Give the refitted outfit the body's shape keys, moved by the body's, as Vulpes Tailoring does")
+    refit_hide: BoolProperty(name="Hide the outfit as it was", default=True, options={"SKIP_SAVE"},
+                             description="Hide the meshes it's refitted from. They stay in your file")
     hands: EnumProperty(name="Which hands", description="The hands a pose is for", options={"SKIP_SAVE"}, default="BOTH", translation_context=OWN, items=[
         ("LEFT", "Left", "The avatar's left hand"), ("BOTH", "Both", "Both hands"), ("RIGHT", "Right", "The avatar's right hand")])
     style: EnumProperty(name="Style", description="How the credits list is written", options={"SKIP_SAVE"}, items=[
@@ -1270,10 +1285,54 @@ class HOARD_PT_hands(_Tab, bpy.types.Panel):
         return row.row(align=True)
 
 
+class HOARD_PT_refit(_Tab, bpy.types.Panel):
+    """Refitting an outfit made for another avatar, with Vulpes Tailoring or Kisetter: only when you have one of them yourself."""
+    bl_label = "Refit Clothing"
+    bl_order = 4
+    bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        """Only when Vulpes Tailoring is switched on, or Kisetter is in one of your Unity projects."""
+        return refitting.vulpes(context) or bool(refitting.kisetter_projects())
+
+    def draw(self, context):
+        """Vulpes Tailoring's refit, here; and where Kisetter is, for one in Unity."""
+        layout, ask = self.layout, context.window_manager.hoard
+        if refitting.vulpes(context):
+            self.vulpes(context, layout.column(), ask)
+        projects = refitting.kisetter_projects()
+        if projects:
+            if refitting.vulpes(context):
+                layout.separator()
+            layout.label(text="Kisetter", icon="EXPORT", translate=False)
+            _wrapped(layout, context, say("Kisetter is in {}. Send the outfit and the avatar there with Send to Unity, fit them with Kisetter, "
+                                          "and export its result as an .fbx. It's under Models in that project, in Unity projects.").format(", ".join(p.name for p in projects)))
+
+    @staticmethod
+    def vulpes(context, layout, ask) -> None:
+        """The two bases, the two choices, and the button."""
+        layout.label(text="Vulpes Tailoring", icon="MOD_CLOTH", translate=False)
+        _wrapped(layout, context, say("Select the outfit, and the avatar it goes on if there's more than one."))
+        names = dict(refitting.vulpes_bases(context))
+        for which, label in (("from", say("Made for")), ("to", say("Fit to"))):
+            row = layout.row(align=True)
+            row.label(text=label, translate=False)
+            chosen = getattr(ask, f"refit_{which}")
+            row.operator("hoard.refit_base", text=names.get(chosen) or say("As its product says"), icon="VIEWZOOM", translate=False).which = which
+        if refitting.shape_keys_there():
+            layout.prop(ask, "refit_shape_keys")
+        layout.prop(ask, "refit_hide")
+        col = layout.column(align=True)
+        col.scale_y = 1.4
+        col.operator("hoard.refit", icon="MOD_CLOTH")
+        _wrapped(layout, context, say("Vulpes Tailoring's own settings, such as its deformer, are in its tab."))
+
+
 class HOARD_PT_send(_Tab, bpy.types.Panel):
     """Send what's selected to one of your Unity projects."""
     bl_label = "Send to Unity"
-    bl_order = 4
+    bl_order = 5
     bl_options = {"DEFAULT_CLOSED"}
 
     @classmethod
@@ -1299,7 +1358,7 @@ class HOARD_PT_send(_Tab, bpy.types.Panel):
 class HOARD_PT_used(_Tab, bpy.types.Panel):
     """What this file uses, and its credits list."""
     bl_label = "In This File"
-    bl_order = 5
+    bl_order = 6
     bl_options = {"DEFAULT_CLOSED"}
 
     def draw(self, context):
@@ -2043,6 +2102,68 @@ class HOARD_OT_send(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class HOARD_OT_refit_base(bpy.types.Operator):
+    """Choose one of Vulpes Tailoring's bases, for the outfit or for the avatar."""
+    bl_idname = "hoard.refit_base"
+    bl_label = "Choose a Base"
+    bl_description = "The base, as your copy of Vulpes Tailoring lists them. Left as it is, it's the one the product's name says"
+    bl_options = {"INTERNAL"}
+    bl_property = "base"
+    base: EnumProperty(items=_vulpes_bases, options={"HIDDEN", "SKIP_SAVE"})
+    which: StringProperty(options={"HIDDEN", "SKIP_SAVE"})
+
+    def invoke(self, context, event):
+        """A list to search."""
+        context.window_manager.invoke_search_popup(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        """The one chosen."""
+        if self.which in ("from", "to") and self.base:
+            setattr(context.window_manager.hoard, f"refit_{self.which}", "" if self.base == GUESS else self.base)
+        return {"FINISHED"}
+
+
+class HOARD_OT_refit(bpy.types.Operator):
+    """Refit the selected outfit for the avatar, with Vulpes Tailoring."""
+    bl_idname = "hoard.refit"
+    bl_label = "Refit with Vulpes Tailoring"
+    bl_description = ("Vulpes Tailoring refits each of the outfit's meshes for the avatar's base, gives it the body's weights, and puts it on the avatar. "
+                      "Your own copy of it does the work, with its own settings")
+    bl_options = {"UNDO", "INTERNAL"}
+
+    @classmethod
+    def poll(cls, context):
+        """Only while it's there to do it."""
+        return refitting.vulpes(context)
+
+    def execute(self, context):
+        """The outfit, the avatar, the two bases, and the refit."""
+        ask = context.window_manager.hoard
+        bases = refitting.vulpes_bases(context)
+        try:
+            plan = refitting.plan(context)
+            guessed = plan.guesses(bases)
+            made_for, fit_to = (chosen if chosen in dict(bases) else guess for chosen, guess in zip((ask.refit_from, ask.refit_to), guessed))
+            if not made_for:
+                raise refitting.Cant("Choose the base the outfit is made for.")
+            if not fit_to:
+                raise refitting.Cant("Choose the base {} is.", plan.avatar.name)
+            made = refitting.refit(context, plan, made_for, fit_to, ask.refit_shape_keys, ask.refit_hide)
+        except refitting.Cant as e:
+            self.report({"ERROR"}, say(e.args[0]).format(*e.args[1:]))
+            return {"CANCELLED"}
+        for ob in context.selected_objects:
+            ob.select_set(False)
+        for ob in made:
+            ob.select_set(True)
+        context.view_layer.objects.active = made[-1] if made else context.view_layer.objects.active
+        names = dict(bases)
+        said = say("Refitted 1 mesh from {} to {}, on {}.") if len(made) == 1 else say("Refitted {} meshes from {} to {}, on {}.").format(len(made), "{}", "{}", "{}")
+        self.report({"INFO"}, said.format(names[made_for], names[fit_to], plan.avatar.name))
+        return {"FINISHED"}
+
+
 class HOARD_OT_copy_credits(bpy.types.Operator):
     """Copy the credits list."""
     bl_idname = "hoard.copy_credits"
@@ -2062,6 +2183,6 @@ class HOARD_OT_copy_credits(bpy.types.Operator):
 classes = (HoardRow, HoardAsk, HoardPreferences, HOARD_UL_products, HOARD_UL_files, HOARD_OT_reload,
            HOARD_OT_choose_product, HOARD_OT_choose_file, HOARD_OT_open_in, HOARD_OT_resize, HOARD_OT_tick, HOARD_OT_whats_in_it, HOARD_OT_make_picture, HOARD_OT_turn_to, HOARD_OT_choose_folder,
            HOARD_OT_open_page, HOARD_OT_open_in_hoard, HOARD_OT_open_folder, HOARD_OT_select_product, HOARD_OT_keep_asset, HOARD_OT_send, HOARD_OT_toggle, HOARD_OT_open_menu, HOARD_OT_reset_toggles, HOARD_OT_mask_meshes, HOARD_OT_show_particles, HOARD_OT_play_particles, HOARD_OT_fit_particles, HOARD_OT_switch_lighting, HOARD_OT_add_controls, HOARD_OT_turn_limb, HOARD_OT_turn_body, HOARD_OT_other_bones, HOARD_OT_go_with, HOARD_OT_turn_round, HOARD_OT_turn_fingers, HOARD_OT_strike_pose, HOARD_OT_keep_poses, HOARD_OT_remove_controls,
-           HOARD_OT_copy_credits,
+           HOARD_OT_copy_credits, HOARD_OT_refit_base, HOARD_OT_refit,
            HOARD_PT_library, HOARD_PT_product, HOARD_PT_posing, HOARD_PT_selected, HOARD_PT_hands, HOARD_PT_toggles,
-           HOARD_PT_effects, HOARD_PT_plain, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_send, HOARD_PT_used)
+           HOARD_PT_effects, HOARD_PT_plain, HOARD_PT_particles, HOARD_PT_lighting, HOARD_PT_refit, HOARD_PT_send, HOARD_PT_used)

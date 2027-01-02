@@ -44,7 +44,7 @@ class Built(IsolatedTestCase):
         package = types.ModuleType("hoard_blender_test")
         package.__path__ = [str(top / "installed" / build_blender.NAME)]
         with mock.patch.dict(sys.modules, {"hoard_blender_test": package}):
-            for name in ("library", "contents", "pictures", "unity", "credits", "unpacking", "memory"):
+            for name in ("library", "contents", "pictures", "unity", "credits", "unpacking", "memory", "fitters"):
                 setattr(cls, name, importlib.import_module(f"hoard_blender_test.{name}"))
         models = top / "models"
         (models / "textures").mkdir(parents=True)
@@ -848,6 +848,81 @@ class CreditsList(Built):
             self.assertNotIn("app.gumroad.com", self.credits.write(self.USED, style))
 
 
+class ToolsThatRefitOutfits(Built):
+    """Vulpes Tailoring and Kisetter are found only where you've installed them yourself (fitters.py). The bases here are made up:
+    the add-on only ever reads Vulpes Tailoring's own list, in Blender."""
+    BASES = [("KIT_x1", "Kitsune"), ("NW_F", "Northwolf_Fem"), ("NW_M", "Northwolf_Masc"), ("RX", "Rex"), ("Custom_Variant", "Custom_Variant"),
+             ("Custom_Variant2", "Custom_Variant2")]
+
+    def test_vulpes_tailoring_as_an_add_on_or_an_extension(self):
+        self.assertEqual(self.fitters.vulpes_in(["hoard_for_blender", "vulpes_tailoring"]), "vulpes_tailoring")
+        self.assertEqual(self.fitters.vulpes_in(["bl_ext.user_default.vulpes_tailoring"]), "bl_ext.user_default.vulpes_tailoring")
+        self.assertIsNone(self.fitters.vulpes_in(["hoard_for_blender", "vulpes_tailoring_old", "not_vulpes_tailoring"]))
+
+    def test_its_bases_but_those_of_your_own_making(self):
+        self.assertEqual([k for k, _ in self.fitters.bases((k, n, "") for k, n in self.BASES)], ["KIT_x1", "NW_F", "NW_M", "RX"])
+
+    def test_which_base_a_product_is_for(self):
+        bases = self.fitters.bases(self.BASES)
+        guess = lambda *said: self.fitters.guess(bases, *said)   # noqa: E731
+        self.assertEqual(guess("Kitsune hoodie", "Hoodie"), "KIT_x1")
+        self.assertEqual(guess("North Wolf (Fem) jacket"), "NW_F", "its name written apart, and the one with the word for it")
+        self.assertEqual(guess("Northwolf_Masc"), "NW_M")
+        self.assertIsNone(guess("Northwolf jacket"), "two fit as well as each other: you choose")
+        self.assertIsNone(guess("Rex boots"), "a name that short is in too many others")
+        self.assertIsNone(guess("Jacket", "Body"))
+        self.assertIsNone(guess())
+
+    def test_what_vulpes_tailoring_says_when_it_stops(self):
+        stopped = ('Error: Python: Traceback (most recent call last):\n  File "x.py", line 3, in execute\n    raise Exception("No Clothes Selected")\n'
+                   'Exception: No Clothes Selected\n\nLocation: <unknown location>:-1\n')
+        self.assertEqual(self.fitters.reason(stopped), "No Clothes Selected")
+        self.assertEqual(self.fitters.reason("Error: It failed to bind. Check mesh topology."), "It failed to bind. Check mesh topology.")
+        self.assertEqual(self.fitters.reason("ValueError: Bad count: 3, expected 4"), "Bad count: 3, expected 4")
+        self.assertEqual(self.fitters.reason(""), "")
+
+    def test_kisetter_where_its_package_puts_it(self):
+        project = Path(self.tmp.name) / "projects" / "Mine"
+        (project / "Assets").mkdir(parents=True)
+        self.assertFalse(self.fitters.kisetter_in(project))
+        editor = project / "Assets" / "@Eden_Tools" / "Kisetter" / "Editor" / "Kisetter_Editor.dll"
+        editor.parent.mkdir(parents=True)
+        (editor.parent / "Notes.txt").write_text("not its code")
+        self.assertFalse(self.fitters.kisetter_in(project), "a folder of its name, with nothing of Kisetter's in it, isn't it")
+        editor.write_bytes(b"MZ")
+        self.assertTrue(self.fitters.kisetter_in(project))
+        self.assertFalse(self.fitters.kisetter_in(Path(self.tmp.name) / "projects" / "Gone"))
+
+    def test_kisetter_whichever_version_it_is(self):
+        """By what's there: its code may be named or placed a little differently in another version, or moved to Assets/Kisetter."""
+        for n, where in enumerate(("Assets/@Eden_Tools/Kisetter/Script/Kisetter_Script.dll", "Assets/@Eden_Tools/Kisetter/Kisetter.DLL",
+                                   "Assets/Kisetter/Editor/Tools/KisetterEditor.dll")):
+            project = Path(self.tmp.name) / "versions" / str(n)
+            (project / where).parent.mkdir(parents=True)
+            (project / where).write_bytes(b"MZ")
+            self.assertTrue(self.fitters.kisetter_in(project), where)
+        deep = Path(self.tmp.name) / "versions" / "deep" / "Assets/@Eden_Tools/Kisetter/a/b/c/d/Kisetter.dll"
+        deep.parent.mkdir(parents=True)
+        deep.write_bytes(b"MZ")
+        self.assertFalse(self.fitters.kisetter_in(Path(self.tmp.name) / "versions" / "deep"), "only so far down")
+
+    def test_kisetter_through_a_link_isnt_it(self):
+        other = Path(self.tmp.name) / "elsewhere"
+        (other / "Editor").mkdir(parents=True, exist_ok=True)
+        (other / "Editor" / "Kisetter_Editor.dll").write_bytes(b"MZ")
+        project = Path(self.tmp.name) / "projects" / "Linked"
+        (project / "Assets" / "@Eden_Tools").mkdir(parents=True)
+        try:
+            (project / "Assets" / "@Eden_Tools" / "Kisetter").symlink_to(other, target_is_directory=True)
+        except OSError:
+            self.skipTest("this computer can't make links")
+        self.assertFalse(self.fitters.kisetter_in(project))
+        real = project / "Assets" / "Kisetter"
+        real.mkdir()
+        (real / "Editor").symlink_to(other / "Editor", target_is_directory=True)
+        self.assertFalse(self.fitters.kisetter_in(project), "nor its code through one")
+
+
 class TheAddOn(Built):
     def test_the_same_files_build_the_same_zip(self):
         again = build_blender.build(Path(self.tmp.name) / "again")
@@ -943,7 +1018,7 @@ class TheAddOn(Built):
     def words() -> set:
         """Everything the add-on says: say()'s, what's drawn, and why something couldn't be done."""
         out, drawn = set(), {"text", "name", "description"}
-        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "loading", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "preparing", "progressing", "particles", "posing", "gripping", "stepping", "shrugging", "riding", "turning", "sorting", "clearing", "gazing", "wagging", "pivoting", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
+        for f in ("library", "contents", "importing", "panel", "credits", "unpacking", "loading", "seeing", "picturing", "sending", "keeping", "carrying", "dragging", "preparing", "progressing", "particles", "posing", "gripping", "stepping", "shrugging", "riding", "turning", "sorting", "clearing", "gazing", "wagging", "pivoting", "refitting", "prefabs"):   # (prefabs: Hoard's own, whose words it says)
             tree = ast.parse(((REPO / "hoard" if f == "prefabs" else SOURCE) / f"{f}.py").read_text("utf-8"))
             for n in ast.walk(tree):
                 if isinstance(n, ast.Call):

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.21.0
+
+- **Refit an outfit made for another avatar.** When you have Vulpes Tailoring (a Blender add-on) switched on, or Kisetter in one of your
+  Unity projects, a **Refit Clothing** section shows. Without one of them, it doesn't: Hoard has nothing of either, and uses only the copy
+  you've installed yourself.
+- **With Vulpes Tailoring:** select the outfit, and press **Refit with Vulpes Tailoring**. The bases it's made for and it goes on are found
+  from the products' names, or you choose them from Vulpes Tailoring's own list. Each of the outfit's meshes is refitted, given the body's
+  weights and shape keys, and put on the avatar's bones, with its credit. Vulpes Tailoring's own settings and tab stay as you left them.
+- **With Kisetter:** the section says which of your Unity projects it's in. Send the outfit and the avatar there, fit them in Unity, and
+  import the FBX Kisetter exports from **Unity projects**.
+- **Whichever version of either you have.** Hoard goes by what's there, not by a version number: Vulpes Tailoring's buttons to transfer
+  clothes and weights, and Kisetter's code in its folder. A button that one version hasn't got is done without.
+
 ## 0.20.0
 
 - **The Hoard tab is in sections now:** **Library**, **Pose Controls**, **Toggles**, **Materials and Effects**, **Send to Unity** and **In This File**.

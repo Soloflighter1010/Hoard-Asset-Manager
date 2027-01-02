@@ -1,4 +1,4 @@
-<!-- Translated from Hoard-for-Blender-Guide (English b320224db2ea). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Guide (English b008714a49ee). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Guide">English</a> · <a href="Hoard-for-Blender詳しいガイド">日本語</a> · <a href="Hoard-for-Blender-자세한-안내">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 Este é o [Hoard for Blender](Como-usar-o-Hoard-for-Blender) inteiro, uma parte de cada vez: cada botão, cada configuração, o que cada importação faz com o seu arquivo, e o que as mensagens querem dizer. Para uma olhada rápida no que ele faz, a página [Como usar o Hoard for Blender](Como-usar-o-Hoard-for-Blender) é mais curta.
@@ -21,6 +21,7 @@ O que cada versão trouxe está em [uma página própria](Novidades-do-Hoard-for
 - [Como arrastar um material para uma parte](#como-arrastar-um-material-para-uma-parte)
 - [Prefabs](#prefabs)
 - [Roupas no seu avatar](#roupas-no-seu-avatar)
+- [Reajustar roupas](#reajustar-roupas)
 - [Opções](#opções)
 - [Controles de pose](#controles-de-pose)
 - [Partículas](#partículas)
@@ -106,6 +107,7 @@ Ela é dividida em seções. Clique no nome de uma para abrir ou fechar, e arras
 - **Controles de pose:** anéis e outros controles para fazer poses com o avatar que você selecionou. Veja [Controles de pose](#controles-de-pose).
 - **Opções:** as opções do avatar que você selecionou, depois que você importou um que tem algumas. Veja [Opções](#opções).
 - **Materiais e efeitos:** materiais simplificados, partículas e a iluminação gravada de uma cena, quando há algum. Veja [Avatares com muitos materiais](#avatares-com-muitos-materiais), [Partículas](#partículas) e [Iluminação gravada](#iluminação-gravada).
+- **Reajustar roupas:** para reajustar uma roupa feita para outro avatar, com o Vulpes Tailoring ou o Kisetter. Só aparece quando você mesmo tem um deles instalado. Veja [Reajustar roupas](#reajustar-roupas).
 - **Enviar para o Unity:** para enviar um modelo para um projeto do Unity. Aparece quando o Hoard tem um projeto para onde enviar. Veja [Enviar para o Unity](#enviar-para-o-unity).
 - **Neste arquivo:** o que o seu arquivo `.blend` usa, com a lista de créditos. Veja [Neste arquivo e os seus créditos](#neste-arquivo-e-os-seus-créditos).
 
@@ -395,6 +397,37 @@ Uma roupa fica nos ossos do próprio avatar, então fazer uma pose com o avatar 
 2. Ela vai no avatar selecionado, ou no único do seu arquivo.
 
 Quando não há um avatar em que colocá-la, ou não dá para saber em qual, ela entra sozinha. A mensagem diz **Jacket colocado em Avatar** quando ela foi para um.
+
+## Reajustar roupas
+
+Uma roupa feita para uma base de avatar não serve em outra só pelos ossos. Duas ferramentas feitas por outras pessoas a reajustam: o **Vulpes Tailoring**, um add-on do Blender, e o **Kisetter**, no Unity. O Hoard não vem com nenhuma delas, e não tem nada delas. Quando você mesmo comprou e instalou uma, a seção **Reajustar roupas** aparece e entrega a sua roupa a ela. Sem nenhuma, não há **Reajustar roupas**. Os termos de uso de cada ferramenta continuam valendo para o que você faz com ela.
+
+### Com o Vulpes Tailoring
+
+Instale o Vulpes Tailoring como quem o fez explica, e ligue-o nas preferências do Blender. Depois:
+
+1. Importe o avatar, e a roupa sozinha (desmarque **Colocar no avatar**) ou no avatar.
+2. Selecione a roupa: as malhas dela, ou a armature. Com mais de um avatar no arquivo, selecione também aquele em que ela vai.
+3. Em **Reajustar roupas**, **Feita para** é a base para a qual a roupa foi feita, e **Ajustar para** é a do seu avatar. Cada uma é uma das bases que a sua cópia do Vulpes Tailoring tem. Deixando **Como o produto diz**, o Hoard procura a base que aparece no nome do produto de onde a roupa ou o avatar veio. Quando nenhuma base aparece ali, ou duas poderiam servir, escolha você mesmo.
+4. Aperte **Reajustar com o Vulpes Tailoring**.
+
+Para cada malha da roupa, o Vulpes Tailoring a reajusta e dá a ela os pesos do corpo do avatar. Com **Shape keys que seguem o corpo** ligado, dá também as shape keys do corpo, que se movem com as dele. Cada uma sai nos ossos do avatar, com o nome que tinha seguido de "(refitted)", e nos créditos como o produto de onde veio. Com **Esconder a roupa como era** ligado, as malhas de onde ela foi feita ficam escondidas. Elas continuam no seu arquivo.
+
+- **As configurações do próprio Vulpes Tailoring** (o deformador, quanto ele infla, onde coloca a roupa) ficam na aba dele. O Hoard as usa como estão, e deixa a aba como a encontrou.
+- **Quando o Vulpes Tailoring para**, a mensagem diz onde e o que ele disse, e nada do que ele fez para aquela roupa fica. **Ctrl+Z** desfaz um reajuste, tudo de uma vez.
+- **Uma base que você mesmo fez** no Vulpes Tailoring precisa de malhas suas que só a aba dele recebe. Reajuste essa por lá.
+- **Uma roupa feita para a base do próprio avatar** não precisa de reajuste. Importe-a com **Colocar no avatar**.
+- **Qualquer versão que você tenha.** Serve qualquer Vulpes Tailoring com os botões de transferir roupas e pesos. O botão de shape keys é usado quando existe, e **Shape keys que seguem o corpo** só aparece então.
+
+### Com o Kisetter
+
+O Kisetter funciona no Unity, então o Hoard não o roda. Quando ele está em um dos projetos do Unity que o Hoard tem, **Reajustar roupas** diz em qual.
+
+1. Envie a roupa e o avatar para esse projeto com [Enviar para o Unity](#enviar-para-o-unity).
+2. No Unity, ajuste a roupa com o Kisetter e exporte o resultado como FBX.
+3. De volta ao Blender, escolha **Projetos do Unity**, escolha esse projeto e importe o resultado de **Modelos**.
+
+O Hoard procura o Kisetter, seja qual for a versão, onde o pacote dele o coloca (`Assets/@Eden_Tools/Kisetter`) ou em `Assets/Kisetter`, pelo código dele estar ali, e nunca por um link.
 
 ## Opções
 
@@ -971,6 +1004,7 @@ Como você mostra os seus produtos e os arquivos deles (**Imagens** ou **Lista**
 
 - **Ele só lê a sua biblioteca do Hoard.** Nada nela é mudado, movido ou apagado. A única coisa que ele adiciona é uma imagem para [os seus próprios arquivos](#imagens-dos-seus-próprios-arquivos), na pasta do Hoard para eles.
 - **Em um projeto do Unity, ele só escreve um modelo que você envia para lá.** Todo o resto é lido onde está.
+- **Outro add-on, só quando você pede.** **Reajustar com o Vulpes Tailoring** aperta os botões da sua própria cópia do Vulpes Tailoring, como você faria. Nada mais de outro add-on é usado, e nada dele está no Hoard.
 - **O que ele tira de um arquivo compactado** vai para a pasta temporária do próprio Blender, e é apagado quando termina de importar.
 - **Scripts não são rodados.** Um arquivo `.blend` pode ter scripts: o add-on diz isso, e nunca liga **Executar scripts Python automaticamente** (Auto Run Python Scripts). Ele nunca traz nem roda os scripts de um pacote do Unity. O único programa que ele abre é o próprio Blender, para desenhar uma imagem, com os scripts desligados ali também.
 - **Ele confere cada arquivo que tira.** Um nome que leva para fora da pasta é recusado, e também um pacote que diz ter um tamanho impossível. Ele usa o mesmo código do **Ver o conteúdo** do próprio Hoard.

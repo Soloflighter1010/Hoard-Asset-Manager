@@ -2,6 +2,11 @@ What each version of [Hoard for Blender](Hoard-for-Blender) added, newest first.
 [installed it from Hoard's repository](Hoard-for-Blender-Guide#installing-and-updating). Each [release](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)
 on GitHub has its full notes, with what it fixed.
 
+## 0.21.0
+
+- **Refit an outfit made for another avatar,** with Vulpes Tailoring or Kisetter, when you have one of them yourself: **Refit Clothing**
+  shows then. See [Refitting clothes](Hoard-for-Blender-Guide#refitting-clothes).
+
 ## 0.20.0
 
 - **The tab is in sections** that fold, with **Pose Controls** above **Toggles**. See [The Hoard tab](Hoard-for-Blender-Guide#the-hoard-tab).

@@ -1549,8 +1549,9 @@ def the_tab_is_in_sections():
     top = sorted((c for c in panels if not getattr(c, "bl_parent_id", "")), key=lambda c: c.bl_order)
     same([(c.bl_label, "DEFAULT_CLOSED" in getattr(c, "bl_options", ()), there[c.__name__]) for c in top], [
         ("Library", False, ["Chosen Product"]), ("Pose Controls", True, ["Selected Control", "Hands"]), ("Toggles", True, []),
-        ("Materials and Effects", True, ["Materials Left Plain", "Particles", "Baked Lighting"]), ("Send to Unity", True, []), ("In This File", True, [])])
-    same([c.bl_order for c in top], list(range(6)))
+        ("Materials and Effects", True, ["Materials Left Plain", "Particles", "Baked Lighting"]), ("Refit Clothing", True, []), ("Send to Unity", True, []),
+        ("In This File", True, [])])
+    same([c.bl_order for c in top], list(range(7)))
 
     # the header is drawn while the library is folded, and the other sections need what's in it
     was, load, asked = session.state.lib, session.load, []
@@ -1774,6 +1775,230 @@ def an_outfit_goes_on_the_avatar_thats_here():
     finally:
         preparing.held().on_avatar = True
     same(sorted(o.type for o in made), ["ARMATURE", "MESH"], "or not, when you'd rather")
+
+
+# A stand-in for Vulpes Tailoring, written for this test: only the names of its add-on, its tab's settings and its buttons, which is all
+# Hoard uses. Each button does something simple that can be checked. (Hoard has nothing of the add-on itself.)
+STAND_IN = """
+import bpy
+from bpy.props import EnumProperty, PointerProperty
+
+bl_info = {"name": "Vulpes Tailoring (stand-in)", "blender": (4, 0, 0), "category": "Development"}
+BASES = [("Kit_x1", "Kitsune", "By someone"), ("Wolf_x1", "Northwolf", "By someone"), ("Custom_Variant", "Custom_Variant", "By You")]
+pressed = []
+
+
+class Settings(bpy.types.PropertyGroup):
+    ORIGINAL_AVATAR: EnumProperty(items=BASES)
+    TRANSFER_AVATAR: EnumProperty(items=BASES)
+
+
+def _scene():
+    return bpy.context.scene
+
+
+class Rest(bpy.types.Operator):
+    bl_idname = "mesh.apply_scale_and_rest_pose"
+    bl_label = "Rest"
+
+    def execute(self, context):
+        pressed.append("rest")
+        ob = _scene().select_clothes
+        ob.data.transform(__import__("mathutils").Matrix.Diagonal((*ob.scale, 1)))
+        ob.scale = (1, 1, 1)
+        return {"FINISHED"}
+
+
+class Transfer(bpy.types.Operator):
+    bl_idname = "mesh.transfer_clothes"
+    bl_label = "Transfer"
+
+    def execute(self, context):
+        s = _scene()
+        pressed.append(("transfer", s.VULPES_CONSTANTS.ORIGINAL_AVATAR, s.VULPES_CONSTANTS.TRANSFER_AVATAR))
+        was = s.select_clothes
+        if was.name.startswith("Broken"):
+            raise Exception("No Clothes Selected")
+        new = was.copy()
+        new.data = was.data.copy()
+        new.name = was.name + s.VULPES_CONSTANTS.TRANSFER_AVATAR
+        new.modifiers.clear()
+        new.vertex_groups.clear()
+        context.collection.objects.link(new)
+        held = was.matrix_world.copy()
+        new.parent = None
+        new.matrix_world = held
+        new.data.transform(__import__("mathutils").Matrix.Scale(1.1, 4))
+        return {"FINISHED"}
+
+
+class Weights(bpy.types.Operator):
+    bl_idname = "mesh.transfer_weightpaints"
+    bl_label = "Weights"
+
+    def execute(self, context):
+        s = _scene()
+        pressed.append("weights")
+        ob, body = s.select_clothes_bind, s.select_avatar_bind
+        for g in body.vertex_groups:
+            ob.vertex_groups.new(name=g.name).add(list(range(len(ob.data.vertices))), 0.5, "REPLACE")
+        for m in body.modifiers:
+            if m.type == "ARMATURE":
+                ob.modifiers.new("Armature", "ARMATURE").object = m.object
+        return {"FINISHED"}
+
+
+class ShapeKeys(bpy.types.Operator):
+    bl_idname = "mesh.transfer_blendshapes"
+    bl_label = "Shape keys"
+
+    def execute(self, context):
+        s = _scene()
+        pressed.append("shape keys")
+        ob, body = s.select_clothes_bind, s.select_avatar_bind
+        if not ob.data.shape_keys:
+            ob.shape_key_add(name="Basis")
+        for k in body.data.shape_keys.key_blocks[1:]:
+            if k.name not in ob.data.shape_keys.key_blocks:
+                ob.shape_key_add(name=k.name)
+        return {"FINISHED"}
+
+
+classes = (Settings, Rest, Transfer, Weights, ShapeKeys)
+
+
+def register():
+    for c in classes:
+        bpy.utils.register_class(c)
+    for name in ("select_clothes", "select_clothes_bind", "select_avatar_bind"):
+        setattr(bpy.types.Scene, name, PointerProperty(type=bpy.types.Object))
+    bpy.types.Scene.VULPES_CONSTANTS = PointerProperty(type=Settings)
+
+
+def unregister():
+    del bpy.types.Scene.VULPES_CONSTANTS
+    for name in ("select_clothes", "select_clothes_bind", "select_avatar_bind"):
+        delattr(bpy.types.Scene, name)
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)
+"""
+
+
+def with_a_stand_in_for_vulpes_tailoring(fn):
+    """Run fn with the stand-in installed and switched on, as you would the add-on; afterwards it's switched off and gone."""
+    folder = Path(bpy.utils.user_resource("SCRIPTS", path="addons", create=True))
+    (folder / "vulpes_tailoring.py").write_text(STAND_IN, "utf-8")
+    added = str(folder) not in sys.path   # (a folder made after Blender started isn't where Python looks yet)
+    if added:
+        sys.path.append(str(folder))
+    importlib.invalidate_caches()
+    addon_utils.modules(refresh=True)
+    addon_utils.enable("vulpes_tailoring", default_set=True)
+    try:
+        assert "vulpes_tailoring" in sys.modules, "the stand-in didn't switch on"
+        fn(sys.modules["vulpes_tailoring"])
+    finally:
+        addon_utils.disable("vulpes_tailoring", default_set=True)
+        sys.modules.pop("vulpes_tailoring", None)
+        (folder / "vulpes_tailoring.py").unlink()
+        if added:
+            sys.path.remove(str(folder))
+        addon_utils.modules(refresh=True)
+
+
+def only_with_a_tool_of_yours_to_refit_clothes():
+    """The Refit Clothing section is there only while Vulpes Tailoring is switched on, or Kisetter is in one of your Unity projects."""
+    refitting = importlib.import_module(f"{NAME}.refitting")
+    same((refitting.vulpes(bpy.context), refitting.kisetter_projects(), panel.HOARD_PT_refit.poll(bpy.context)), (False, [], False), "neither")
+    same(bpy.ops.hoard.refit.poll(), False, "nor its button")
+
+    def on(tool):
+        same((refitting.vulpes(bpy.context), panel.HOARD_PT_refit.poll(bpy.context)), (True, True))
+        same(refitting.vulpes_bases(bpy.context), [("Kit_x1", "Kitsune"), ("Wolf_x1", "Northwolf")], "as it lists them, but those of your own making")
+    with_a_stand_in_for_vulpes_tailoring(on)
+    same((refitting.vulpes(bpy.context), panel.HOARD_PT_refit.poll(bpy.context)), (False, False), "switched off again")
+
+    project = Path(os.environ["HOARD_DATA_DIR"]).parent / "Unity" / "My Avatar"
+    dll = project / "Assets" / "@Eden_Tools" / "Kisetter" / "Editor" / "Kisetter_Editor.dll"
+    dll.parent.mkdir(parents=True)
+    dll.write_bytes(b"MZ")
+    try:
+        refitting._looked.clear()
+        same([p.name for p in refitting.kisetter_projects()], ["My Avatar"])
+        same((panel.HOARD_PT_refit.poll(bpy.context), refitting.vulpes(bpy.context)), (True, False), "the section, for Kisetter alone")
+    finally:
+        shutil.rmtree(project / "Assets" / "@Eden_Tools")
+        refitting._looked.clear()
+    same(refitting.kisetter_projects(), [])
+
+
+def an_outfit_refitted_with_vulpes_tailoring():
+    """Each of the outfit's meshes goes to the add-on in turn: what it makes goes on the avatar's bones, weighted and with shape keys as
+    the body's, named as the mesh was and saying the same product; the outfit as it was is hidden, and the add-on's tab is as it was."""
+    avatar = {o.name: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Kitsu.prefab")}
+    rig, body = avatar["Kitsu"], avatar["Body"]
+    preparing.held().on_avatar = False
+    try:
+        outfit = {o.type: o for o in bring("Whole Avatar", "PREFAB", "Assets/Kitsu/Jacket.prefab")}
+    finally:
+        preparing.held().on_avatar = True
+    jacket, its_rig = outfit["MESH"], outfit["ARMATURE"]
+    posed, refitting = rig.data.pose_position, importlib.import_module(f"{NAME}.refitting")
+
+    def refit(tool):
+        ask, scene = bpy.context.window_manager.hoard, bpy.context.scene
+        scene.VULPES_CONSTANTS.ORIGINAL_AVATAR = "Wolf_x1"
+        bpy.ops.object.select_all(action="DESELECT")
+        assert "Select the outfit" in refused(bpy.ops.hoard.refit)
+        jacket.select_set(True)
+        bpy.context.view_layer.objects.active = jacket
+        assert "Choose the base the outfit is made for." in refused(bpy.ops.hoard.refit), "nothing of its product's name says"
+        ask.refit_from = ask.refit_to = "Kit_x1"
+        assert "made for this base already" in refused(bpy.ops.hoard.refit)
+        ask.refit_to = "Wolf_x1"
+        tool.pressed.clear()
+        before = set(bpy.data.objects)
+        same(bpy.ops.hoard.refit(), {"FINISHED"})
+        same([p for p in tool.pressed if p != "rest"], [("transfer", "Kit_x1", "Wolf_x1"), "weights", "shape keys"])
+        [made] = [o for o in bpy.data.objects if o not in before]
+        same((made.name, made.parent, made.type), (f"{jacket.name} (refitted)", rig, "MESH"))
+        same([m.object for m in made.modifiers if m.type == "ARMATURE"], [rig], "on the avatar's bones")
+        assert {g.name for g in body.vertex_groups} <= {g.name for g in made.vertex_groups}, "the body's weights"
+        assert {k.name for k in body.data.shape_keys.key_blocks[1:]} <= {k.name for k in made.data.shape_keys.key_blocks}, "the body's shape keys"
+        same(importing.marked(made), importing.marked(jacket), "the product it came from, for the credits")
+        same(set(made.users_collection), set(jacket.users_collection))
+        same((jacket.hide_get(), made.select_get(), bpy.context.view_layer.objects.active), (True, True, made), "the outfit as it was is hidden")
+        same((scene.select_clothes, scene.select_clothes_bind, scene.select_avatar_bind), (None, None, None), "the add-on's tab is as it was")
+        same((scene.VULPES_CONSTANTS.ORIGINAL_AVATAR, rig.data.pose_position, its_rig.data.pose_position), ("Wolf_x1", posed, "POSE"))
+
+        # a Vulpes Tailoring of another version, without the button for shape keys: the rest works as it did
+        bpy.utils.unregister_class(tool.ShapeKeys)
+        try:
+            same((refitting.vulpes(bpy.context), refitting.shape_keys_there()), (True, False))
+            jacket.hide_set(False)
+            bpy.ops.object.select_all(action="DESELECT")
+            jacket.select_set(True)
+            tool.pressed.clear()
+            before = set(bpy.data.objects)
+            same(bpy.ops.hoard.refit(), {"FINISHED"})
+            same([p for p in tool.pressed if p != "rest"], [("transfer", "Kit_x1", "Wolf_x1"), "weights"])
+            [again] = [o for o in bpy.data.objects if o not in before]
+            keys = lambda ob: {k.name for k in ob.data.shape_keys.key_blocks} if ob.data.shape_keys else set()   # noqa: E731
+            same((again.parent, (keys(body) - keys(jacket)) & keys(again)), (rig, set()), "none of the body's own shape keys")
+        finally:
+            bpy.utils.register_class(tool.ShapeKeys)
+
+        # what the add-on says when it can't, and nothing left of what it had made
+        jacket.hide_set(False)
+        jacket.name = "Broken jacket"
+        bpy.ops.object.select_all(action="DESELECT")
+        jacket.select_set(True)
+        before = set(bpy.data.objects)
+        said = refused(bpy.ops.hoard.refit)
+        assert "Vulpes Tailoring stopped at Broken jacket: No Clothes Selected" in said, said
+        same([o for o in bpy.data.objects if o not in before], [])
+        same(jacket.hide_get(), False)
+    with_a_stand_in_for_vulpes_tailoring(refit)
 
 
 def an_outfit_with_no_avatar_to_go_on():
@@ -6629,6 +6854,7 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_folder_chosen_from_an_open_file, a_newer_download, its_icons_and_words, its_own_words_and_not_blenders, a_name_keeps_its_room, big_pictures, every_press_makes_them_bigger, the_files_in_a_product_are_pictures_too, an_image_drawn_big_is_sharp, pictures_are_read_a_few_at_a_time,
           each_file_has_a_picture, one_damaged_image_doesnt_stop_the_others, whats_in_a_prefab, from_a_unity_project, a_model_of_yours_goes_to_a_unity_project, only_in_the_projects_own_assets, kept_in_the_asset_browser, a_picture_of_something_of_your_own, a_pictures_edge_is_mended, animated_pictures, an_avatar_as_unity_has_it, a_menu_that_moves_bones_and_parts, a_menu_that_changes_materials, what_a_menu_sets_is_one_thing, parts_a_menu_brings_out, a_mask_you_remove_stays_away,
           a_menu_leaves_whats_yours, every_kind_of_toggle, an_avatars_menus_open_and_close, the_tab_is_in_sections, what_the_pose_panels_say, a_toggled_material_goes_to_unity_by_its_name, a_props_own_menu, a_menu_too_big_to_keep, a_back_of_one_bone, a_held_bone_goes_as_far_as_what_holds_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
+          only_with_a_tool_of_yours_to_refit_clothes, an_outfit_refitted_with_vulpes_tailoring,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_mascot_is_built_and_comes_to_life, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
           a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
