@@ -837,6 +837,20 @@ class ItsMenu(IsolatedTestCase):
         self.assertEqual(self.said(dressed), [("Bare head", True, [("Hat", False)], [], "")])
         self.assertEqual((dressed.visible(node(prefab, "Hat")), dressed.live.state[0]["A"]), (False, 1.0))
 
+    def test_a_menu_with_no_animator_of_its_own(self):
+        """A Full Controller that only adds a menu, whose settings another's animator works: its toggles are there too."""
+        hat = "52" * 16
+        fc = lambda number, controllers, menus: sample.fury(number, 1, ("FullController", {   # noqa: E731
+            "controllers": controllers, "prms": [], "menus": menus, "globalParams": ["*"]}))
+        avatar = text(*sample.thing(1, "Kitsu"), (114, 5, "MonoBehaviour", {"m_GameObject": here(1), "m_Enabled": 1, "m_Script": sample.DESCRIPTOR, "m_Name": "", "customizeAnimationLayers": 0}),
+                      fc(9, [], [{"menu": {"objRef": ref("Clothes menu.asset", 11400000, 2), "id": ""}, "prefix": "Extra"}]),
+                      fc(19, [{"controller": {"objRef": ref("FX.controller", 9100000, 2), "id": ""}, "type": 5}], []),
+                      *sample.thing(600, "Hat", 2, (0, 1.4, 0), sample.cube(600, "Red.mat")))
+        files = Files({"Bare.prefab": avatar, **self.layers([(["A"], hat)]), hat: clip("No hat", ("Hat", 1, "m_IsActive", 0)),
+                       "Clothes menu.asset": sample.menu("Clothes", {"name": "Bare head", "type": 102, "parameter": "A"})})
+        _, dressed = opened("Bare.prefab", files)
+        self.assertEqual(self.said(dressed), [("Extra/Bare head", False, [("Hat", False)], [], "")])
+
     def test_one_that_makes_a_part_nothing(self):
         """Some avatars hide a part by sizing it to nothing, not by turning it off."""
         gone = "53" * 16
@@ -928,6 +942,22 @@ class ItsMenu(IsolatedTestCase):
         _, dressed = opened("Busy.prefab", files)
         self.assertEqual(sorted(s.name for s in dressed.switches if s.name.startswith("Wardrobe")),
                          ["Wardrobe/Cap", "Wardrobe/Cheeks", "Wardrobe/More/Cap", "Wardrobe/More/Cheeks", "Wardrobe/More/Paint", "Wardrobe/Paint"])
+
+    def test_a_menu_group_deep_in_a_menu(self):
+        """Modular Avatar's Menu Group, on an object in a menu that's several menus in: what's under it is in that menu, as far in as it is."""
+        said = Files().data(GUID["Busy.prefab"], 1 << 30)
+        deeper, parent = [], 1341   # (in More, in Wardrobe: a menu in each, twenty deep)
+        for n in range(20):
+            number = 5000 + n * 10
+            deeper += sample.thing(number, f"Level {n}", parent, more=[sample.item(number + 2, number, 103)])
+            parent = number + 1
+        deeper += sample.thing(6000, "Drawer", parent, more=[(114, 6002, "MonoBehaviour", {"m_GameObject": here(6000), "m_Enabled": 1, "m_Script": sample.SCRIPT,
+                                                                                           "m_Name": "", "targetObject": sample.NONE})])
+        deeper += sample.thing(6010, "Sock", 6001, more=[sample.item(6012, 6010, 102, {"automaticValue": 0}, parameter={"name": "Clothes/Scarf"})])
+        files = Files({"Busy.prefab": said + text(*deeper).split(b"\n", 2)[2]})
+        _, dressed = opened("Busy.prefab", files)
+        deep = "Wardrobe/More/" + "/".join(f"Level {n}" for n in range(20)) + "/Sock"
+        self.assertIn(deep, [s.name for s in dressed.switches])
 
     def test_a_menu_with_two_of_one_name(self):
         """Both are there, and each can be told from the other."""

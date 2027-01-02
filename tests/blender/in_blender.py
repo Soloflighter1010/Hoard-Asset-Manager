@@ -1886,6 +1886,13 @@ def an_avatars_toggles():
     same(bpy.ops.hoard.toggle(prefab=0, toggle=1, on=False), {"FINISHED"})
     same((cape.hide_get(), keys_of(body), keys_of(cape)), (False, {"Hide chest": 100.0, "Smile": 0.0}, {"Smile": 0.0}), "only what it's about")
     same([t[3] for t in switching.listed(rig[switching.HELD])], [True, False])
+    bpy.context.view_layer.objects.active = cape
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=False), {"FINISHED"})
+    hidden = SimpleNamespace(active_object=None, view_layer=bpy.context.view_layer)   # (as the 3D View has it, once what's selected is hidden)
+    assert cape.hide_get() and poll(hidden) and panel.chosen(hidden) == cape, "they stay, for a part that a toggle has hidden"
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=True), {"FINISHED"})
+    same(cape.hide_get(), False, "and it's shown again from there")
+    bpy.context.view_layer.objects.active = body
     for wrong in ({"prefab": 0, "toggle": 2}, {"prefab": 1, "toggle": 0}, {"prefab": -1, "toggle": 0}):
         same(bpy.ops.hoard.toggle(**wrong, on=True), {"CANCELLED"})
     kept = rig[switching.HELD]

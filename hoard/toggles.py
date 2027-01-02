@@ -24,7 +24,7 @@ BUTTON, TOGGLE, SUBMENU, RADIAL = 101, 102, 103, 203   # the kinds of VRChat's m
 TWO_AXIS, FOUR_AXIS = 201, 202   # its puppets that move two ways: a slider from -1 to 1 for each of across and up, or one from 0 to 1 for each way
 _AXES = {TWO_AXIS: ("across", "up"), FOUR_AXIS: ("up", "right", "down", "left")}
 MAX_ITEMS = added.MAX_ITEMS      # of a menu, with all those in it
-MAX_DEEP = 12                    # menus in menus
+MAX_DEEP = added.MAX_DEEP        # menus in menus
 
 
 def begin(out: Dressed, prefab: Prefab, files: Files, stop=lambda: None) -> None:
@@ -325,8 +325,8 @@ class _Begins:
         self.before = (dict(self.out.shows), len(self.out.keys))
         self.given = {node: dict(held) for node, held in self.set.items()}   # (what its materials are told, before the animators)
         self.worn_before = {node: list(node.materials) for node in self.within if node.mesh and node.materials is not None}
-        for _base, _guid, _own, whose in todo:
-            self.whose.setdefault(whose, len(self.whose))
+        for whose in [*(whose for _base, _guid, _own, whose in todo), *(whose for _at, _guid, whose in self.menus)]:
+            self.whose.setdefault(whose, len(self.whose))   # (one with a menu and no animator of its own: its settings may be another's)
         try:   # (after the avatar's own, as they are in what those tools build)
             self.added = added.Read(self)
             for n, (base, made) in enumerate(self.added.made):

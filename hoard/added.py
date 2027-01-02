@@ -20,7 +20,7 @@ ON, SLIDES, PAGES = "on", "slides", "pages"
 _SAFE = re.compile(r"[^A-Za-z0-9 _./()-]")
 _DOES = {"AnimationClipAction", "MaterialPropertyAction", "MaterialAction", "ScaleAction", "PoiyomiUVTileAction", "FlipBookBuilderAction"}   # (the rest, toggles.py does by itself)
 BUTTON, TOGGLE, SUBMENU, TWO_AXIS, FOUR_AXIS, RADIAL = 101, 102, 103, 201, 202, 203   # VRChat's kinds of menu controls
-MAX_DEEP = 12                    # menus in menus
+MAX_DEEP = 40                    # menus in menus (VRChat has no limit: this only stops a file that goes round and round)
 MAX_ITEMS = 2000                 # of a menu, with all those in it
 
 
@@ -302,6 +302,7 @@ class Read:
         within: list = []            # the menu items that the one being read is in
         waiting = [c for c in self.of.scripts if "menuToAppend" in c.fields and "installTargetMenu" in c.fields]
         by_number = {c: [t.node for t in self.of.scripts if "installer" in t.fields and self.of.named(t.fields["installer"]) is c.node] for c in waiting}
+        groups = {c.node: c.fields for c in self.of.scripts if _grouping(c.fields) and c.node not in self.items}   # (Modular Avatar's Menu Groups)
 
         def entry(node, at: str, deep: int) -> None:
             """The menu item on a node, and those in it. (A menu that's in itself isn't followed round and round.)"""
@@ -330,10 +331,15 @@ class Read:
             within.pop()
 
         def under(node, at: str, deep: int) -> None:
-            """The menu items on what's in a node, one after another."""
+            """The menu items on what's in a node, one after another: and what a Menu Group on one of them puts in its place."""
             for child in node.children if deep <= MAX_DEEP else ():
                 if child in self.items:
                     entry(child, at, deep)
+                elif child in groups:
+                    if child not in within:   # (a group that's in itself isn't followed round and round either)
+                        within.append(child)
+                        under(self.of.named(groups[child].get("targetObject")) or child, at, deep + 1)
+                        within.pop()
                 else:
                     for c in [c for c, spots in by_number.items() if child in spots]:
                         install(c, at, deep)
@@ -341,7 +347,7 @@ class Read:
         def install(c, at: str, deep: int = 0) -> None:
             """What one of its Menu Installers puts there."""
             guid = pointer(c.fields.get("menuToAppend"))[0]
-            group = next((f for x in self.of.scripts if x.node is c.node for f in [x.fields] if "targetObject" in f and "installer" not in f and "m_objects" not in f), None)
+            group = next((f for x in self.of.scripts if x.node is c.node for f in [x.fields] if _grouping(f)), None)
             if c.node in self.items:
                 entry(c.node, at, deep)
             elif group is not None:
@@ -360,6 +366,10 @@ class Read:
 
 
 # ----------------------------------------------------------------------------- what their fields say
+
+def _grouping(fields: dict) -> bool:
+    """Are these the fields of Modular Avatar's Menu Group? (It puts what's in an object, or another it names, in the menu where it is.)"""
+    return "targetObject" in fields and "installer" not in fields and "m_objects" not in fields and "Control" not in fields
 
 def asset(value) -> tuple[str, int]:
     """(GUID, number) of a file VRCFury names in its own way: beside Unity's, "a GUID|its path"."""

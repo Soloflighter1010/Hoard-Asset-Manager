@@ -882,6 +882,16 @@ def _said(made: dict) -> list[tuple[str, str]]:
     return out
 
 
+def chosen(context):
+    """The object you've selected last, whether it shows or not. (The 3D View leaves an object out of what's selected once it's hidden, as a
+    toggle can hide it: its toggles stay in the panel, to show it again.)"""
+    ob = getattr(context, "active_object", None)
+    if ob is None:
+        layer = getattr(context, "view_layer", None)
+        ob = getattr(getattr(layer, "objects", None), "active", None)
+    return ob
+
+
 class HOARD_PT_toggles(_Tab, bpy.types.Panel):
     """The toggles of the avatar you've selected."""
     bl_label = "Toggles"
@@ -891,11 +901,11 @@ class HOARD_PT_toggles(_Tab, bpy.types.Panel):
     @classmethod
     def poll(cls, context):
         """Only for an avatar, or a part of one, that has some."""
-        return switching.holder_of(context.active_object) is not None
+        return switching.holder_of(chosen(context)) is not None
 
     def draw(self, context):
         """Its menus, with those in them, as they are in VRChat: each opens and closes."""
-        holder, ask = switching.holder_of(context.active_object), context.window_manager.hoard
+        holder, ask = switching.holder_of(chosen(context)), context.window_manager.hoard
         layout, text = self.layout, str(holder.get(switching.HELD))
         col = layout.column(align=True)
         col.label(text=holder.name, icon="OUTLINER_OB_ARMATURE" if holder.type == "ARMATURE" else "OBJECT_DATA", translate=False)
@@ -1648,7 +1658,7 @@ class HOARD_OT_toggle(bpy.types.Operator):
 
     def execute(self, context):
         """On the avatar you've selected."""
-        holder = switching.holder_of(context.active_object)
+        holder = switching.holder_of(chosen(context))
         if holder is None or not any((n, i) == (self.prefab, self.toggle) for n, i, _, _ in switching.listed(str(holder.get(switching.HELD)))):
             return {"CANCELLED"}
         importing._object_mode(context)
@@ -1674,7 +1684,7 @@ class HOARD_OT_open_menu(bpy.types.Operator):
 
     def execute(self, context):
         """Of the avatar you've selected."""
-        holder = switching.holder_of(context.active_object)
+        holder = switching.holder_of(chosen(context))
         if holder is None:
             return {"CANCELLED"}
         top = next((m for m in switching.menus(str(holder.get(switching.HELD))) if m.place[0] == self.prefab), None)
@@ -1697,13 +1707,13 @@ class HOARD_OT_reset_toggles(bpy.types.Operator):
     @classmethod
     def poll(cls, context):
         """For an avatar whose toggles' beginnings were kept with it."""
-        holder = switching.holder_of(context.active_object)
+        holder = switching.holder_of(chosen(context))
         return holder is not None and bool(switching.begins(str(holder.get(switching.HELD))))
 
     def execute(self, context):
         """On the avatar you've selected."""
         importing._object_mode(context)
-        switching.reset(switching.holder_of(context.active_object))
+        switching.reset(switching.holder_of(chosen(context)))
         return {"FINISHED"}
 
 
@@ -1722,7 +1732,7 @@ class HOARD_OT_mask_meshes(bpy.types.Operator):
 
     def execute(self, context):
         """On the avatar you've selected."""
-        holder = switching.holder_of(context.active_object)
+        holder = switching.holder_of(chosen(context))
         if holder is None:
             return {"CANCELLED"}
         importing._object_mode(context)
