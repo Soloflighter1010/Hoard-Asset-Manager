@@ -847,6 +847,11 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
             parts = [p for p in parts if all(any(w in t.casefold() for t in (p["name"], *(m["name"] for m in p["materials"]))) for w in words)]
             if not parts:
                 _wrapped(box, context, say("Nothing matches."), "INFO")
+        scene = item.kind == contents.SCENE
+        if scene:
+            sub = box.column()
+            sub.active = False
+            _wrapped(sub, context, say("To bring in only one of these, and what's in it, press its Import button. The rest of the scene stays out."), "IMPORT")
         col = box.column(align=True)
         for p in parts[:MOST_PARTS]:
             row = col.row(align=True)
@@ -855,6 +860,9 @@ class HOARD_PT_product(_Tab, bpy.types.Panel):
                 row.separator(factor=min(p["deep"], 6) * 1.5)
             icon = "HIDE_ON" if p["hidden"] else "PARTICLES" if p["particles"] else "MESH_DATA" if p["part"] else "OUTLINER_OB_ARMATURE" if p["of"] else "EMPTY_AXIS"
             _named(row, context, p["name"], ", ".join(m["name"] for m in p["materials"]) or None, icon=icon)
+            if scene and p.get("at"):
+                op = row.operator("hoard.import_scene", text="", icon="IMPORT")
+                op.at, op.part = at, p["at"]
         more = len(parts) - MOST_PARTS + (0 if ask.part.strip() else made["more"])
         if more > 0:
             box.label(text=say("and {} more").format(more), translate=False)

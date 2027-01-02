@@ -456,7 +456,10 @@
   "Remove the Mask modifiers that hide part of this avatar's meshes, so you can work on them. Its toggles don't add them again until you turn this back on": "このアバターのメッシュの一部を隠しているマスクモディファイアーを取り除き、メッシュを編集できるようにします。もう一度オンにするまで、トグルを使っても追加されません",
   "Add the Mask modifiers back, for the toggles that hide part of a mesh": "メッシュの一部を隠すトグルのために、マスクモディファイアーを元に戻します",
   "The ones you've removed stay off.": "取り除いたものは、そのまま追加されません。",
-  "Add Them Back": "元に戻す"
+  "Add Them Back": "元に戻す",
+  "Import only this and what's in it, as it is in the scene, without the rest of the scene": "これと中にあるものだけを、シーンにあるとおりにインポートします。シーンの残りは入りません",
+  "That isn't in the scene any more. Choose What's in It again.": "それはもうシーンにありません。もう一度「中身」を選んでください。",
+  "To bring in only one of these, and what's in it, press its Import button. The rest of the scene stays out.": "このうち1つとその中身だけを入れるには、その横のインポートボタンを押します。シーンの残りは入りません。"
  },
  "ko": {
   "The catalog.json in that folder isn't Hoard's.": "그 폴더의 catalog.json은 Hoard의 것이 아니에요.",
@@ -915,7 +918,10 @@
   "Remove the Mask modifiers that hide part of this avatar's meshes, so you can work on them. Its toggles don't add them again until you turn this back on": "이 아바타 메시의 일부를 숨기는 마스크 모디파이어를 제거해서 메시를 작업할 수 있게 해요. 다시 켤 때까지 토글을 써도 추가되지 않아요",
   "Add the Mask modifiers back, for the toggles that hide part of a mesh": "메시의 일부를 숨기는 토글을 위해 마스크 모디파이어를 다시 추가해요",
   "The ones you've removed stay off.": "제거한 것은 다시 추가되지 않아요.",
-  "Add Them Back": "다시 추가"
+  "Add Them Back": "다시 추가",
+  "Import only this and what's in it, as it is in the scene, without the rest of the scene": "이것과 그 안에 있는 것만 씬에 있는 그대로 가져와요. 씬의 나머지는 들어오지 않아요",
+  "That isn't in the scene any more. Choose What's in It again.": "그건 이제 씬에 없어요. '들어 있는 것'을 다시 눌러 주세요.",
+  "To bring in only one of these, and what's in it, press its Import button. The rest of the scene stays out.": "이 중 하나와 그 안에 있는 것만 가져오려면 옆의 가져오기 버튼을 누르세요. 씬의 나머지는 들어오지 않아요."
  },
  "pt-BR": {
   "The catalog.json in that folder isn't Hoard's.": "O catalog.json dessa pasta não é do Hoard.",
@@ -1374,6 +1380,9 @@
   "Remove the Mask modifiers that hide part of this avatar's meshes, so you can work on them. Its toggles don't add them again until you turn this back on": "Remove os modificadores de máscara que escondem partes das malhas deste avatar, para você trabalhar nelas. As opções não os adicionam de novo até você ligar isto outra vez",
   "Add the Mask modifiers back, for the toggles that hide part of a mesh": "Adiciona de volta os modificadores de máscara, para as opções que escondem parte de uma malha",
   "The ones you've removed stay off.": "Os que você removeu continuam fora.",
-  "Add Them Back": "Adicionar de volta"
+  "Add Them Back": "Adicionar de volta",
+  "Import only this and what's in it, as it is in the scene, without the rest of the scene": "Importar só isto e o que há nele, como está na cena, sem o resto da cena",
+  "That isn't in the scene any more. Choose What's in It again.": "Isso não está mais na cena. Escolha O que há nele de novo.",
+  "To bring in only one of these, and what's in it, press its Import button. The rest of the scene stays out.": "Para trazer só um destes, e o que há nele, aperte o botão Importar dele. O resto da cena fica de fora."
  }
 }

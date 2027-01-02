@@ -26,7 +26,8 @@ def _shown(dressed: Dressed, node) -> bool:
 
 def said(made: Prefab, dressed: Dressed, files: Files) -> dict:
     """{"name", "avatar" (it's a whole avatar), "parts": [{"name", "deep" (how far in), "hidden", "of" (the model it's from, or ""),
-    "part" (there's something of it to see), "particles" (that's a particle system), "materials": [{"name", "guid", "images": [GUIDs]}]}], "more" (parts left out of the
+    "part" (there's something of it to see), "particles" (that's a particle system), "materials": [{"name", "guid", "images": [GUIDs]}], "at" (where it is in the
+    prefab, as place_of() has it)}], "more" (parts left out of the
     list), "needs": {what sort: how many it uses that aren't in the package}, "odd": [what couldn't be read]}. Bones, and what
     only holds settings, are left out."""
     kept: set = set()
@@ -67,7 +68,7 @@ def said(made: Prefab, dressed: Dressed, files: Files) -> dict:
             count += 1
             if count <= MOST:
                 parts.append({"name": node.name, "deep": min(deep, 12), "hidden": not _shown(dressed, node), "of": model(node), "part": node.seen, "particles": node.particles is not None,
-                              "materials": worn(node) if node.seen else []})
+                              "materials": worn(node) if node.seen else [], "at": place_of(made, node)})
         waiting += [(c, deep + (not passed)) for c in inside[::-1]]
     needs: dict[str, int] = {}
     for sort in made.missing.values():
@@ -78,3 +79,25 @@ def said(made: Prefab, dressed: Dressed, files: Files) -> dict:
         needs["a material"] = len(lost)
     return {"name": made.roots[0].name if made.roots else "", "avatar": dressed.avatar is not None, "parts": parts, "more": max(count - MOST, 0),
             "needs": needs, "odd": list(dict.fromkeys(name for name, _ in made.odd))}
+
+
+def place_of(made: Prefab, node) -> str:
+    """Where a node is in a prefab or a scene, by number: which of its top objects, then which child of that, and so on ("0/3/1")."""
+    out = []
+    while node.parent is not None:
+        out.append(next(n for n, c in enumerate(node.parent.children) if c is node))
+        node = node.parent
+    out.append(next((n for n, r in enumerate(made.roots) if r is node), -1))
+    return "/".join(map(str, reversed(out)))
+
+
+def at_place(made: Prefab, place: str):
+    """The node at a place place_of() gave; None when there's none there."""
+    try:
+        steps = [int(n) for n in place.split("/")]
+        node = made.roots[steps[0]] if 0 <= steps[0] < len(made.roots) else None
+        for n in steps[1:]:
+            node = node.children[n] if node is not None and 0 <= n < len(node.children) else None
+        return node
+    except (ValueError, IndexError):
+        return None

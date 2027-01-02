@@ -236,7 +236,7 @@ class Unpacked:
 
     def __init__(self, prefab, dressed, package, missing, used, rooms=(), baked=None):
         self.prefab, self.dressed, self.package, self.missing, self.used, self.rooms = prefab, dressed, package, missing, used, list(rooms)
-        self.baked = baked
+        self.baked, self.picked = baked, None   # picked: the one object of a scene that's all that's brought in, or None
 
 
 class Room(prefabs.Prefab):
@@ -304,11 +304,11 @@ def _all_texts(lib, product, item, package: Package, tell, stop) -> set[str]:
     return named
 
 
-def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True, baked: bool = False) -> Unpacked:
+def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = True, baked: bool = False, only: str = "") -> Unpacked:
     """Everything a prefab (or a scene) needs, taken out into folder, and what it comes to. pictures: its materials' too. baked: a scene's
-    baked lighting too. Raises contents.CantOpen."""
+    baked lighting too. only: of a scene, one object and what's in it, where prefabparts.place_of() says it is. Raises contents.CantOpen."""
     if held.guids is not None:
-        return _put_together(item, InProject(lib, product, held), stop, baked)
+        return _put_together(item, InProject(lib, product, held), stop, baked, only)
     package = Package(held, item.archive)
     named = _all_texts(lib, product, item, package, lambda part: tell(part * (0.2 if baked else 0.3)), stop)
     if baked:
@@ -320,7 +320,7 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     early = early if len(early) <= FEW else []
     if models or early:
         package.where.update(contents.take_out(lib, product, [*models, *early], folder / "a", lambda part: tell(0.3 + part * 0.5), stop))
-    out = _put_together(item, package, stop, baked)
+    out = _put_together(item, package, stop, baked, only)
     theirs = dict.fromkeys(ref[0] for n in out.prefab.nodes if n.particles for ref in (n.materials or [])[:1] if ref[0])
     late = [i for i in package.pictures_of(out.used, theirs) if i not in package.where] if pictures else []
     lights = [package.items[g] for g in dict.fromkeys(out.baked.maps if out.baked else ()) if g in package.items]
@@ -331,17 +331,24 @@ def prefab(lib, product, item, held, folder: Path, tell, stop, pictures: bool = 
     return out
 
 
-def _put_together(item, package: Package, stop, baked: bool = False) -> Unpacked:
-    """What a prefab comes to, once everything it needs is where the package says."""
+def _put_together(item, package: Package, stop, baked: bool = False, only: str = "") -> Unpacked:
+    """What a prefab comes to, once everything it needs is where the package says. only: as prefab() has it."""
     try:
         made = prefabs.open_prefab(package, item.guid, stop=stop)
     except prefabs.CantOpen as e:
         raise contents.CantOpen(str(e)) from e
-    rooms, lit = [], None
+    rooms, lit, picked = [], None, None
+    if item.kind == contents.SCENE and only:   # (one of its objects: only the models in that are brought in)
+        picked = prefabparts.at_place(made, only)
+        if picked is None:
+            raise contents.CantOpen("That isn't in the scene any more. Choose What's in It again.")
+        within = list(picked.walk())
+        wanted = {n.mesh[0] for n in within if n.mesh} | {n.model for n in within if n.model}
+        made.models = [guid for guid in made.models if guid in wanted]
     if item.kind == contents.SCENE:   # (each top object by itself: a scene can hold several avatars, none of which is another's outfit)
         dressed = dressing.Dressed()
         lit = lightmaps.baked(made, package.data(item.guid, prefabs.MAX_PREFAB) or b"", package.data) if baked else None
-        for root in made.roots:
+        for root in [picked] if picked is not None else made.roots:
             for node, alone in parts_of(root):
                 stop()
                 part = room(made, node, alone)
@@ -352,7 +359,7 @@ def _put_together(item, package: Package, stop, baked: bool = False) -> Unpacked
     else:
         dressed = dressing.dress(made, package)
         toggles.begin(dressed, made, package, stop)
-    used = list(dict.fromkeys(ref[0] for n in made.nodes if n.seen for ref in n.materials or [] if ref[0]))
+    used = list(dict.fromkeys(ref[0] for n in (picked.walk() if picked is not None else made.nodes) if n.seen for ref in n.materials or [] if ref[0]))
     missing: dict[str, int] = {}
     for sort in [*made.missing.values(), *("a material" for g in used if g not in package.items and g not in made.parts and g != _DEFAULT)]:
         missing[sort] = missing.get(sort, 0) + 1
@@ -361,6 +368,7 @@ def _put_together(item, package: Package, stop, baked: bool = False) -> Unpacked
              if g in package.items and g not in used]
     out = Unpacked(made, dressed, package, missing, used, rooms, lit)
     out.more = list(dict.fromkeys(guid for k in kept for guid, _ in k.pictures))
+    out.picked = picked
     return out
 
 
