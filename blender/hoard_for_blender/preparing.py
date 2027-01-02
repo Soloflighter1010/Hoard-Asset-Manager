@@ -106,7 +106,7 @@ def wanted(op, event) -> bool:
 
 def ask(op) -> set:
     """Show the settings for an import operator; Import there starts it."""
-    bpy.ops.hoard.import_settings("INVOKE_DEFAULT", then=op.bl_idname, at=getattr(op, "at", -1))
+    bpy.ops.hoard.import_settings("INVOKE_DEFAULT", then=op.bl_idname, at=getattr(op, "at", -1), part=getattr(op, "part", ""))
     return {"CANCELLED"}   # (the import is the dialog's to start, once you've seen them)
 
 
@@ -129,6 +129,7 @@ class HOARD_OT_import_settings(bpy.types.Operator):
     then: StringProperty(options={"HIDDEN", "SKIP_SAVE"})       # the import to start: none, for the gear beside Import
     at: IntProperty(options={"HIDDEN", "SKIP_SAVE"}, default=-1)  # which file in the list it's for: -1, those ticked
     kind: StringProperty(options={"HIDDEN", "SKIP_SAVE"})       # for the gear: the kind of file whose settings they are
+    part: StringProperty(options={"HIDDEN", "SKIP_SAVE"})       # of a scene: the one object of it that's imported, if it's only that
 
     def invoke(self, context, event):
         """Show them."""
@@ -184,7 +185,7 @@ class HOARD_OT_import_settings(bpy.types.Operator):
         context.preferences.is_dirty = True   # (so Blender saves them with its preferences, as it closes)
         if self.then:
             op = getattr(bpy.ops.hoard, self.then.partition(".")[2])
-            op("INVOKE_DEFAULT", asked=True, **({"at": self.at} if self.at >= 0 else {}))
+            op("INVOKE_DEFAULT", asked=True, **({"at": self.at} if self.at >= 0 else {}), **({"part": self.part} if self.part else {}))
         return {"FINISHED"}
 
     def cancel(self, context):

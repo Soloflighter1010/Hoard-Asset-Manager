@@ -568,11 +568,11 @@ these, and leaves you in Pose Mode:
   a line through it.
 - **A pin over each finger** that curls it, and a bone for each of its joints. See [Hands](#hands).
 - **An arc behind each heel** that rolls the foot, and one in front of its toes. See [Feet](#feet).
-- **A ball in front of its face** that its eyes look at. See [Eyes](#eyes).
+- **A wide ring in front of its face**, round a smaller ring for each eye, that the eyes look through. See [Eyes](#eyes).
 
 Only what can be moved shows. The thin lines show where a limb, the neck or a tail goes, and can't be selected.
 
-Orange is the avatar's left, blue its right, and yellow its middle. Adding them doesn't change the pose, except that an elbow or a knee
+Red is the avatar's left, blue its right, and teal its middle, so they stand out on a yellow or skin-coloured avatar. Adding them doesn't change the pose, except that an elbow or a knee
 that was bent slightly the wrong way goes to its usual side.
 
 ![An avatar with pose controls, its left hand raised by its ring](https://hoard.furryup.link/img/docs/blender-pose-en.webp)
@@ -721,15 +721,24 @@ avatar's own turn as they do.
 
 ### Eyes
 
-An avatar whose eye bones Hoard knows has a ball in front of its face. Move it, and both eyes look at it.
+An avatar whose eye bones Hoard knows has a wide ring in front of its face, **Look at**, with a smaller ring for each eye inside it,
+**Look at.L** and **Look at.R**, in its side's colour.
 
-| Slider, with the ball selected | What it does |
+- **Move the wide ring**, and both eyes follow it.
+- **Move an eye's own ring** inside it to aim that eye a little on its own, for a squint, a wink's look or eyes that cross. The wide ring takes
+  it along from there.
+- The eyes' rings begin as far apart as the eyes, so they look the same way, as they did before the rings were added.
+
+An avatar that came in with Hoard for Blender 0.20.0 or earlier has only the ball: choose **Add the Rest of Its Controls**, and it gets the eyes'
+own rings, with the ball where you left it.
+
+| Slider, with the wide ring selected | What it does |
 |---|---|
 | **Eyes Look Here** | How far the eyes follow the ball: all the way at first. At 0 you turn the avatar's own eye bones |
 | **Head Turns Here** | How far the head turns to it as well: not at all at first |
 
 - The eyes turn up to 25° to a side and 15° up or down, and the head up to 70° and 45°, so a ball behind the avatar doesn't turn its eyes inside out.
-- **It goes with the head** at first. Choose **Floor Circle** or **Nothing** under **Goes With**, and the eyes stay on one spot as the avatar moves.
+- **The wide ring goes with the head** at first. Choose **Floor Circle** or **Nothing** under **Goes With**, and the eyes stay on one spot as the avatar moves.
 - Eyes that are already animated go on as they are, until you raise **Eyes Look Here**.
 - Many avatars' eyes are moved by shape keys as well, or only by those. [Shape keys](#shape-keys) has them.
 
@@ -974,6 +983,12 @@ list, or in one of your [Unity projects](#your-unity-projects), choose one, and 
 
 Its [import settings](#import-settings) are a prefab's, but for **Merge armatures** and **Put it on the avatar**, and with one of its own:
 **With its baked lighting**.
+
+### Only one of its objects
+
+To bring in one thing from a scene, such as a prop or an avatar, and not the whole place, choose **What's in It** under the scene. Each
+object it lists has an **Import** button at its end. That object comes in with everything in it, where the scene has it, in a collection
+named for the scene and the object. Only the models it uses come into Blender, so it's as quick as the object is small.
 
 ### Baked lighting
 

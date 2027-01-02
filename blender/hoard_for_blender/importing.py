@@ -1015,16 +1015,17 @@ def not_brought(left: dict) -> str:
     return ", ".join(f"{names.get(what, what)} ({n:,})" for what, n in sorted(left.items(), key=lambda w: -w[1]))
 
 
-def bring_scene(context, lib, product, item, held, within: bool = True, held_so: bool = True, how: preparing.Settings | None = None):
+def bring_scene(context, lib, product, item, held, within: bool = True, held_so: bool = True, how: preparing.Settings | None = None, only: str = ""):
     """Put a whole Unity scene together: every model, prefab and part of Unity's own in it, where the scene has them, with their materials and
     shape keys, in a collection of the scene's, and one in that for each of its top objects that comes to more than one. Each is put together as
     a prefab of its own would be, an avatar in it with its outfits; nothing goes on an avatar that's here already. What isn't a model (lights,
-    cameras, terrain, scripts) isn't brought in, and is said. how: preparing.py's other settings, as for a prefab. A generator, as
-    bring_models is: stopped partway, nothing of it stays."""
+    cameras, terrain, scripts) isn't brought in, and is said. how: preparing.py's other settings, as for a prefab. only: one of the scene's
+    objects, where What's in It lists it (prefabparts.place_of()): that and what's in it, where the scene has it, and none of the rest, whose
+    models aren't brought in at all. A generator, as bring_models is: stopped partway, nothing of it stays."""
     how = how or preparing.Settings()
     folder = temporary()
     try:
-        u = yield lambda tell, stop: unpacking.prefab(lib, product, item, held, folder, tell, stop, baked=how.baked and how.unity_looks)
+        u = yield lambda tell, stop: unpacking.prefab(lib, product, item, held, folder, tell, stop, baked=how.baked and how.unity_looks, only=only)
         tools = importers("a.fbx")
         if not tools and u.prefab.models:
             raise Failed(say("This Blender can't open {} files.").format(".fbx"))
@@ -1034,7 +1035,7 @@ def bring_scene(context, lib, product, item, held, within: bool = True, held_so:
         before, was, top = _held(), _all_held(), _own_collection(context, product)
         try:
             watch = memory.Watch()
-            scene = bpy.data.collections.new(Path(item.name).stem[:60])
+            scene = bpy.data.collections.new((f"{Path(item.name).stem} - {u.picked.name}" if u.picked is not None else Path(item.name).stem)[:60])
             top.children.link(scene)
             kits, wrong, called, whose = yield from _models_of(context, u, tools, scene, within, watch, 0.65)
             for (guid, number), count in Counter(node.mesh for node in u.prefab.nodes if node.mesh).items():
@@ -1477,18 +1478,26 @@ class HOARD_OT_import_prefab(Slow, bpy.types.Operator):
 
 
 class HOARD_OT_import_scene(Slow, bpy.types.Operator):
-    """Import a whole Unity scene."""
+    """Import a whole Unity scene, or one of the objects in it."""
     bl_idname = "hoard.import_scene"
     bl_label = "Import"
     bl_description = "Put this scene together as it is in Unity: its models and prefabs where it has them, with their materials and shape keys"
     bl_options = {"UNDO"}
     at: IntProperty(options={"HIDDEN", "SKIP_SAVE"}, default=-1)
+    part: StringProperty(options={"HIDDEN", "SKIP_SAVE"})   # (one of its objects, where What's in It lists it: only that, and what's in it)
+
+    @classmethod
+    def description(cls, context, properties):
+        """What pressing it does."""
+        if properties.part:
+            return say("Import only this and what's in it, as it is in the scene, without the rest of the scene")
+        return say(cls.bl_description)
 
     def begin(self, context):
         """The scene at this place in the list."""
         lib, product, item, held = chosen(self.at)
         how = preparing.now()
-        return bring_scene(context, lib, product, item, held, how.within, how.held_so, how)
+        return bring_scene(context, lib, product, item, held, how.within, how.held_so, how, only=self.part)
 
 
 class HOARD_OT_import_material(Slow, bpy.types.Operator):

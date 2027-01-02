@@ -1886,6 +1886,13 @@ def an_avatars_toggles():
     same(bpy.ops.hoard.toggle(prefab=0, toggle=1, on=False), {"FINISHED"})
     same((cape.hide_get(), keys_of(body), keys_of(cape)), (False, {"Hide chest": 100.0, "Smile": 0.0}, {"Smile": 0.0}), "only what it's about")
     same([t[3] for t in switching.listed(rig[switching.HELD])], [True, False])
+    bpy.context.view_layer.objects.active = cape
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=False), {"FINISHED"})
+    hidden = SimpleNamespace(active_object=None, view_layer=bpy.context.view_layer)   # (as the 3D View has it, once what's selected is hidden)
+    assert cape.hide_get() and poll(hidden) and panel.chosen(hidden) == cape, "they stay, for a part that a toggle has hidden"
+    same(bpy.ops.hoard.toggle(prefab=0, toggle=0, on=True), {"FINISHED"})
+    same(cape.hide_get(), False, "and it's shown again from there")
+    bpy.context.view_layer.objects.active = body
     for wrong in ({"prefab": 0, "toggle": 2}, {"prefab": 1, "toggle": 0}, {"prefab": -1, "toggle": 0}):
         same(bpy.ops.hoard.toggle(**wrong, on=True), {"CANCELLED"})
     kept = rig[switching.HELD]
@@ -3188,17 +3195,57 @@ def turn_of(a, b):
     return min(angle, 2 * pi - angle)
 
 
+def each_eye_aims_within_the_ring():
+    """The ring round both eyes aims them both; each eye's own ring, inside it, aims that eye alone; and an avatar whose eyes had only a ball is
+    given the eyes' own rings, with the ball where it was."""
+    rig, own = one_with_eyes("LeftEye", "RightEye")
+    posing, gazing = (importlib.import_module(f"{NAME}.{n}") for n in ("posing", "gazing"))
+    before = an_avatars_pose(rig, own)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    still(rig, before, "nothing moves as they're added")
+    there, pose, size = posing.added(rig)[0][gazing.WHOSE], rig.pose.bones, max(rig.dimensions) / max(rig.scale)
+    ring, left, right = (pose[there[part]] for part in ("hold", "aim LeftEye", "aim RightEye"))
+    same((left.name, right.name, left.parent, right.parent), ("Look at.L", "Look at.R", ring, ring), "in the big ring, named for Paste Pose Flipped")
+    same([b.custom_shape.get(posing.SHAPE) for b in (ring, left, right)], ["aim", "eye", "eye"])
+    same([max(abs(a - b) for a, b in zip(bone.color.custom.normal, colour)) < 0.01 for bone, colour in ((left, posing.LEFT), (right, posing.RIGHT))], [True, True],
+         "each in its side's colour")
+    assert abs((left.head - right.head).length - (pose["LeftEye"].head - pose["RightEye"].head).length) < 1e-3 * size, "as far apart as the eyes"
+    inside = ring.bone.matrix_local.to_3x3().inverted()
+    left.location = inside @ (Vector((0.15, 0, 0.05)) * size)
+    bpy.context.view_layer.update()
+    same((turn_of(pose["LeftEye"].matrix, before["LeftEye"]) > radians(3), turn_of(pose["RightEye"].matrix, before["RightEye"]) < radians(0.01)), (True, True),
+         "one eye's own ring turns that eye alone")
+    left.location = (0, 0, 0)
+    ring.location = inside @ (Vector((0.1, 0, 0.05)) * size)
+    bpy.context.view_layer.update()
+    same([turn_of(pose[eye].matrix, before[eye]) > radians(3) for eye in ("LeftEye", "RightEye")], [True, True], "the big ring turns both")
+    ball_way(rig)(before, 1.0)
+    # As 0.20.0 had them: a ball and nothing else. They're lacking, and added with the ball left where it is
+    kept = ring.location.copy()
+    bpy.ops.object.mode_set(mode="EDIT")
+    for aim in ("Look at.L", "Look at.R"):
+        rig.data.edit_bones.remove(rig.data.edit_bones[aim])
+    bpy.ops.object.mode_set(mode="OBJECT")
+    same(gazing.lacking(rig, posing.added(rig), {}), True)
+    same(bpy.ops.hoard.add_controls(), {"FINISHED"})
+    there = posing.added(rig)[0][gazing.WHOSE]
+    same(({"aim LeftEye", "aim RightEye"} <= set(there), gazing.lacking(rig, posing.added(rig), {}), (rig.pose.bones[there["hold"]].location - kept).length < 1e-3 * size),
+         (True, False, True), "given them, and the ball stays")
+
+
 def ball_way(rig):
-    """What says that both eyes look at the ball: each is turned, from where it looked, by what the ball's way from it has."""
-    ball = rig.pose.bones["Look at"].bone.head_local.copy()
+    """What says that both eyes look where the ring round them aims: each is turned, from where it looked, by what the way from it to its own ring
+    has (that the big ring takes with it)."""
+    aims = {"LeftEye": "Look at.L", "RightEye": "Look at.R"}
+    rest = {eye: rig.pose.bones[aim].bone.head_local.copy() for eye, aim in aims.items()}
 
     def looks(before, near):
         """Within so many degrees."""
         bpy.context.view_layer.update()
         pose = rig.pose.bones
-        for eye in ("LeftEye", "RightEye"):
-            was = (before[eye].to_3x3().inverted() @ (ball - before[eye].translation)).normalized()
-            now = (pose[eye].matrix.to_3x3() @ was).angle(pose["Look at"].head - pose[eye].head)
+        for eye, aim in aims.items():
+            was = (before[eye].to_3x3().inverted() @ (rest[eye] - before[eye].translation)).normalized()
+            now = (pose[eye].matrix.to_3x3() @ was).angle(pose[aim].head - pose[eye].head)
             assert degrees(now) < near, f"{eye} looks at it: {degrees(now)}"
     return looks
 
@@ -6279,6 +6326,31 @@ def a_whole_unity_scene():
     same(importing.used_here()[0]["objects"], 11)
 
 
+def one_object_of_a_scene():
+    """What's in It lists where each of a scene's objects is; one of them can be brought in by itself, where the scene has it, with none of the rest."""
+    unpacking = importlib.import_module(f"{NAME}.unpacking")
+    lib, product, item, held = importing.chosen(found("Whole Avatar", "SCENE", "Assets/Kitsu/Scenes/Showroom.unity"))
+    listed = unpacking.parts(lib, product, item, held, Path(tempfile.mkdtemp()), lambda: None)["parts"]
+    where = {p["name"]: p["at"] for p in listed}
+    assert {"Rocks", "Kitsu"} <= set(where) and all(p["at"] for p in listed), listed
+    said, made = scene_put_together(only=where["Rocks"])
+    same(sorted(o.name for o in made.values()), ["Rock 1", "Rock 2", "Rock 3"], "only what's in it")
+    same((at(made["Rock 1"]), at(made["Rock 3"])), ([1, -3, 0], [-1, -3, 0]), "where the scene has them")
+    same([c.name for c in bpy.data.collections["Whole Avatar"].children], ["Showroom - Rocks"])
+    same((len(bpy.data.armatures), "Kitsu" in bpy.data.objects), (0, False), "no models of the rest of it")
+    assert said.startswith("Imported Showroom.unity"), said
+    bpy.ops.wm.read_homefile(use_empty=True, use_factory_startup=False)
+    said, made = scene_put_together(only=where["Kitsu"])
+    rig = made["Kitsu"]
+    same((rig.type, sorted(o.name.split(".")[0] for o in made.values() if o.parent is rig)), ("ARMATURE", ["Body", "Fish", "Hat", "Jacket", "Scarf"]), "an avatar, whole")
+    same(("Floor" in made, "Rock 1" in made), (False, False))
+    try:
+        scene_put_together(only="40/2")
+        raise AssertionError("one that isn't there")
+    except contents.CantOpen:
+        pass
+
+
 def drawn(ob, way) -> np.ndarray:
     """How an object looks by itself, 8 by 8, from the side a camera turned so sees: its colours as light, the lowest row first."""
     scene = bpy.context.scene
@@ -6631,9 +6703,9 @@ for t in [the_library, choosing_a_product, a_unity_avatar_with_its_textures, sav
           a_menu_leaves_whats_yours, every_kind_of_toggle, an_avatars_menus_open_and_close, the_tab_is_in_sections, what_the_pose_panels_say, a_toggled_material_goes_to_unity_by_its_name, a_props_own_menu, a_menu_too_big_to_keep, a_back_of_one_bone, a_held_bone_goes_as_far_as_what_holds_it, an_outfit_goes_on_the_avatar_thats_here, an_outfit_with_no_avatar_to_go_on,
           into_a_collection_thats_hidden, an_avatar_whose_model_was_unpacked, an_outfit_thats_unusual_in_every_way, how_big_an_outfits_bones_become, an_avatars_toggles, toggles_of_what_an_avatar_is_given, one_model_used_twice, a_hard_part_on_an_outfits_own_bone, a_model_with_one_top_node,
           a_models_own_materials, two_groups_of_one_bone, a_bone_scaled_to_nothing, the_list_after_a_new_file, how_far_an_import_has_got, a_mascot_is_built_and_comes_to_life, a_prefab_thats_stopped_leaves_nothing, prefabs_with_something_missing, a_unity_material,
-          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
+          a_prefabs_particle_systems, an_avatars_particles, particles_that_hardly_come, particles_go_as_unity_says, particles_that_grow_one_way, particles_joined_by_a_ribbon, particles_are_as_old_as_they_look, particles_looks_and_settings, a_camera_or_you_they_face, particles_that_play_again, particles_whichever_frame_youre_on, particles_are_right_at_any_frame, trails_go_where_their_particles_went, what_plays_once_plays_when_switched_on, a_particle_whose_picture_isnt_here, saved_particles_still_face_you, many_particles_in_a_long_scene, only_some_particles_leave_a_trail, particles_arent_what_a_material_goes_on, a_picture_of_particles, particles_with_a_matcap, particles_from_before, a_whole_unity_scene, one_object_of_a_scene, a_scenes_baked_lighting, two_parts_of_one_mesh_each_have_their_own_light, lighting_in_another_package, a_lit_part_goes_to_unity_as_it_was, baked_lighting_left_out, a_scene_from_a_unity_project, a_scene_thats_stopped_leaves_nothing, a_crowded_scene,
           a_scene_short_of_memory_stops_and_leaves_nothing,
-          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, every_control_keyframed_by_blenders_own_keying_set, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, a_tail_that_curls, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_for_hair_from_0_19, an_avatars_other_bones_are_put_away, eyes_look_at_a_ball, whose_eyes_they_are, a_pose_pasted_flipped, eyes_pasted_flipped, the_hips_turn_round_the_middle, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, controls_for_the_fingers, hand_poses, controls_for_the_feet, a_foot_whose_toes_are_animated, shoulders_go_with_their_hands, controls_from_0_16, fingers_feet_and_shoulders_you_deleted_some_of, hands_go_with_what_you_choose, controls_from_0_18, controls_from_0_17, the_chests_ring_turns, controls_are_sorted, whose_fingers_they_are, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
+          shape_keys_blender_never_writes, shape_keys_an_outfits_prefab_sets, shape_keys_set_past_what_unity_shows, bones_in_collections, bones_that_are_added, constraints_bones_arent_sent_to_unity, controls_to_pose_an_avatar, controls_of_one_thats_renamed_shared_or_at_rest, controls_of_one_thats_hidden, controls_that_are_keyframed, every_control_keyframed_by_blenders_own_keying_set, an_outfit_on_an_avatar_with_controls, controls_for_the_body, a_back_that_bends, controls_for_the_body_that_are_keyframed, controls_for_a_tail, a_tail_that_curls, controls_for_a_tail_that_are_keyframed, whose_tail_it_is, controls_from_before_there_were_any_for_the_body, controls_for_hair_from_0_19, an_avatars_other_bones_are_put_away, eyes_look_at_a_ball, each_eye_aims_within_the_ring, whose_eyes_they_are, a_pose_pasted_flipped, eyes_pasted_flipped, the_hips_turn_round_the_middle, controls_for_the_hips_and_the_head, hands_necks_and_chests_take_a_share, a_circle_on_the_floor, controls_for_blenders_auto_ik, controls_that_are_off, controls_from_0_15, a_head_from_0_15_with_its_body_off, controls_from_0_14, controls_you_deleted_some_of, controls_for_the_fingers, hand_poses, controls_for_the_feet, a_foot_whose_toes_are_animated, shoulders_go_with_their_hands, controls_from_0_16, fingers_feet_and_shoulders_you_deleted_some_of, hands_go_with_what_you_choose, controls_from_0_18, controls_from_0_17, the_chests_ring_turns, controls_are_sorted, whose_fingers_they_are, whose_body_it_is, controls_of_a_body_with_joints_in_one_place, controls_of_a_head_without_a_neck, whose_limbs_they_are, ticks_in_other_folders_and_searches, a_drop_thats_refused, armatures_that_arent_merged, a_bone_a_prefab_puts_a_mesh_on_instead,
           an_avatars_constraints, an_outfits_constraints_on_the_avatar_thats_here, a_matcap, decals, a_decal_cuts_what_shows, pictures_there_is_no_room_for, a_material_onto_a_part, what_dragging_a_material_lights_up, a_card_goes_with_the_pointer,
           a_drag_begins_once_blender_is_done_with_the_press, a_material_can_be_dragged_by_its_picture, a_product_in_its_folders, drawings_of_whats_in_a_unity_project, switched_off_and_on,
           settings_before_an_import, a_model_bigger_and_at_the_cursor, a_prefab_as_you_choose, a_material_without_its_matcaps, a_scene_bigger_and_at_the_cursor]:

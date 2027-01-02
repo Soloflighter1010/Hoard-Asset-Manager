@@ -61,7 +61,9 @@ TURNS = MARK + " (FK)"           # and that of a limb's own bone, that follows w
 TAKES = "Takes a share"          # and those of what's added, that take a share of how far a control is turned
 BENDS = "Bent by the chest"      # and those of the back's controls, that take what the ring at the chest does
 CONTROLS, WORKINGS = "Pose Controls", "Pose Controls (workings)"   # their bone collections
-LEFT, RIGHT, MIDDLE = (1.0, 0.45, 0.25), (0.25, 0.75, 1.0), (1.0, 0.8, 0.2)   # (seen on a dark view and on a light one)
+LEFT, RIGHT, MIDDLE = (1.0, 0.3, 0.15), (0.2, 0.55, 1.0), (0.1, 0.95, 0.8)   # (seen on a dark view and on a light one, and on skin, fur and yellow)
+WIRE = 5.0                       # how thick a control's lines are drawn, in pixels (Blender 4.2 and newer)
+BIGGER = 1.3                     # how much bigger its shapes are than they were before 0.21.0, so that each is easy to see and to pick
 # Each limb: Unity's names for its bones, what its controls are called (never what an avatar's own bone would be), and its colour
 LIMBS = {"Left arm": (("LeftUpperArm", "LeftLowerArm", "LeftHand"), "Hand IK.L", "Elbow aim.L", LEFT),
          "Right arm": (("RightUpperArm", "RightLowerArm", "RightHand"), "Hand IK.R", "Elbow aim.R", RIGHT),
@@ -1107,12 +1109,18 @@ def _set_move(rig) -> None:
 
 def _round(bone, shape: str, size: float, turn, colour: tuple = MIDDLE) -> None:
     """What a control is drawn as, how big in its armature, and which way round."""
+    size *= BIGGER
     bone.custom_shape, bone.use_custom_shape_bone_size, bone.custom_shape_scale_xyz = _shape(shape), False, (size, size, size)
     if turn:
         bone.custom_shape_rotation_euler = turn
     _colour(bone, colour)
-    if hasattr(bone, "custom_shape_wire_width"):   # (Blender 4.2 and newer)
-        bone.custom_shape_wire_width = 3.0
+    _wide(bone)
+
+
+def _wide(bone) -> None:
+    """Its lines drawn thick enough to see. (Blender 4.2 and newer)"""
+    if hasattr(bone, "custom_shape_wire_width"):
+        bone.custom_shape_wire_width = WIRE
 
 
 def _neck(rig, k: dict, fresh, new: list) -> None:
@@ -1150,6 +1158,7 @@ def _only_seen(bone, colour: tuple) -> None:
     """A bone that's bent is drawn as a line, that can't be selected."""
     bone.bone.hide_select, bone.custom_shape = True, _shape("line")
     _colour(bone, colour)
+    _wide(bone)
 
 
 def _moving(rig, bones: list, above: bool = False) -> bool:
@@ -1282,6 +1291,7 @@ def _set_body(rig, parts: dict, lines: list) -> None:
     for line in lines:   # (only to be seen)
         pose[line].bone.hide_select, pose[line].custom_shape = True, _shape("line")
         _colour(pose[line], MIDDLE)
+        _wide(pose[line])
 
 
 def _show_body(rig) -> None:
@@ -1341,12 +1351,7 @@ def _set(rig, limb: str, k: dict, along: Vector, long: list, bend: float) -> Non
     aim.lock_rotation_w = True
     flat = Vector((0, 0, 1)).rotation_difference(hold.bone.matrix_local.to_3x3().inverted() @ along)
     for bone, shape, size, turn in ((hold, "ring", long[1] * (0.32 if limb.endswith("arm") else 0.42), flat), (aim, "ball", sum(long) * 0.06, None)):
-        bone.custom_shape, bone.use_custom_shape_bone_size, bone.custom_shape_scale_xyz = _shape(shape), False, (size, size, size)
-        if turn:
-            bone.custom_shape_rotation_euler = turn.to_euler()
-        _colour(bone, LIMBS[limb][3])
-        if hasattr(bone, "custom_shape_wire_width"):   # (Blender 4.2 and newer)
-            bone.custom_shape_wire_width = 3.0
+        _round(bone, shape, size, turn.to_euler() if turn else None, LIMBS[limb][3])
 
 
 def _set_tail(rig, k: dict) -> None:
@@ -1365,11 +1370,7 @@ def _set_tail(rig, k: dict) -> None:
         _follow(rig, pose[bone], as_it, "COPY_ROTATION", hold, IK)
     hold.lock_rotation = hold.lock_scale = (True, True, True)
     hold.lock_rotation_w = True
-    size = sum(bone.length for bone in bend) * 0.08
-    hold.custom_shape, hold.use_custom_shape_bone_size, hold.custom_shape_scale_xyz = _shape("ball"), False, (size, size, size)
-    _colour(hold, MIDDLE)
-    if hasattr(hold, "custom_shape_wire_width"):   # (Blender 4.2 and newer)
-        hold.custom_shape_wire_width = 3.0
+    _round(hold, "ball", sum(bone.length for bone in bend) * 0.08, None)
 
 
 def _begun(bend: list, turns: list) -> None:
@@ -1452,7 +1453,8 @@ _ARCH = [_arc(0, 1, 25, 155)]
 
 def _shape(which: str):
     """What a control is drawn as: a ring, a square with round corners, a ball of three rings, a ring that points forward, a line as long as its bone (or
-    with a ring round its middle: a link), a pin over a knuckle, or an arc behind a heel or in front of toes. One of each for the whole file, in none of its
+    with a ring round its middle: a link), a pin over a knuckle, an arc behind a heel or in front of toes, a wide ring round both eyes (aim), or a
+    ring with a cross in it for one eye. One of each for the whole file, in none of its
     scenes."""
     there = next((ob for ob in bpy.data.objects if ob.get(SHAPE) == which and ob.library is None), None)
     if there is not None:
@@ -1470,6 +1472,19 @@ def _shape(which: str):
     if which == "floor":
         lines += [(len(points) + n, len(points) + (n + 1) % 3) for n in range(3)]
         points += [(-0.14, 1.08, 0), (0.14, 1.08, 0), (0, 1.3, 0)]
+    if which == "aim":   # (round both eyes: wide at each end, narrower between, face on to them)
+        for n in range(many * 2):
+            turn = 2 * pi * (n + 0.5) / (many * 2)
+            far = 1 + 0.45 * cos(2 * turn)
+            points.append((far * cos(turn) / 1.45, 0.0, 0.75 * far * sin(turn) / 1.45))
+            lines.append((n, (n + 1) % (many * 2)))
+    if which == "eye":   # (a ring with a cross in it, face on)
+        for n in range(many):
+            turn = 2 * pi * (n + 0.5) / many
+            points.append((cos(turn), 0.0, sin(turn)))
+            lines.append((n, (n + 1) % many))
+        lines += [(many, many + 1), (many + 2, many + 3)]
+        points += [(-0.6, 0, 0), (0.6, 0, 0), (0, 0, -0.6), (0, 0, 0.6)]
     for way in {"curl": _PIN, "roll": _ARC, "toes": _ARCH}.get(which, ()):
         lines += [(len(points) + n, len(points) + n + 1) for n in range(len(way) - 1)]
         points += way

@@ -1,7 +1,8 @@
-"""A ball in front of an avatar's face that its eyes look at, and its head too as far as you say.
+"""A ring in front of an avatar's face round both eyes' aims, that the eyes look through, and its head looks at too as far as you say.
 
-It begins where the eyes look already, so nothing moves as it's added. Each eye turns to it only as far as an eye does, and doesn't roll. The ball goes with
-the head until you choose otherwise: with the floor's circle or nothing, the eyes stay on one place while the head turns.
+Moving the ring aims both eyes; inside it, each eye has a ring of its own, to aim that eye a little on its own. They begin where the eyes look already, so
+nothing moves as they're added. Each eye turns to its own only as far as an eye does, and doesn't roll. The big ring goes with the head until you choose
+otherwise: with the floor's circle or nothing, the eyes stay on one place while the head turns.
 The head turns to it on top of what its own controls do. So that it can, the ball goes by where the head is before that, and neither waits for the other.
 """
 from __future__ import annotations
@@ -16,8 +17,9 @@ from .assembling import free_name, grow
 from .contents import LONGEST_NAME
 from .shared import dressing
 
-WHOSE, BALL = "Eyes", "Look at"  # whose its bones are, as they're marked, and what the ball is called
+WHOSE, BALL = "Eyes", "Look at"  # whose its bones are, as they're marked, and what the ring round both eyes' aims is called (each eye's own: "Look at.L")
 EYES = {"LeftEye": "L", "RightEye": "R"}   # Unity's names for them, and their sides
+EYES_FIRST, EYES_LAST = EYES
 NAMED = {"eye", "eyeball", "eyebone", "faceeye", "jadjfaceeye"}   # what an eye's own bone is called, as dressing.plain() has it (the last is VRoid's)
 SIDE, UP = radians(25), radians(15)   # how far an eye turns to a side, and up or down
 HEAD_SIDE, HEAD_UP = radians(70), radians(45)   # and the head
@@ -69,7 +71,8 @@ def lacking(rig, seen: tuple, limbs: dict) -> bool:
     there, eyes = found.get(WHOSE, {}), eyes_of(rig) if "Head" in parts else {}
     if not eyes:
         return False
-    return not {"hold", "head", "turns", "as head"} <= set(there) or any(own.get(there.get(f"as {which}")) != bone for which, bone in eyes.items()) or not _alike(rig, there, parts["Head"][2])
+    return not {"hold", "head", "turns", "as head", *(f"aim {which}" for which in eyes)} <= set(there) or \
+        any(own.get(there.get(f"as {which}")) != bone for which, bone in eyes.items()) or not _alike(rig, there, parts["Head"][2])
 
 
 def _alike(rig, there: dict, head: str) -> bool:
@@ -89,7 +92,10 @@ def add(context, rig) -> None:
     up = posing._up(rig, ahead)
     lies = {which: posing._rigid(posing._rests(pose[bone].parent) @ pose[bone].matrix) for which, bone in eyes.items()}   # (as they look now, where they'd rest)
     ball = posing.added(rig)[0].get(WHOSE, {}).get("hold")
-    place = bones[ball].head_local.copy() if ball else sum((lie.translation for lie in lies.values()), Vector()) / len(lies) + ahead * tall * FAR
+    middle = sum((lie.translation for lie in lies.values()), Vector()) / len(lies)
+    place = bones[ball].head_local.copy() if ball else middle + ahead * tall * FAR
+    side = ahead.cross(up).normalized()
+    aims = {which: place + side * (lie.translation - middle).dot(side) for which, lie in lies.items()}   # (as far apart as the eyes: they look the same way)
     new, marks, sets = [], {}, {posing.CONTROLS: [], posing.WORKINGS: []}
 
     def fresh(name: str, part: str, shown: bool = False) -> str:
@@ -100,24 +106,27 @@ def add(context, rig) -> None:
         sets[posing.CONTROLS if shown else posing.WORKINGS].append(name)
         return name
 
-    def towards(at: Vector) -> Matrix:
-        """Something at a place that points to the ball, its Z up."""
-        way = (place - at).normalized()
+    def towards(at: Vector, to: Vector = place) -> Matrix:
+        """Something at a place that points to the ball (or another place), its Z up."""
+        way = (to - at).normalized()
         return posing._frame(at, way, way.cross(up))
     own, inside = bones[face], bones[face].parent.name if bones[face].parent else None
     head = fresh(f"{BALL} (head)", "head")
     turns = fresh(f"{BALL} (head turns)", "turns")
     new += [(head, inside, own.matrix_local.copy(), own.length * 0.4, False), (turns, head, towards(own.head_local), own.length * 0.3, False),
             (fresh(f"{BALL} (head as)", "as head"), turns, own.matrix_local.copy(), own.length * 0.2, False)]
+    if not ball:
+        ball = fresh(BALL, "hold", True)
+        new.append((ball, head, Matrix.Translation(place), tall * 0.1, False))
     for which, bone in eyes.items():
         long = tall * 0.04
         looks = fresh(f"{BALL} ({which})", which)
-        new += [(looks, bones[bone].parent.name, towards(lies[which].translation), long, False), (fresh(f"{BALL} ({which} as)", f"as {which}"), looks, lies[which], long * 0.5, False)]
-    if not ball:
-        new.append((fresh(BALL, "hold", True), head, Matrix.Translation(place), tall * 0.1, False))
+        new += [(looks, bones[bone].parent.name, towards(lies[which].translation, aims[which]), long, False), (fresh(f"{BALL} ({which} as)", f"as {which}"), looks, lies[which], long * 0.5, False),
+                (fresh(f"{BALL}.{EYES[which]}", f"aim {which}", True), ball, Matrix.Translation(aims[which]), tall * 0.05, False)]
     grow(context, rig, new)
     posing._marked(rig, sets, marks)
-    _set(rig, eyes, face, tall, not ball)
+    _set(rig, eyes, face, tall, f"{WHOSE}|hold" in marks.values())
+    _drawn(rig, ahead, up, (aims[EYES_FIRST] - aims[EYES_LAST]).length if len(aims) == 2 else tall * 0.06)
     rig.update_tag()
     context.view_layer.update()
 
@@ -131,10 +140,13 @@ def _set(rig, eyes: dict, face: str, tall: float, first: bool) -> None:
         posing._shares(hold, {posing.GLANCES: 0.0})
         hold.lock_rotation = hold.lock_scale = (True, True, True)
         hold.lock_rotation_w = True
-        posing._round(hold, "ball", tall * 0.06, None)
+    for which in eyes:
+        aim = pose[there[f"aim {which}"]]
+        aim.lock_rotation = aim.lock_scale = (True, True, True)
+        aim.lock_rotation_w = True
     for part, (side, high) in {"turns": (HEAD_SIDE, HEAD_UP), **dict.fromkeys(eyes, (SIDE, UP))}.items():
         looks = pose[there[part]].constraints.new("DAMPED_TRACK")
-        looks.name, looks.target, looks.subtarget, looks.track_axis = posing.TAKES, rig, hold.name, "TRACK_Y"
+        looks.name, looks.target, looks.subtarget, looks.track_axis = posing.TAKES, rig, there.get(f"aim {part}", hold.name), "TRACK_Y"
         ends = pose[there[part]].constraints.new("LIMIT_ROTATION")
         ends.name, ends.owner_space, ends.euler_order = posing.TAKES, "LOCAL", "YXZ"   # (rolled first of all, so that none of that is left)
         ends.use_limit_x = ends.use_limit_y = ends.use_limit_z = True
@@ -148,6 +160,20 @@ def _set(rig, eyes: dict, face: str, tall: float, first: bool) -> None:
         turned = pose[bone].constraints.new("COPY_ROTATION")
         turned.name, turned.target, turned.subtarget, turned.owner_space, turned.target_space = LOOKS, rig, there[part], "POSE", "POSE"
         posing._driven(rig, turned, much)
+
+
+def _drawn(rig, ahead: Vector, up: Vector, apart: float) -> None:
+    """How the rings look: the big one round both eyes' own, each of those in its eye's colour, all face on to the avatar. apart: how far apart the
+    eyes' own are."""
+    pose, there = rig.pose.bones, posing.added(rig)[0][WHOSE]
+    side = ahead.cross(up).normalized()
+    facing = Matrix((side, ahead.normalized(), side.cross(ahead).normalized())).transposed()   # (the rings' X to the side, Z up, and they face forwards)
+    for part, shape, size, colour in (("hold", "aim", apart * 1.15, posing.MIDDLE), *((f"aim {which}", "eye", apart * 0.3, posing.LEFT if side_of == "L" else posing.RIGHT)
+                                                                                   for which, side_of in EYES.items())):
+        if part not in there or there[part] not in pose:
+            continue
+        bone = pose[there[part]]
+        posing._round(bone, shape, size / posing.BIGGER, (bone.bone.matrix_local.to_3x3().inverted() @ facing).to_euler(), colour)
 
 
 def _as_much(rig, one, made) -> None:
