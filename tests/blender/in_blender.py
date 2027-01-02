@@ -1887,13 +1887,21 @@ def with_a_stand_in_for_vulpes_tailoring(fn):
     """Run fn with the stand-in installed and switched on, as you would the add-on; afterwards it's switched off and gone."""
     folder = Path(bpy.utils.user_resource("SCRIPTS", path="addons", create=True))
     (folder / "vulpes_tailoring.py").write_text(STAND_IN, "utf-8")
+    added = str(folder) not in sys.path   # (a folder made after Blender started isn't where Python looks yet)
+    if added:
+        sys.path.append(str(folder))
+    importlib.invalidate_caches()
     addon_utils.modules(refresh=True)
     addon_utils.enable("vulpes_tailoring", default_set=True)
     try:
+        assert "vulpes_tailoring" in sys.modules, "the stand-in didn't switch on"
         fn(sys.modules["vulpes_tailoring"])
     finally:
         addon_utils.disable("vulpes_tailoring", default_set=True)
+        sys.modules.pop("vulpes_tailoring", None)
         (folder / "vulpes_tailoring.py").unlink()
+        if added:
+            sys.path.remove(str(folder))
         addon_utils.modules(refresh=True)
 
 
