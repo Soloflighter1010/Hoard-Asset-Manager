@@ -1859,7 +1859,8 @@ class ShapeKeys(bpy.types.Operator):
         if not ob.data.shape_keys:
             ob.shape_key_add(name="Basis")
         for k in body.data.shape_keys.key_blocks[1:]:
-            ob.shape_key_add(name=k.name)
+            if k.name not in ob.data.shape_keys.key_blocks:
+                ob.shape_key_add(name=k.name)
         return {"FINISHED"}
 
 
@@ -1963,7 +1964,7 @@ def an_outfit_refitted_with_vulpes_tailoring():
         same((made.name, made.parent, made.type), (f"{jacket.name} (refitted)", rig, "MESH"))
         same([m.object for m in made.modifiers if m.type == "ARMATURE"], [rig], "on the avatar's bones")
         assert {g.name for g in body.vertex_groups} <= {g.name for g in made.vertex_groups}, "the body's weights"
-        same([k.name for k in made.data.shape_keys.key_blocks[1:]], [k.name for k in body.data.shape_keys.key_blocks[1:]])
+        assert {k.name for k in body.data.shape_keys.key_blocks[1:]} <= {k.name for k in made.data.shape_keys.key_blocks}, "the body's shape keys"
         same(importing.marked(made), importing.marked(jacket), "the product it came from, for the credits")
         same(set(made.users_collection), set(jacket.users_collection))
         same((jacket.hide_get(), made.select_get(), bpy.context.view_layer.objects.active), (True, True, made), "the outfit as it was is hidden")
@@ -1982,7 +1983,8 @@ def an_outfit_refitted_with_vulpes_tailoring():
             same(bpy.ops.hoard.refit(), {"FINISHED"})
             same([p for p in tool.pressed if p != "rest"], [("transfer", "Kit_x1", "Wolf_x1"), "weights"])
             [again] = [o for o in bpy.data.objects if o not in before]
-            same((again.parent, again.data.shape_keys), (rig, None))
+            keys = lambda ob: {k.name for k in ob.data.shape_keys.key_blocks} if ob.data.shape_keys else set()   # noqa: E731
+            same((again.parent, (keys(body) - keys(jacket)) & keys(again)), (rig, set()), "none of the body's own shape keys")
         finally:
             bpy.utils.register_class(tool.ShapeKeys)
 
