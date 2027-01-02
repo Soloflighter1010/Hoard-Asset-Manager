@@ -1,7 +1,11 @@
-<!-- Translated from Hoard-for-Blender-Updates (English a2cedd9d6d7a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Updates (English c9fa78971607). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Updates">English</a> · <a href="Hoard-for-Blenderの更新情報">日本語</a> · <a href="Hoard-for-Blender-업데이트-소식">한국어</a> · <b>Português (Brasil)</b> · Página traduzida da versão em inglês com a ajuda de IA. Se as duas disserem coisas diferentes, vale a em inglês. Viu uma tradução estranha? Conte em <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">correção de tradução</a>.</sub></p>
 
 O que cada versão do [Hoard for Blender](Como-usar-o-Hoard-for-Blender) trouxe, da mais nova para a mais antiga. O próprio Blender oferece a mais nova, se você [instalou pelo repositório do Hoard](Guia-completo-do-Hoard-for-Blender#como-instalar-e-atualizar). Cada [versão](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases) no GitHub tem as notas completas (em inglês), com o que foi corrigido.
+
+## 0.21.0
+
+- **Reajuste uma roupa feita para outro avatar,** com o Vulpes Tailoring ou o Kisetter, quando você mesmo tem um deles: aí aparece **Reajustar roupas**. Veja [Reajustar roupas](Guia-completo-do-Hoard-for-Blender#reajustar-roupas).
 
 ## 0.20.0
 

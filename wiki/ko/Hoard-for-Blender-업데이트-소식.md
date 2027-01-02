@@ -1,7 +1,11 @@
-<!-- Translated from Hoard-for-Blender-Updates (English a2cedd9d6d7a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Updates (English c9fa78971607). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Updates">English</a> · <a href="Hoard-for-Blenderの更新情報">日本語</a> · <b>한국어</b> · <a href="Novidades-do-Hoard-for-Blender">Português (Brasil)</a> · AI의 도움을 받아 영어판에서 번역한 페이지예요. 영어판과 내용이 다르면 영어판이 맞는 정보예요. 이상한 번역을 찾으면 <a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">번역 수정</a>으로 알려 주세요.</sub></p>
 
 [Hoard for Blender](Hoard-for-Blender-사용법)의 버전마다 새로 생긴 것이에요. 새로운 것부터 나와요. [Hoard의 리포지토리에서 설치](Hoard-for-Blender-자세한-안내#설치와-업데이트)했다면 최신 버전은 Blender가 알려 줘요. 고친 것까지 담은 전체 내용은 GitHub의 각 [릴리스](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)(영어)에 있어요.
+
+## 0.21.0
+
+- **다른 아바타용 의상을 다시 맞출 수 있어요.** Vulpes Tailoring이나 Kisetter를 직접 설치했다면 **의상 다시 맞추기**가 나와요. [의상 다시 맞추기](Hoard-for-Blender-자세한-안내#의상-다시-맞추기)를 보세요.
 
 ## 0.20.0
 

@@ -1,7 +1,11 @@
-<!-- Translated from Hoard-for-Blender-Updates (English a2cedd9d6d7a). When the English page changes: python3 scripts/wiki_translations.py --diff -->
+<!-- Translated from Hoard-for-Blender-Updates (English c9fa78971607). When the English page changes: python3 scripts/wiki_translations.py --diff -->
 <p><sub><a href="Hoard-for-Blender-Updates">English</a> · <b>日本語</b> · <a href="Hoard-for-Blender-업데이트-소식">한국어</a> · <a href="Novidades-do-Hoard-for-Blender">Português (Brasil)</a> · AIの助けを借りて英語版から翻訳したページです。英語版と内容が違うときは、英語版が正しい情報です。おかしな訳を見つけたら<a href="https://github.com/Soloflighter1010/Hoard-Asset-Manager/issues/new?template=translation.yml">翻訳の修正</a>で教えてください。</sub></p>
 
 [Hoard for Blender](Hoard-for-Blenderの使い方)の各バージョンで増えたものです。新しい順に並んでいます。[Hoardのリポジトリからインストール](Hoard-for-Blender詳しいガイド#インストールと更新)していれば、最新のものはBlenderが知らせます。直したところも含めた全文は、GitHubの各[リリース](https://github.com/Soloflighter1010/Hoard-Asset-Manager/releases)(英語)にあります。
+
+## 0.21.0
+
+- **ほかのアバター用の衣装を合わせ直せます。** Vulpes TailoringかKisetterを自分で入れているときは、**衣装を合わせ直す** が出ます。[衣装を合わせ直す](Hoard-for-Blender詳しいガイド#衣装を合わせ直す)をご覧ください。
 
 ## 0.20.0
 

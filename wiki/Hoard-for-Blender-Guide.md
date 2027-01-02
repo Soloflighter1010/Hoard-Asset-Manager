@@ -20,6 +20,7 @@ What each version added is on [its own page](Hoard-for-Blender-Updates).
 - [Dragging a material onto a part](#dragging-a-material-onto-a-part)
 - [Prefabs](#prefabs)
 - [Outfits on your avatar](#outfits-on-your-avatar)
+- [Refitting clothes](#refitting-clothes)
 - [Toggles](#toggles)
 - [Pose controls](#pose-controls)
 - [Particles](#particles)
@@ -123,6 +124,8 @@ It's in sections. Click one's name to open or close it, and drag it by the dots 
 - **Toggles:** the toggles of the avatar you've selected, once you've imported one that has some. See [Toggles](#toggles).
 - **Materials and Effects:** materials that were left plain, particles and a scene's baked lighting, when there are any. See
   [Avatars with a lot of materials](#avatars-with-a-lot-of-materials), [Particles](#particles) and [Baked lighting](#baked-lighting).
+- **Refit Clothing:** refitting an outfit made for another avatar, with Vulpes Tailoring or Kisetter. It's there only when you have one of
+  them yourself. See [Refitting clothes](#refitting-clothes).
 - **Send to Unity:** sending a model to a Unity project. It's there when Hoard has a project to send to. See [Send to Unity](#send-to-unity).
 - **In This File:** what your `.blend` file uses, with the credits list. See [In This File and your credits](#in-this-file-and-your-credits).
 
@@ -485,6 +488,49 @@ An outfit goes on an avatar's own bones, so posing the avatar moves its clothes 
 
 When there's no avatar to put it on, or no telling which, it comes in by itself. The message says **Put Jacket on Avatar** when it
 went on one.
+
+## Refitting clothes
+
+An outfit made for one avatar base doesn't fit another by its bones alone. Two tools made by others refit it: **Vulpes Tailoring**, a
+Blender add-on, and **Kisetter**, in Unity. Hoard doesn't come with either, and has nothing of them. When you've bought and installed one
+yourself, the **Refit Clothing** section shows, and hands it your outfit. Without one, there's no **Refit Clothing**. Each tool's own terms
+of use still apply to what you make with it.
+
+### With Vulpes Tailoring
+
+Install Vulpes Tailoring as its maker says, and switch it on in Blender's preferences. Then:
+
+1. Import the avatar, and the outfit by itself (untick **Put it on the avatar**), or on the avatar.
+2. Select the outfit: its meshes, or its armature. With more than one avatar in your file, select the one it goes on too.
+3. In **Refit Clothing**, **Made for** is the base the outfit was made for, and **Fit to** is your avatar's. Each is one of the bases your
+   copy of Vulpes Tailoring has. Left as **As its product says**, Hoard finds the base named in the product the outfit or the avatar came
+   from. When no base is named there, or two could be, choose it yourself.
+4. Press **Refit with Vulpes Tailoring**.
+
+For each of the outfit's meshes, Vulpes Tailoring refits it, then gives it the weights of the avatar's body and, with **Shape keys that
+follow the body** on, its shape keys, which move with the body's. Each one comes out on the avatar's bones, called what it was with
+"(refitted)" after it, and in the credits as the product it came from. With **Hide the outfit as it was** on, the meshes it was made from
+are hidden. They stay in your file.
+
+- **Vulpes Tailoring's own settings** (its deformer, how much it inflates, where it puts the outfit) are in its own tab. Hoard uses them as
+  they are, and leaves its tab as it found it.
+- **When Vulpes Tailoring stops**, the message says where and what it said, and nothing it made for that outfit is left. **Ctrl+Z** undoes
+  a refit, all of it at once.
+- **A base of your own making** in Vulpes Tailoring needs meshes of yours that only its own tab takes. Refit that one there.
+- **An outfit made for the avatar's own base** doesn't need refitting. Import it with **Put it on the avatar**.
+- **Whichever version you have.** Any Vulpes Tailoring with its buttons to transfer clothes and weights works. Its shape key button is
+  used when it has one, and **Shape keys that follow the body** shows only then.
+
+### With Kisetter
+
+Kisetter works in Unity, so Hoard doesn't run it. When it's in one of the Unity projects Hoard has, **Refit Clothing** says which.
+
+1. Send the outfit and the avatar to that project with [Send to Unity](#send-to-unity).
+2. In Unity, fit the outfit with Kisetter, and export its result as an FBX.
+3. Back in Blender, choose **Unity projects**, choose that project, and import the result from its **Models**.
+
+Hoard looks for Kisetter, whichever version it is, where its package puts it (`Assets/@Eden_Tools/Kisetter`) or in `Assets/Kisetter`, by its
+code being there, and never through a link.
 
 ## Toggles
 
@@ -1191,6 +1237,8 @@ are kept with them too, for every file you open.
 - **It only reads your Hoard library.** Nothing in it is changed, moved or deleted. The one thing it adds is a picture for
   [your own files](#pictures-of-your-own-files), in Hoard's folder for them.
 - **In a Unity project, it writes only a model you send there.** Everything else is read where it is.
+- **Another add-on only when you ask.** **Refit with Vulpes Tailoring** presses your own copy of Vulpes Tailoring's buttons, as you
+  would. Nothing else of another add-on is used, and nothing of it is in Hoard.
 - **What it takes out of an archive** goes in Blender's own temporary folder, and is deleted once it's imported.
 - **Scripts aren't run.** A `.blend` file can have scripts in it: the add-on says so, and never turns on **Auto Run Python Scripts**.
   It never brings in or runs the scripts in a Unity package. The one program it starts is Blender itself, to draw a picture, with
